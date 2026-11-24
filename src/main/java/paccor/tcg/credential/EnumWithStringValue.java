@@ -1,6 +1,7 @@
 package paccor.tcg.credential;
 
 import java.util.Arrays;
+import java.util.Optional;
 import lombok.NonNull;
 
 /**
@@ -37,11 +38,23 @@ public interface EnumWithStringValue {
      * @param <T> Any enum class that implements EnumWithStringValue.
      */
     static <T extends Enum<T> & EnumWithStringValue> T lookupValue(@NonNull String value, @NonNull Class<T> enumType) {
-        return Arrays.stream(enumType.getEnumConstants())
-                .filter(constant -> constant.getValue().equalsIgnoreCase(value))
-                .findFirst()
+        return findValue(value, enumType)
                 .orElseThrow(() ->
                         new IllegalArgumentException(
                                 "Enum " + enumType.getName() + " does not have a member with this value: " + value));
+    }
+
+    /**
+     * Look up the enum object by value without throwing when there is no match.
+     * @param value The value to look up.
+     * @param enumType The enum class to search through. Cannot be null.
+     * @return The Enum object in T that corresponds with the value, or empty if there is none.
+     * @param <T> Any enum class that implements EnumWithStringValue.
+     */
+    static <T extends Enum<T> & EnumWithStringValue> Optional<T> findValue(String value, @NonNull Class<T> enumType) {
+        return Optional.ofNullable(value)
+                .flatMap(target -> Arrays.stream(enumType.getEnumConstants())
+                        .filter(constant -> constant.getValue().equalsIgnoreCase(target))
+                        .findFirst());
     }
 }

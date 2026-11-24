@@ -5,6 +5,11 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
+import lombok.extern.java.Log;
+import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
 import paccor.json.schema.SubjectAlternativeNameSchema;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -27,6 +32,7 @@ import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.UTF8StringTrait;
 
+@Log
 public final class SubjectAlternativeNameHelper {
     private SubjectAlternativeNameHelper() {}
 
@@ -61,27 +67,35 @@ public final class SubjectAlternativeNameHelper {
                 new EnumMap<>(SubjectAlternativeNameSchema.PlatformField.class);
         Arrays.stream(san.getNames())
                 .filter(generalName -> generalName.getTagNo() == GeneralName.directoryName)
-                .flatMap(generalName -> Arrays.stream(X500Name.getInstance(generalName.getName()).getRDNs())
-                        .filter(rdn -> rdn != null && rdn.getFirst() != null)
-                        .map(RDN::getFirst))
-                .forEach(atv -> {
-                    SubjectAlternativeNameSchema.PlatformField field = EnumWithStringValue.lookupValue(
-                            atv.getType().getId(), SubjectAlternativeNameSchema.PlatformField.class);
-                    values.putIfAbsent(field, atv.getValue());
-                });
+                .flatMap(generalName -> Arrays.stream(X500Name.getInstance(generalName.getName()).getRDNs()))
+                .filter(Objects::nonNull)
+                .flatMap(rdn -> Arrays.stream(rdn.getTypesAndValues()))
+                .forEach(atv -> platformField(atv).ifPresent(field -> values.putIfAbsent(field, atv.getValue())));
         TraitMap.TraitMapBuilder builder = TraitMap.builder();
-        for (SubjectAlternativeNameSchema.PlatformField field : new SubjectAlternativeNameSchema.PlatformField[] {
-                SubjectAlternativeNameSchema.PlatformField.PLATFORM_MANUFACTURER_FIELD,
-                SubjectAlternativeNameSchema.PlatformField.PLATFORM_MODEL_FIELD,
-                SubjectAlternativeNameSchema.PlatformField.PLATFORM_SERIAL_FIELD,
-                SubjectAlternativeNameSchema.PlatformField.PLATFORM_VERSION_FIELD,
-                SubjectAlternativeNameSchema.PlatformField.PLATFORM_MANUFACTURER_ID_FIELD }) {
-            ASN1Encodable value = values.get(field);
-            if (value != null) {
-                builder.trait(traitFromAsn1Value(value, field));
-            }
-        }
+        Stream.of(
+                        SubjectAlternativeNameSchema.PlatformField.PLATFORM_MANUFACTURER_FIELD,
+                        SubjectAlternativeNameSchema.PlatformField.PLATFORM_MODEL_FIELD,
+                        SubjectAlternativeNameSchema.PlatformField.PLATFORM_SERIAL_FIELD,
+                        SubjectAlternativeNameSchema.PlatformField.PLATFORM_VERSION_FIELD,
+                        SubjectAlternativeNameSchema.PlatformField.PLATFORM_MANUFACTURER_ID_FIELD)
+                .forEach(field -> Optional.ofNullable(values.get(field))
+                        .flatMap(value -> traitFromAsn1Value(value, field))
+                        .ifPresent(builder::trait));
         return builder.build();
+    }
+
+    /**
+     * @param atv directoryName attribute
+     * @return the platform field the attribute type represents, or empty for any other attribute type
+     */
+    public static Optional<SubjectAlternativeNameSchema.PlatformField> platformField(AttributeTypeAndValue atv) {
+        Optional<SubjectAlternativeNameSchema.PlatformField> field = Optional.ofNullable(atv)
+                .map(AttributeTypeAndValue::getType)
+                .flatMap(type -> EnumWithStringValue.findValue(type.getId(), SubjectAlternativeNameSchema.PlatformField.class));
+        if (field.isEmpty() && atv != null) {
+            log.fine(() -> "Ignoring directoryName attribute that is not a platform field: " + atv.getType().getId());
+        }
+        return field;
     }
 
     private static TraitMap readOtherNameTraits(GeneralNames san) {
@@ -96,18 +110,23 @@ public final class SubjectAlternativeNameHelper {
                 .orElse(null);
     }
 
-    private static Trait<?, ?> traitFromAsn1Value(ASN1Encodable value, SubjectAlternativeNameSchema.PlatformField field) {
-        return switch (field) {
-            case PLATFORM_MANUFACTURER_ID_FIELD -> PENTrait.builder()
-                    .traitCategory(field.getTraitCategoryOid())
-                    .traitValue(ManufacturerId.getInstance(value).getManufacturerIdentifier())
-                    .build();
-            case PLATFORM_MANUFACTURER_FIELD, PLATFORM_MODEL_FIELD, PLATFORM_SERIAL_FIELD, PLATFORM_VERSION_FIELD ->
-                    UTF8StringTrait.builder()
-                            .traitCategory(field.getTraitCategoryOid())
-                            .traitValue(ASN1Utils.getUTF8String(value))
-                            .build();
-        };
+    private static Optional<Trait<?, ?>> traitFromAsn1Value(ASN1Encodable value, SubjectAlternativeNameSchema.PlatformField field) {
+        try {
+            return Optional.of(switch (field) {
+                case PLATFORM_MANUFACTURER_ID_FIELD -> PENTrait.builder()
+                        .traitCategory(field.getTraitCategoryOid())
+                        .traitValue(ManufacturerId.getInstance(value).getManufacturerIdentifier())
+                        .build();
+                case PLATFORM_MANUFACTURER_FIELD, PLATFORM_MODEL_FIELD, PLATFORM_SERIAL_FIELD, PLATFORM_VERSION_FIELD ->
+                        UTF8StringTrait.builder()
+                                .traitCategory(field.getTraitCategoryOid())
+                                .traitValue(ASN1Utils.getUTF8String(value))
+                                .build();
+            });
+        } catch (RuntimeException e) {
+            log.fine(() -> "Ignoring malformed " + field.getJsonValue() + " value in the subject alternative name: " + e.getMessage());
+            return Optional.empty();
+        }
     }
 
     public static final class Builder {

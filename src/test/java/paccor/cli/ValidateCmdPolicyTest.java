@@ -33,8 +33,10 @@ import paccor.cert.CertType;
 import paccor.cert.PlatformCertificate;
 import paccor.crypto.CertificateValidity;
 import paccor.tcg.credential.PlatformConfigurationV3;
+import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.validator.ComponentValidationService;
 import paccor.validator.PreviousPlatformCertificateValidator;
+import paccor.validator.ValidityPolicy;
 
 /**
  * End-to-end policy tests for component validation across base, delta, and rebase chains.
@@ -67,7 +69,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
                     + REFERENCE_TIME + " (not enforced)"), output.toString());
             output = captureOutput(() -> Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(),
                     validateWith(expired, "--skip-component-validation", "--reference-time", REFERENCE_TIME,
-                            "--enforce-validity")));
+                            "--validity-policy", "ENFORCED")));
             Assertions.assertTrue(output.contains("Platform certificate validity: EXPIRED as of "
                     + REFERENCE_TIME + " (enforced)"), output.toString());
             output = captureOutput(() -> Assertions.assertEquals(0,
@@ -75,7 +77,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
             Assertions.assertTrue(output.contains("Platform certificate validity: NOT_YET_VALID as of "
                     + REFERENCE_TIME + " (not enforced)"), output.toString());
             Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(future,
-                    "--skip-component-validation", "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                    "--skip-component-validation", "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
         }
     }
 
@@ -84,7 +86,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
         List<String> output = captureOutput(() -> Assertions.assertEquals(0, validateWith(base,
                 "--skip-component-validation", "--reference-time", "2027-01-15T02:00:00+02:00",
-                "--enforce-validity")));
+                "--validity-policy", "ENFORCED")));
         Assertions.assertTrue(output.contains("Platform certificate validity: OK as of "
                 + REFERENCE_TIME + " (enforced)"), output.toString());
         Assertions.assertTrue(output.stream().noneMatch(line -> line.startsWith("Trust-anchor validation:")
@@ -101,7 +103,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
                     "--reference-time", REFERENCE_TIME));
             List<String> output = captureOutput(() -> Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(),
                     validateSignedBy(base, signer.toString(), "--skip-component-validation",
-                            "--reference-time", REFERENCE_TIME, "--enforce-validity")));
+                            "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED")));
             Assertions.assertTrue(output.contains("Signer certificate validity: " + window[2] + " as of "
                     + REFERENCE_TIME + " (enforced)"), output.toString());
             Assertions.assertTrue(output.contains("Signature validation: OK"), output.toString());
@@ -117,17 +119,17 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 "--prev-pcert", base.toString(), "--reference-time", REFERENCE_TIME));
         Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(delta,
                 "--components-json", AFTER_DELTA_COMPONENTS, "--prev-pcert", base.toString(),
-                "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
 
         Path validBase = issue("valid-base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "3");
         Path validDelta = issue("valid-delta", ATTR_V20, DELTA_COMPONENTS, "delta", validBase.toString(),
                 validBase, CA_CERT, CA_KEY, "4");
         Assertions.assertEquals(0, validateWith(validDelta, "--components-json", AFTER_DELTA_COMPONENTS,
                 "--prev-pcert", tempDir().resolve("*base.pem").toString(), "--reference-time", REFERENCE_TIME,
-                "--enforce-validity"));
+                "--validity-policy", "ENFORCED"));
         // If materialization is skipped, even the referenced expired base is not used.
         Assertions.assertEquals(0, validateWith(delta, "--skip-component-validation", "--prev-pcert", base.toString(),
-                "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
     }
 
     @Test
@@ -139,7 +141,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Path delta = issue("delta", ATTR_V20, DELTA_COMPONENTS, "delta", base.toString(), base, CA_CERT, CA_KEY, "2");
         Assertions.assertEquals(0, validateWith(delta, "--components-json", AFTER_DELTA_COMPONENTS,
                 "--prev-pcert", base.toString(), "--trust-anchor", CA_CERT,
-                "--trust-anchor", historicalIssuer.toString(), "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                "--trust-anchor", historicalIssuer.toString(), "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
         Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(delta,
                 "--components-json", AFTER_DELTA_COMPONENTS, "--prev-pcert", base.toString(),
                 "--trust-anchor", CA_CERT, "--trust-anchor", historicalIssuer.toString(),
@@ -161,7 +163,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(currentDelta,
                 "--components-json", afterSecondDelta.toString(), "--prev-pcert", base.toString(),
                 "--prev-pcert", expiredDelta.toString(), "--trust-anchor", CA_CERT,
-                "--trust-anchor", historicalIssuer.toString(), "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                "--trust-anchor", historicalIssuer.toString(), "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
     }
 
     @Test
@@ -178,7 +180,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 .previousPlatformCertificates(List.of(base.toFile()))
                 .issuerCertificate(CliHelper.loadPKCSafe(expiredSigner.toString()))
                 .clock(Clock.fixed(Instant.parse(REFERENCE_TIME), ZoneOffset.UTC))
-                .enforceValidity(true).build();
+                .validityPolicy(ValidityPolicy.ENFORCED).build();
         Assertions.assertFalse(service.validate(PlatformCertificate.load(delta.toFile()),
                 new File(AFTER_DELTA_COMPONENTS), "NORMALIZED"));
 
@@ -190,7 +192,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 "--prev-pcert", expiredBase.toString(), "--reference-time", REFERENCE_TIME));
         Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(legacyDelta,
                 "--components-json", AFTER_DELTA_COMPONENTS, "--prev-pcert", expiredBase.toString(),
-                "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
     }
 
     @Test
@@ -210,12 +212,12 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 .previousPlatformCertificates(List.of(base.toFile(), delta.toFile(), rebase.toFile()))
                 .issuerCertificate(CliHelper.loadPKCSafe(CA_CERT))
                 .clock(Clock.fixed(Instant.parse(REFERENCE_TIME), ZoneOffset.UTC))
-                .enforceValidity(true).build()
+                .validityPolicy(ValidityPolicy.ENFORCED).build()
                 .materialize(certificate, certificate.canonicalizedPlatformConfigurationV3());
         Assertions.assertNotNull(expected);
         Assertions.assertEquals(0, validateWith(current, "--skip-component-validation",
                 "--prev-pcert", tempDir().resolve("*.pem").toString(), "--reference-time", REFERENCE_TIME,
-                "--enforce-validity"));
+                "--validity-policy", "ENFORCED"));
     }
 
     @Test
@@ -230,7 +232,48 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(base,
                 "--skip-component-validation", "--crl", usable.toString(), "--reference-time", "2026-12-31T00:00:00Z"));
         Assertions.assertEquals(0, validateWith(base, "--skip-component-validation", "--crl", usable.toString(),
-                "--crl", expired.toString(), "--reference-time", REFERENCE_TIME, "--enforce-validity"));
+                "--crl", expired.toString(), "--reference-time", REFERENCE_TIME, "--validity-policy", "ENFORCED"));
+    }
+
+    @Test
+    void ignoredTraitCategoryLetsAChangedRevisionMatch() throws Exception {
+        Path issued = writeJson("issued.json", manifest(
+                component(CLASS_RAM, "Manufacturer A", "DIMM-16G", "SN-A", null, "1.0")));
+        Path reported = writeJson("reported.json", manifest(
+                component(CLASS_RAM, "Manufacturer A", "DIMM-16G", "SN-A", null, "2.0")));
+        Path base = issue("base", ATTR_V20, issued.toString(), null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(base,
+                "--components-json", reported.toString(), "--reference-time", REFERENCE_TIME));
+        Assertions.assertEquals(0, validateWith(base, "--components-json", reported.toString(),
+                "--reference-time", REFERENCE_TIME, "--ignore-trait-category", "tcgTrCatComponentRevision"));
+        Assertions.assertEquals(0, validateWith(base, "--components-json", reported.toString(),
+                "--reference-time", REFERENCE_TIME, "--ignore-trait-category", TCGObjectIdentifier.tcgTrCatComponentRevision.getId()));
+        Assertions.assertEquals(0, validateWith(base, "--components-json", reported.toString(), "--component-matcher", "RAW",
+                "--reference-time", REFERENCE_TIME, "--ignore-trait-category", "tcgTrCatComponentRevision"));
+    }
+
+    @Test
+    void invalidIgnoredTraitCategoriesAreUsageErrors() throws Exception {
+        Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), validateWith(base,
+                "--components-json", BASE_COMPONENTS, "--ignore-trait-category", "noSuchCategory"));
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), validateWith(base,
+                "--components-json", BASE_COMPONENTS, "--ignore-trait-category", "tcgTrCatComponentModel"));
+    }
+
+    @Test
+    void ignorePcieVpdLetsComponentsWithoutVpdMatch() throws Exception {
+        Path issued = writeJson("issued.json", manifest(
+                component(CLASS_NIC, "8086:8086:Intel", "1533:0000:PN-1", "0011223344556677:SN-1", null)));
+        Path reported = writeJson("reported.json", manifest(
+                component(CLASS_NIC, "8086:8086:", "1533:0000:", "0011223344556677:", null)));
+        Path base = issue("base", ATTR_V20, issued.toString(), null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(base,
+                "--components-json", reported.toString(), "--reference-time", REFERENCE_TIME));
+        Assertions.assertEquals(0, validateWith(base, "--components-json", reported.toString(),
+                "--reference-time", REFERENCE_TIME, "--ignore-pcie-vpd"));
     }
 
     @Test
@@ -249,7 +292,43 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Assertions.assertEquals(CertificateValidity.NOT_YET_VALID, CertificateValidity.at(certificate, start.minusNanos(1)));
         Assertions.assertEquals(CertificateValidity.EXPIRED, CertificateValidity.at(certificate, end.plusNanos(1)));
         Assertions.assertEquals(0, validateWith(base, "--skip-component-validation", "--reference-time", end.toString(),
-                "--enforce-validity"));
+                "--validity-policy", "ENFORCED"));
+    }
+
+    @Test
+    void ignoredValidityPolicyAcceptsAnExpiredTrustPath() throws Exception {
+        String afterCaExpiry = "2036-01-01T00:00:00Z";
+        Path certificate = issueWithValidity("ignored-validity", ATTR_V20, BASE_COMPONENTS, null,
+                EK_CERT, null, CA_CERT, CA_KEY, "12", "20240101", "20300101", "ac");
+        List<String> output = captureOutput(() -> Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(),
+                validateWith(certificate, "--skip-component-validation", "--trust-anchor", CA_CERT,
+                        "--reference-time", afterCaExpiry)));
+        Assertions.assertTrue(output.contains("Signer certificate validity: EXPIRED as of " + afterCaExpiry + " (enforced)"),
+                output.toString());
+        Assertions.assertTrue(output.contains("Trust-anchor validation: FAILED"), output.toString());
+
+        output = captureOutput(() -> Assertions.assertEquals(0,
+                validateWith(certificate, "--skip-component-validation", "--trust-anchor", CA_CERT,
+                        "--reference-time", afterCaExpiry, "--validity-policy", "ignored")));
+        Assertions.assertTrue(output.contains("Platform certificate validity: EXPIRED as of " + afterCaExpiry
+                + " (not enforced)"), output.toString());
+        Assertions.assertTrue(output.contains("Signer certificate validity: EXPIRED as of " + afterCaExpiry
+                + " (not enforced)"), output.toString());
+        Assertions.assertTrue(output.contains("Trust-anchor validation: OK"), output.toString());
+    }
+
+    @Test
+    void unknownValidityPolicyIsAUsageErrorAndHelpListsThePolicies() {
+        CommandLine command = RootCmd.commandLine();
+        StringWriter errors = new StringWriter();
+        command.setErr(new PrintWriter(errors));
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), command.execute("validate", "-X", CA_CERT,
+                "--skip-component-validation", "--validity-policy", "strict"));
+        Assertions.assertTrue(errors.toString().contains("'strict' is not one of [INFORMATIONAL, ENFORCED, IGNORED]"),
+                errors.toString());
+        String help = command.getSubcommands().get("validate").getUsageMessage().replaceAll("\\s+", " ");
+        Assertions.assertTrue(help.contains("INFORMATIONAL, ENFORCED, IGNORED (default: INFORMATIONAL)"), help);
+        Assertions.assertFalse(help.contains("--enforce-validity"), help);
     }
 
     @Test

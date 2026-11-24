@@ -18,7 +18,7 @@ import org.bouncycastle.operator.bc.BcContentVerifierProviderBuilder;
 public class PcBcContentVerifierProviderBuilder extends BcContentVerifierProviderBuilder
         implements X509ContentVerifierProviderBuilder {
     final private DigestAlgorithmIdentifierFinder digestAlgorithmFinder;
-    
+
     public PcBcContentVerifierProviderBuilder(DigestAlgorithmIdentifierFinder digestAlgorithmFinder) {
         this.digestAlgorithmFinder = digestAlgorithmFinder;
     }

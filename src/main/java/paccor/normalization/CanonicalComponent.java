@@ -27,12 +27,6 @@ public record CanonicalComponent(
             TCGObjectIdentifier.tcgTrCatComponentSerial
     );
 
-    private static final Set<ASN1ObjectIdentifier> REQUIRED_IDENTITY_CATEGORIES = Set.of(
-            TCGObjectIdentifier.tcgTrCatComponentClass,
-            TCGObjectIdentifier.tcgTrCatComponentManufacturer,
-            TCGObjectIdentifier.tcgTrCatComponentModel
-    );
-
     public CanonicalComponent {
         hardware = Map.copyOf(hardware);
         references = Map.copyOf(references);
@@ -64,7 +58,7 @@ public record CanonicalComponent(
         return hardware.keySet().stream()
                 .map(CanonicalTrait::traitCategory)
                 .collect(Collectors.toSet())
-                .containsAll(REQUIRED_IDENTITY_CATEGORIES);
+                .containsAll(ComponentCanonicalizer.REQUIRED_IDENTITY_CATEGORIES);
     }
 
     /**

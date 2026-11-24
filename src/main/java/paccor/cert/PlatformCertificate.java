@@ -8,13 +8,16 @@ import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.asn1.x509.IssuerSerial;
-import paccor.cli.CliHelper;
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import java.io.File;
+import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.Vector;
 import java.util.function.Function;
 import lombok.Getter;
@@ -85,26 +88,114 @@ public final class PlatformCertificate {
         this.publicKeyCertificate = publicKeyCertificate;
     }
 
+    /**
+     * Load a platform certificate from a DER or PEM file. See {@link #load(byte[])} for how the certificate is
+     * chosen when the file holds more than one.
+     * @param file certificate file
+     * @return the platform certificate, or null if the file cannot be read or holds no certificate
+     */
     public static PlatformCertificate load(@NonNull File file) {
-        X509AttributeCertificateHolder ac = CliHelper.loadACSafe(file.getPath());
-        if (ac != null) {
-            return fromAttributeCertificate(file, ac);
-        }
-
-        X509CertificateHolder pkc = CliHelper.loadPKCSafe(file.getPath());
-        if (pkc != null) {
-            return fromPublicKeyCertificate(file, pkc);
-        }
-        return null;
+        return readBytes(file)
+                .map(bytes -> load(file, bytes))
+                .orElse(null);
     }
 
+    /**
+     * Load a platform certificate from DER or PEM bytes.
+     * <p>
+     * PEM input may hold several certificates, such as a platform certificate bundled with its CA. The first
+     * attribute certificate is chosen. Without one, the first public key certificate that carries TCG platform
+     * certificate content (platform attributes or a platform key purpose) is chosen, and otherwise the first
+     * public key certificate. A certificate PEM block whose label does not match its content is still read.
+     * @param bytes DER or PEM input
+     * @return the platform certificate, or null if the input holds no certificate
+     */
     public static PlatformCertificate load(@NotNull byte[] bytes) {
-        PlatformCertificate ac = fromAttributeCertificate(bytes);
-        if (ac != null) {
-            return ac;
-        }
+        return load(null, bytes);
+    }
 
-        return fromPublicKeyCertificate(bytes);
+    private static PlatformCertificate load(File file, byte[] bytes) {
+        List<CertificateBlockReader.DecodedBlock> blocks = CertificateBlockReader.read(bytes);
+        return firstAttributeCertificate(blocks)
+                .map(ac -> fromAttributeCertificate(file, ac))
+                .or(() -> preferredPublicKeyCertificate(blocks).map(pkc -> fromPublicKeyCertificate(file, pkc)))
+                .orElse(null);
+    }
+
+    private static Optional<byte[]> readBytes(File file) {
+        try {
+            return Optional.of(Files.readAllBytes(file.toPath()));
+        } catch (IOException | RuntimeException e) {
+            log.fine(() -> "Could not read certificate file " + file + ": " + e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<X509AttributeCertificateHolder> firstAttributeCertificate(
+            List<CertificateBlockReader.DecodedBlock> blocks) {
+        return blocks.stream()
+                .flatMap(block -> block.attributeCertificate().stream())
+                .findFirst();
+    }
+
+    private static Optional<X509CertificateHolder> preferredPublicKeyCertificate(
+            List<CertificateBlockReader.DecodedBlock> blocks) {
+        List<X509CertificateHolder> candidates = blocks.stream()
+                .flatMap(block -> block.publicKeyCertificate().stream())
+                .toList();
+        return candidates.stream()
+                .filter(PlatformCertificate::carriesPlatformContent)
+                .findFirst()
+                .or(() -> candidates.stream().findFirst());
+    }
+
+    /**
+     * @param pkc public key certificate
+     * @return true if the certificate carries TCG platform attributes in its subject directory attributes
+     *         or a TCG platform key purpose
+     */
+    public static boolean carriesPlatformContent(X509CertificateHolder pkc) {
+        return Optional.ofNullable(pkc)
+                .map(certificate -> hasPlatformAttribute(certificate) || hasPlatformKeyPurpose(certificate))
+                .orElse(false);
+    }
+
+    private static final Set<ASN1ObjectIdentifier> PLATFORM_ATTRIBUTE_OIDS = Set.of(
+            TCGObjectIdentifier.tcgAtTcgCredentialSpecification,
+            TCGObjectIdentifier.tcgAtTcgCredentialType,
+            TCGObjectIdentifier.tcgAtTcgPlatformSpecification,
+            TCGObjectIdentifier.tcgAtPlatformConfigurationV1,
+            TCGObjectIdentifier.tcgAtPlatformConfigurationV2,
+            TCGObjectIdentifier.tcgAtPlatformConfigurationV3);
+
+    private static final Set<ASN1ObjectIdentifier> PLATFORM_KEY_PURPOSES = Set.of(
+            TCGObjectIdentifier.tcgKpPlatformKeyCertificate,
+            TCGObjectIdentifier.tcgKpDeltaPlatformKeyCertificate,
+            TCGObjectIdentifier.tcgKpAdditionalPlatformKeyCertificate);
+
+    private static boolean hasPlatformAttribute(X509CertificateHolder pkc) {
+        try {
+            return Optional.ofNullable(pkc.getExtension(Extension.subjectDirectoryAttributes))
+                    .map(Extension::getParsedValue)
+                    .map(SubjectDirectoryAttributes::getInstance)
+                    .map(attributes -> ((Vector<?>) attributes.getAttributes()).stream()
+                            .filter(Attribute.class::isInstance)
+                            .map(Attribute.class::cast)
+                            .anyMatch(attribute -> PLATFORM_ATTRIBUTE_OIDS.contains(attribute.getAttrType())))
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean hasPlatformKeyPurpose(X509CertificateHolder pkc) {
+        try {
+            return Optional.ofNullable(ExtendedKeyUsage.fromExtensions(pkc.getExtensions()))
+                    .map(usage -> Arrays.stream(usage.getUsages()).anyMatch(PLATFORM_KEY_PURPOSES::contains))
+                    .orElse(false);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     public static PlatformCertificate loadSafe(@NonNull File file) {
@@ -121,9 +212,14 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * @param bytes DER or PEM input
+     * @return the first attribute certificate in the input as a platform certificate, or null if there is none
+     */
     public static PlatformCertificate fromAttributeCertificate(@NotNull byte[] bytes) {
-        X509AttributeCertificateHolder ac = readAttributeCertificate(bytes);
-        return ac != null ? fromAttributeCertificate(null, ac) : null;
+        return firstAttributeCertificate(CertificateBlockReader.read(bytes))
+                .map(ac -> fromAttributeCertificate(null, ac))
+                .orElse(null);
     }
 
     private static PlatformCertificate fromAttributeCertificate(
@@ -132,33 +228,21 @@ public final class PlatformCertificate {
         return inspect(file, CertKind.AC, ac, null);
     }
 
+    /**
+     * @param bytes DER or PEM input
+     * @return the preferred public key certificate in the input as a platform certificate (see {@link #load(byte[])}),
+     *         or null if there is none
+     */
     public static PlatformCertificate fromPublicKeyCertificate(@NotNull byte[] bytes) {
-        X509CertificateHolder pkc = readPublicKeyCertificate(bytes);
-        return pkc != null ? fromPublicKeyCertificate(null, pkc) : null;
+        return preferredPublicKeyCertificate(CertificateBlockReader.read(bytes))
+                .map(pkc -> fromPublicKeyCertificate(null, pkc))
+                .orElse(null);
     }
 
     private static PlatformCertificate fromPublicKeyCertificate(
             File file,
             @NonNull X509CertificateHolder pkc) {
         return inspect(file, CertKind.PKC, null, pkc);
-    }
-
-    private static X509AttributeCertificateHolder readAttributeCertificate(byte[] bytes) {
-        try {
-            return new X509AttributeCertificateHolder(bytes);
-        } catch (Exception ignored) {}
-
-        Object object = CliHelper.readPemObjectSafe(bytes);
-        return object instanceof X509AttributeCertificateHolder ac ? ac : null;
-    }
-
-    private static X509CertificateHolder readPublicKeyCertificate(byte[] bytes) {
-        try {
-            return new X509CertificateHolder(bytes);
-        } catch (Exception ignored) {}
-
-        Object object = CliHelper.readPemObjectSafe(bytes);
-        return object instanceof X509CertificateHolder pkc ? pkc : null;
     }
 
     public boolean isAttributeCertificate() {
@@ -225,6 +309,31 @@ public final class PlatformCertificate {
             return decoder.apply(value);
         } catch (Exception ignored) {
             return null;
+        }
+    }
+
+    /**
+     * Explain why an attribute that is present cannot be decoded.
+     * @param oid attribute type
+     * @param decoder decoder for the attribute's first value
+     * @return the decoding error, or empty if the attribute is absent or decodes
+     */
+    public Optional<String> attributeDecodeFailure(ASN1ObjectIdentifier oid, Function<Object, ?> decoder) {
+        return Optional.ofNullable(getAttribute(oid))
+                .map(Attribute::getAttrValues)
+                .filter(values -> values.size() > 0)
+                .map(values -> values.getObjectAt(0))
+                .flatMap(value -> decodeFailure(value, decoder));
+    }
+
+    private static Optional<String> decodeFailure(Object value, Function<Object, ?> decoder) {
+        try {
+            return decoder.apply(value) == null ? Optional.of("value decoded to nothing") : Optional.empty();
+        } catch (RuntimeException e) {
+            return  Optional.of(
+                            Optional.ofNullable(e.getMessage())
+                                    .orElse(e.getClass().getSimpleName())
+                    );
         }
     }
 

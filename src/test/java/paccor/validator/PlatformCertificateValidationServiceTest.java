@@ -10,6 +10,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.function.Function;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.cert.X509CRLHolder;
@@ -28,6 +29,7 @@ import paccor.cli.ClientExitCodes;
 import paccor.cli.RootCmd;
 import paccor.cli.TestSupport;
 import paccor.crypto.CertificateValidity;
+import paccor.json.HardwareManifestJsonHelper;
 
 class PlatformCertificateValidationServiceTest extends TestSupport {
     private static final String CA_CERT = "src/test/resources/sample_testgen1/PCTestCA.example.com.pem";
@@ -89,7 +91,7 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
             Instant start = end.minusSeconds(60);
             X509CertificateHolder signer = issuerWithWindow(start, end);
             PlatformCertificateValidationService.Result result = PlatformCertificateValidationService.builder()
-                    .issuerCertificate(signer).componentsJson(COMPONENTS).enforceValidity(true).clock(CLOCK)
+                    .issuerCertificate(signer).componentsJson(COMPONENTS).validityPolicy(ValidityPolicy.ENFORCED).clock(CLOCK)
                     .build().validateDetailed(certificate);
             Assertions.assertTrue(result.report().signatureOk());
             Assertions.assertFalse(result.report().validityOk());
@@ -114,22 +116,22 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
                 .previousPlatformCertificates(previous).componentsJson(AFTER_DELTA).clock(CLOCK)
                 .build().validate(delta).ok());
         ValidationReport enforced = PlatformCertificateValidationService.builder().issuerCertificate(issuer)
-                .previousPlatformCertificates(previous).componentsJson(AFTER_DELTA).clock(CLOCK).enforceValidity(true)
+                .previousPlatformCertificates(previous).componentsJson(AFTER_DELTA).clock(CLOCK).validityPolicy(ValidityPolicy.ENFORCED)
                 .build().validate(delta);
         Assertions.assertFalse(enforced.componentsOk());
         Assertions.assertFalse(enforced.ok());
         Assertions.assertTrue(PlatformCertificateValidationService.builder().issuerCertificate(issuer)
-                .previousPlatformCertificates(previous).componentsJson(AFTER_DELTA).clock(CLOCK).enforceValidity(true)
+                .previousPlatformCertificates(previous).componentsJson(AFTER_DELTA).clock(CLOCK).validityPolicy(ValidityPolicy.ENFORCED)
                 .build().validate(validDelta).ok());
         Assertions.assertTrue(PlatformCertificateValidationService.builder().issuerCertificate(issuer)
-                .previousPlatformCertificates(previous).skipComponentValidation(true).clock(CLOCK).enforceValidity(true)
+                .previousPlatformCertificates(previous).skipComponentValidation(true).clock(CLOCK).validityPolicy(ValidityPolicy.ENFORCED)
                 .build().validate(delta).ok());
         // A same-key signer with an expired window still verifies cryptographically, but
         // must be rejected for previous certificates too, not just the current certificate.
         X509CertificateHolder expiredSigner = issuerWithWindow(NOW.minusSeconds(120), NOW.minusSeconds(60));
         ValidationReport expiredIssuerReport = PlatformCertificateValidationService.builder()
                 .issuerCertificate(expiredSigner).previousPlatformCertificates(previous).componentsJson(AFTER_DELTA)
-                .clock(CLOCK).enforceValidity(true).build().validate(validDelta);
+                .clock(CLOCK).validityPolicy(ValidityPolicy.ENFORCED).build().validate(validDelta);
         Assertions.assertTrue(expiredIssuerReport.signatureOk());
         Assertions.assertFalse(expiredIssuerReport.validityOk());
         Assertions.assertFalse(expiredIssuerReport.componentsOk());
@@ -172,7 +174,7 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
         PlatformCertificateValidationService service = PlatformCertificateValidationService.builder()
                 .issuerCertificate(issuer).trustAnchors(List.of(issuer)).crls(List.of(crl(NOW, NOW.plusSeconds(60))))
                 .previousPlatformCertificates(List.of(base.toFile())).componentsJson(AFTER_DELTA)
-                .enforceValidity(true).clock(clock).build();
+                .validityPolicy(ValidityPolicy.ENFORCED).clock(clock).build();
         Assertions.assertTrue(service.validate(delta).ok());
         Mockito.verify(clock, Mockito.times(1)).instant();
         PlatformCertificateValidationService.Result second = service.validateDetailed(delta);
@@ -252,9 +254,166 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
         Assertions.assertTrue(result.report().validityOk());
     }
 
+    @Test
+    void inMemoryManifestAndPreviousCertificatesMatchFileInputs() throws Exception {
+        Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
+        PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",
+                DELTA_COMPONENTS, base).toFile());
+        HardwareManifestJsonHelper manifest = HardwareManifestJsonHelper.fromJson(Files.readString(AFTER_DELTA.toPath()));
+        Assertions.assertNotNull(manifest);
+
+        PlatformCertificateValidationService.Result inMemory = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer)
+                .previousCertificates(List.of(PlatformCertificate.load(Files.readAllBytes(base))))
+                .componentsManifest(manifest).clock(CLOCK).validityPolicy(ValidityPolicy.ENFORCED)
+                .build().validateDetailed(delta);
+        PlatformCertificateValidationService.Result fromFiles = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).previousPlatformCertificates(List.of(base.toFile()))
+                .componentsJson(AFTER_DELTA).clock(CLOCK).validityPolicy(ValidityPolicy.ENFORCED)
+                .build().validateDetailed(delta);
+
+        Assertions.assertTrue(inMemory.report().ok(), inMemory.issues().toString());
+        Assertions.assertEquals(fromFiles.report(), inMemory.report());
+        Assertions.assertTrue(inMemory.issues().isEmpty(), inMemory.issues().toString());
+        ComponentValidationResult components = inMemory.components().orElseThrow();
+        Assertions.assertTrue(components.ok());
+        Assertions.assertTrue(components.platformIdentifiersOk());
+        Assertions.assertTrue(components.materialized().isPresent());
+        Assertions.assertTrue(components.comparison().orElseThrow().ok());
+
+        PlatformCertificateValidationService.Result withoutPrevious = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).componentsManifest(manifest).clock(CLOCK)
+                .build().validateDetailed(delta);
+        Assertions.assertFalse(withoutPrevious.report().componentsOk());
+        Assertions.assertTrue(withoutPrevious.issues().stream().anyMatch(issue -> issue.contains("requires previous platform certificates")),
+                withoutPrevious.issues().toString());
+    }
+
+    @Test
+    void issuerCandidatesResolveTheSignerOfCurrentAndPreviousCertificates() throws Exception {
+        X509CertificateHolder unrelated = CliHelper.loadPKCSafe("src/test/resources/TestCA.cert.example.pem");
+        Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
+        PlatformCertificate baseCertificate = PlatformCertificate.load(base.toFile());
+        PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",
+                DELTA_COMPONENTS, base).toFile());
+
+        PlatformCertificateValidationService.Result result = PlatformCertificateValidationService.builder()
+                .issuerCandidates(List.of(unrelated, issuer)).componentsJson(COMPONENTS).clock(CLOCK)
+                .build().validateDetailed(baseCertificate);
+        Assertions.assertTrue(result.report().ok(), result.issues().toString());
+        Assertions.assertEquals(issuer, result.signer().orElseThrow());
+        Assertions.assertEquals(CertificateValidity.OK, result.signerValidity().orElseThrow());
+
+        // The wrong explicit issuer falls back to the candidates.
+        Assertions.assertTrue(PlatformCertificateValidationService.builder()
+                .issuerCertificate(unrelated).issuerCandidates(List.of(issuer))
+                .previousCertificates(List.of(baseCertificate)).componentsJson(AFTER_DELTA).clock(CLOCK)
+                .build().validate(delta).ok());
+
+        PlatformCertificateValidationService.Result unsigned = PlatformCertificateValidationService.builder()
+                .issuerCandidates(List.of(unrelated)).skipComponentValidation(true).clock(CLOCK)
+                .build().validateDetailed(baseCertificate);
+        Assertions.assertFalse(unsigned.report().signatureOk());
+        Assertions.assertTrue(unsigned.signer().isEmpty());
+        Assertions.assertTrue(unsigned.issues().contains("The certificate signature did not verify with any supplied issuer certificate."));
+
+        Assertions.assertTrue(PlatformCertificateValidationService.builder().skipComponentValidation(true).clock(CLOCK)
+                .build().validateDetailed(baseCertificate).issues().contains("No issuer certificate was supplied."));
+    }
+
+    @Test
+    void failureReasonsAreReturnedWithTheReport() throws Exception {
+        PlatformCertificate certificate = PlatformCertificate.load(issue("base", "ac", "20240101", "20300101",
+                COMPONENTS, null).toFile());
+
+        PlatformCertificateValidationService.Result mismatch = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).componentsJson(AFTER_DELTA).clock(CLOCK).build().validateDetailed(certificate);
+        Assertions.assertFalse(mismatch.report().componentsOk());
+        ComponentValidationReport comparison = mismatch.components().orElseThrow().comparison().orElseThrow();
+        Assertions.assertFalse(comparison.ok());
+        Assertions.assertFalse(comparison.match().complete());
+        Assertions.assertTrue(mismatch.issues().containsAll(comparison.issues()));
+
+        X509CertificateHolder expiredAnchor = issuerWithWindow(NOW.minusSeconds(120), NOW.minusSeconds(60));
+        PlatformCertificateValidationService.Result expiredTrust = PlatformCertificateValidationService.builder()
+                .issuerCertificate(expiredAnchor).trustAnchors(List.of(expiredAnchor)).skipComponentValidation(true)
+                .clock(CLOCK).build().validateDetailed(certificate);
+        Assertions.assertFalse(expiredTrust.report().trustOk());
+        Assertions.assertTrue(expiredTrust.trust().orElseThrow().issues().getFirst().contains("EXPIRED"),
+                expiredTrust.issues().toString());
+        Assertions.assertTrue(expiredTrust.issues().containsAll(expiredTrust.trust().orElseThrow().issues()));
+
+        Assertions.assertTrue(PlatformCertificateValidationService.builder()
+                .issuerCertificate(expiredAnchor).trustAnchors(List.of(expiredAnchor)).skipComponentValidation(true)
+                .validityPolicy(ValidityPolicy.IGNORED).clock(CLOCK).build().validate(certificate).trustOk());
+    }
+
+    @Test
+    void ignoredValidityPolicyAcceptsExpiredCertificatesThroughTheWholeChain() throws Exception {
+        Path expiredBase = issue("expired-base", "ac", "20240101", "20260101", COMPONENTS, null);
+        PlatformCertificate expiredDelta = PlatformCertificate.load(issue("expired-delta", "ac", "20240101", "20260101",
+                DELTA_COMPONENTS, expiredBase).toFile());
+        X509CertificateHolder expiredAnchor = issuerWithWindow(NOW.minusSeconds(120), NOW.minusSeconds(60));
+        Function<ValidityPolicy, PlatformCertificateValidationService.Result> validate = policy ->
+                PlatformCertificateValidationService.builder()
+                        .issuerCertificate(expiredAnchor).trustAnchors(List.of(expiredAnchor))
+                        .previousPlatformCertificates(List.of(expiredBase.toFile())).componentsJson(AFTER_DELTA)
+                        .validityPolicy(policy).clock(CLOCK).build().validateDetailed(expiredDelta);
+
+        PlatformCertificateValidationService.Result ignored = validate.apply(ValidityPolicy.IGNORED);
+        Assertions.assertTrue(ignored.report().ok(), ignored.issues().toString());
+        Assertions.assertEquals(CertificateValidity.EXPIRED, ignored.platformValidity());
+        Assertions.assertEquals(CertificateValidity.EXPIRED, ignored.signerValidity().orElseThrow());
+
+        // The default reports platform and signer validity, but the expired anchor fails the trust path, which also
+        // rejects the base certificate it signed.
+        PlatformCertificateValidationService.Result informational = validate.apply(ValidityPolicy.INFORMATIONAL);
+        Assertions.assertTrue(informational.report().validityOk());
+        Assertions.assertFalse(informational.report().trustOk());
+        Assertions.assertFalse(informational.report().componentsOk());
+        Assertions.assertEquals(informational.report(), validate.apply(null).report());
+
+        PlatformCertificateValidationService.Result enforced = validate.apply(ValidityPolicy.ENFORCED);
+        Assertions.assertFalse(enforced.report().validityOk());
+        Assertions.assertFalse(enforced.report().trustOk());
+        Assertions.assertFalse(enforced.report().componentsOk());
+    }
+
+    @Test
+    void validityPolicyDecisions() {
+        Assertions.assertFalse(ValidityPolicy.INFORMATIONAL.enforcesCertificates());
+        Assertions.assertTrue(ValidityPolicy.INFORMATIONAL.enforcesTrustPaths());
+        Assertions.assertTrue(ValidityPolicy.ENFORCED.enforcesCertificates());
+        Assertions.assertTrue(ValidityPolicy.ENFORCED.enforcesTrustPaths());
+        Assertions.assertFalse(ValidityPolicy.IGNORED.enforcesCertificates());
+        Assertions.assertFalse(ValidityPolicy.IGNORED.enforcesTrustPaths());
+        Assertions.assertEquals(ValidityPolicy.INFORMATIONAL, ValidityPolicy.orDefault(null));
+        Assertions.assertEquals(ValidityPolicy.IGNORED, ValidityPolicy.orDefault(ValidityPolicy.IGNORED));
+    }
+
+    @Test
+    void manifestInputsCannotBeCombined() throws Exception {
+        HardwareManifestJsonHelper manifest = HardwareManifestJsonHelper.fromJson(Files.readString(COMPONENTS.toPath()));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PlatformCertificateValidationService.builder()
+                .componentsJson(COMPONENTS).componentsManifest(manifest).build());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PlatformCertificateValidationService.builder()
+                .componentsManifest(manifest).skipComponentValidation(true).build());
+    }
+
+    @Test
+    void manifestJsonTextMatchesTheFileReader() throws Exception {
+        HardwareManifestJsonHelper fromText = HardwareManifestJsonHelper.fromJson(Files.readString(COMPONENTS.toPath()));
+        HardwareManifestJsonHelper fromFile = HardwareManifestJsonHelper.readComponents(COMPONENTS);
+        Assertions.assertEquals(fromFile.pcV3(), fromText.pcV3());
+        Assertions.assertEquals(fromFile.platformTraits(), fromText.platformTraits());
+        Assertions.assertNull(HardwareManifestJsonHelper.fromJson(" "));
+        Assertions.assertNull(HardwareManifestJsonHelper.fromJson(null));
+        Assertions.assertNull(HardwareManifestJsonHelper.fromJson("{not json"));
+    }
+
     private PlatformCertificateValidationService service(boolean enforceValidity) {
         return PlatformCertificateValidationService.builder().issuerCertificate(issuer).componentsJson(COMPONENTS)
-                .enforceValidity(enforceValidity).clock(CLOCK).build();
+                .validityPolicy(enforceValidity ? ValidityPolicy.ENFORCED : ValidityPolicy.INFORMATIONAL).clock(CLOCK).build();
     }
 
     private Path issue(String name, String kind, String notBefore, String notAfter, File components,
@@ -278,7 +437,7 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
     private int cliValidate(File certificate, boolean enforce) {
         List<String> args = new ArrayList<>(List.of("validate", "-X", certificate.toString(), "--issuer-cert", CA_CERT,
                 "--components-json", COMPONENTS.toString(), "--reference-time", NOW.toString()));
-        if (enforce) args.add("--enforce-validity");
+        if (enforce) args.addAll(List.of("--validity-policy", "ENFORCED"));
         return RootCmd.commandLine().execute(args.toArray(String[]::new));
     }
 

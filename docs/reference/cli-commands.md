@@ -139,22 +139,37 @@ certificates. An expired platform certificate can therefore have a valid signatu
 Platform certificate validity: EXPIRED as of 2027-01-15T00:00:00Z (not enforced)
 ```
 
-Use `--enforce-validity` to require validity windows for **all certificates actually used**:
-the current platform certificate, its signer (even without `--trust-anchor`), previous platform
-certificates used to materialize the configuration, and their signers. Intermediate CAs and
-the self-signed anchor in an accepted trust path must also be valid. Unrelated expired files
-matched by a glob do not cause failure; previous entries before the last rebase that are not
-used in materialization do not need to be valid. With `--skip-component-validation`, previous
-platform certificates are not used or checked. Enforced output ends in `(enforced)`.
+`--validity-policy POLICY` chooses how validity windows affect the result. Values are not case-sensitive.
 
-The flag does **not** require trust anchors or CRLs, fetch missing evidence, or add revocation
-checks for previous platform certificates. Existing issuer-path validity and CRL freshness
-checks remain enforced whenever `--trust-anchor` or `--crl` is supplied, even without the flag.
-Unusable CRLs can be ignored when another usable CRL supplies the required coverage.
+| Policy | Platform certificate, signer, previous certificates and their signers | Certificates in a trust path |
+|---|---|---|
+| `INFORMATIONAL` (default) | reported, not enforced | must be valid |
+| `ENFORCED` | must be valid | must be valid |
+| `IGNORED` | reported, not enforced | not enforced |
+
+`ENFORCED` requires validity windows for all certificates actually used: the current
+platform certificate, its signer, previous platform certificates used to materialize the
+configuration, and their signers. Intermediate CAs and the self-signed anchor in trust path
+must also be valid. Unrelated expired files do not cause failure; previous entries before the
+last rebase that are not used in materialization do not need to be valid. With
+`--skip-component-validation`, previous platform certificates are not used or checked.
+Enforced output ends in `(enforced)`.
+
+`IGNORED` is for deployments whose policy accepts expired or not-yet-valid certificates. No
+validity window is enforced anywhere, including the issuer paths of the current and previous
+certificates. Validity is still reported, ending in `(not enforced)`.
+
+The flag itself does not require trust anchors or CRLs, fetch missing evidence, or add revocation checks for
+previous platform certificates. CRL freshness is not a validity window: it is checked whenever
+`--crl` is supplied, under every policy. Unusable CRLs can be ignored when another usable CRL
+supplies the required coverage.
+
+`--enforce-validity` was added briefly in 2.0r18 and removed in 2.0r19. Use
+`--validity-policy ENFORCED` instead to do the same thing.
 
 `--reference-time TIMESTAMP` selects one evaluation instant shared by validity-window,
 issuer-path, and CRL freshness checks, including issuer paths for previous certificates.
-Its default is the current systemUTC time. It does **not** enable `--enforce-validity`.
+Its default is the current systemUTC time. It does **not** change `--validity-policy`.
 Use an RFC 3339 (Internet Timestamp Format) timestamp with `Z` or a numeric offset,
 such as `2027-01-15T00:00:00Z` or `2027-01-15T02:00:00+02:00`; fractional seconds are allowed.
 Invalid input is a usage error. Output timestamps are normalized to UTC.
@@ -166,7 +181,7 @@ paccor validate \
   --prev-pcert example-base.pem \
   --components-json current-components.json \
   --reference-time 2027-01-15T00:00:00Z \
-  --enforce-validity
+  --validity-policy ENFORCED
 ```
 
 A strict chain must have overlapping validity windows at the chosen instant; an expired
@@ -179,7 +194,7 @@ reconstruction engine.
 
 `PlatformCertificateValidationService` runs the same policy as `validate`, without CLI
 argument parsing, status output, or exit codes. The CLI delegates to this service.
-Library callers can enable the complete policy with one `.enforceValidity(true)` setting:
+Library callers choose the validity policy with one `.validityPolicy(...)` setting:
 
 ```java
 import java.io.File;
@@ -189,13 +204,14 @@ import java.time.ZoneOffset;
 import paccor.cert.PlatformCertificate;
 import paccor.validator.PlatformCertificateValidationService;
 import paccor.validator.ValidationReport;
+import paccor.validator.ValidityPolicy;
 
 // signer is an X509CertificateHolder; previousFiles is a List<File>.
 PlatformCertificateValidationService service = PlatformCertificateValidationService.builder()
         .issuerCertificate(signer)
         .componentsJson(new File("current-components.json"))
         .previousPlatformCertificates(previousFiles)
-        .enforceValidity(true)
+        .validityPolicy(ValidityPolicy.ENFORCED)
         .clock(Clock.fixed(Instant.parse("2027-01-15T00:00:00Z"), ZoneOffset.UTC))
         .build();
 
@@ -205,9 +221,10 @@ boolean accepted = report.ok();
 ```
 
 An omitted clock defaults to `Clock.systemUTC()`; each invocation captures one instant and
-shares it across all checks. Setting a clock does not enable validity enforcement. With
-enforcement enabled, the service checks the current certificate and its signer as well as
-participating previous certificates and their signers. Issuance defaults are unchanged.
+shares it across all checks. Setting a clock does not change the validity policy. An omitted
+policy is `INFORMATIONAL`. With `ENFORCED`, the service checks the current certificate and its
+signer as well as participating previous certificates and their signers. Issuance defaults are
+unchanged.
 
 Signature and specification checks always run. A missing signer fails signature validation.
 Components JSON is required unless `.skipComponentValidation(true)` is set; combining that
@@ -229,8 +246,57 @@ For diagnostic details, call `service.validateDetailed(certificate)` **instead o
 validity statuses remain available even when enforcement is disabled. Failures of participating
 previous certificates also affect component/materialization acceptance.
 
+#### Inputs that are already in memory
+
+Callers that receive certificates and component data from somewhere other than files, such as an attestation
+service, can pass them directly:
+
+```java
+HardwareManifestJsonHelper manifest = HardwareManifestJsonHelper.fromJson(componentJsonText);
+PlatformCertificateValidationService.Result result = PlatformCertificateValidationService.builder()
+        .issuerCandidates(caCertificates)          // the signer is found among these
+        .trustAnchors(caCertificates)
+        .previousCertificates(previousPlatformCertificates)   // List<PlatformCertificate>
+        .componentsManifest(manifest)
+        .componentMatcher(ComponentMatcher.configure()
+                .ignoredCategory(TCGObjectIdentifier.tcgTrCatComponentRevision)
+                .ignorePcieVpd(true)
+                .build())
+        .build()
+        .validateDetailed(PlatformCertificate.load(certificateBytes));
+```
+
+- `issuerCandidates` lists possible signers when the caller does not know which CA signed a certificate. An
+  `issuerCertificate`, if given, is tried first. `Result.signer()` reports the one that verified. Candidates are
+  also used to verify previous platform certificates.
+- `componentsManifest` replaces `componentsJson`. Supplying both, or either with `skipComponentValidation`, is an
+  `IllegalArgumentException`.
+- `componentMatcher` takes precedence over `componentMatcherName`.
+- `validityPolicy(ValidityPolicy.IGNORED)` accepts certificates and trust paths outside their validity windows, for
+  callers whose policy accepts expired certificates.
+
+`Result.issues()` lists every problem found across all checks. `Result.components()` holds the component outcome,
+including the comparison (`ComponentValidationReport.match()` for unpaired components and `differences()` for
+near misses) and the materialized platform configuration. `Result.trust()` holds the trust path and its rejection
+reasons.
+
+#### Certificate paths
+
+`IssuerCertificateChecker` validates any X.509 chain, such as an EK or IDevID chain:
+
+```java
+TrustPathResult path = new IssuerCertificateChecker(clock).validateCertificate(ekCertificate, caCertificates);
+```
+
+`validateCertificate` finds the leaf's issuer among the supplied certificates and validates the path from it to a
+self-signed anchor. It checks issuer names, signatures (including ML-DSA), basic constraints, key usage, and
+certificate policies under the RFC 5280 defaults (initial policy anyPolicy, no explicit policy required).
+Critical extensions that are not processed, such as policy constraints, reject the path. The leaf's own
+extensions are left to the caller. `TrustPathResult.issues()` explains a rejection. Pass `false` as the second
+constructor argument to accept certificates outside their validity windows.
+
 Lower-level callers can still inject `Clock` into `IssuerCertificateChecker` and
-`RevocationChecker`, or use `.clock(clock).enforceValidity(true)` on
+`RevocationChecker`, or use `.clock(clock).validityPolicy(policy)` on
 `ComponentValidationService` and `PreviousPlatformCertificateValidator` builders.
 Those component/materialization services do **not** validate the current certificate's
 signature or validity window; use the shared service for the complete acceptance policy.
@@ -240,6 +306,14 @@ Component matching pairs every hardware component with a certificate component. 
 Previous platform certificates must be signed by `--issuer-cert` or by a certificate given with `--trust-anchor`. `--trust-anchor` also accepts intermediate CA certificates. For example, when the base certificate comes from an OEM sub-CA and the delta from a different sub-CA, pass the OEM sub-CA certificate and the shared root with `--trust-anchor`.
 
 - Use `--component-matcher RAW` only when you specifically need strict raw comparison rather than normalized matching. The default normalized matcher ignores case and extra whitespace in manufacturer and model, and treats values such as `Unknown` and `N/A` as empty.
+- Use `--ignore-trait-category` to leave a trait category out of component matching, as if it were absent on both sides. Give the TCG constant name, such as `tcgTrCatComponentRevision`, or its dotted OID. It is repeatable. Component class, manufacturer, and model cannot be ignored, because they identify a component.
+- Use `--ignore-pcie-vpd` when the collector cannot read PCIe Vital Product Data. The VPD segment of PCIe manufacturer (`VendorID:SubsysVendorID:VPD`), model (`DeviceID:SubsysID:VPD`), and serial (`Serial:VPD`) values is then left out of matching.
+
+When components do not match, the warning lists each unmatched component. A reported component and a certificate component that share a class and either manufacturer and model, or serial number, are also shown side by side with the trait categories that differ:
+
+```text
+Closest certificate component to registry=2.23.133.18.3.3, class=00060001, manufacturer=Acme, model=DIMM-16G, serial=SN-A differs in tcgTrCatComponentRevision: expected [2.0], certificate [1.0]
+```
 
 What you see when you type `paccor validate -h`:
 
@@ -272,6 +346,21 @@ Prints a compact summary of the certificate contents without validating against 
 
 The output includes the certificate kind, certificate type, resolved spec version, holder or subject, issuer, serial, platform specification, platform facts, component count, and counts for previous certificates and cryptographic anchors.
 
+Add `--diagnose` to see how paccor read the file. It lists each DER object or PEM block found, which certificate was selected, every attribute and extension with its name, OID, and whether it decoded (with the decoding error when it did not), each subject alternative name entry and whether it is a platform field, the platform identifiers extracted, and the specification check. The diagnostics print even when the certificate cannot be read, which makes them useful for certificates from other tools:
+
+```text
+Diagnostics:
+  Input: 1 block(s)
+    #0 [CERTIFICATE] attribute certificate (label does not match content)
+  Selected: AC, spec unknown, type unknown
+  Attributes:
+    tcgAtTcgPlatformSpecification (2.23.133.2.17): FAILED illegal object in getInstance: org.bouncycastle.asn1.DERUTF8String
+    tcgAtTbbSecurityAssertions (2.23.133.2.19): decoded
+  ...
+```
+
+When a file holds several PEM blocks, such as a platform certificate bundled with its CA certificate, paccor selects the attribute certificate, or else the public key certificate that carries platform certificate content. A certificate block whose label does not match its content (for example an attribute certificate labelled `CERTIFICATE`) is still read, with a warning.
+
 What you see when you type `paccor view -h`:
 
 {%
@@ -282,6 +371,7 @@ Example usage:
 
 ```bash
 paccor view --certificate example-cert.pem
+paccor view --certificate example-cert.pem --diagnose
 ```
 
 ### `paccor`

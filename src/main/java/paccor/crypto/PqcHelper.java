@@ -7,22 +7,25 @@ import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
 import org.bouncycastle.crypto.util.PrivateKeyFactory;
 import org.bouncycastle.crypto.util.PublicKeyFactory;
 
-public class PqcHelper {
-    public static final AsymmetricKeyParameter createKeyFromInfo(SubjectPublicKeyInfo pki) throws IOException {
+/**
+ * BouncyCastle has two versions of Public/PrivateKeyFactory.
+ */
+public final class PqcHelper {
+    public static AsymmetricKeyParameter createKeyFromInfo(SubjectPublicKeyInfo pki) throws IOException {
         try {
             return PublicKeyFactory.createKey(pki);
         } catch (Exception ignored) {}
-        try { // PQC algorithms use a sample_testgen1 method
+        try {
             return org.bouncycastle.pqc.crypto.util.PublicKeyFactory.createKey(pki);
         } catch (Exception ignored) {}
         throw new IOException("Could not create key from PublicKeyInfo");
     }
 
-    public static final AsymmetricKeyParameter createKeyFromInfo(PrivateKeyInfo pki) throws IOException {
+    public static AsymmetricKeyParameter createKeyFromInfo(PrivateKeyInfo pki) throws IOException {
         try {
             return PrivateKeyFactory.createKey(pki);
         } catch (Exception ignored) {}
-        try { // PQC algorithms use a sample_testgen1 method
+        try {
             return org.bouncycastle.pqc.crypto.util.PrivateKeyFactory.createKey(pki);
         } catch (Exception ignored) {}
         throw new IOException("Could not create key from PrivateKeyInfo");

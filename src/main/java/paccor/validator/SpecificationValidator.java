@@ -4,6 +4,8 @@ import paccor.cert.PlatformCertificate;
 import paccor.cert.CertSpecVersion;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TCGSpecificationVersion;
 
 public final class SpecificationValidator {
@@ -11,19 +13,24 @@ public final class SpecificationValidator {
 
     public static SpecificationValidationReport validate(PlatformCertificate certificate) {
         if (certificate == null) {
-            return validate(null, null);
+            return validate(null, null, Optional.empty());
         }
         CertSpecVersion actual = certificate.actualSpecVersion();
         TCGSpecificationVersion declared = certificate.declaredSpecification();
-        return validate(actual, declared);
+        Optional<String> malformed = certificate.attributeDecodeFailure(
+                TCGObjectIdentifier.tcgAtTcgCredentialSpecification, TCGSpecificationVersion::getInstance);
+        return validate(actual, declared, malformed);
     }
 
-    private static SpecificationValidationReport validate(CertSpecVersion actual, TCGSpecificationVersion declared) {
+    private static SpecificationValidationReport validate(CertSpecVersion actual, TCGSpecificationVersion declared,
+                                                          Optional<String> malformed) {
         List<String> issues = new ArrayList<>();
         CertSpecVersion expected = CertSpecVersion.fromTcgSpecVersion(declared);
 
         if (declared == null) {
-            issues.add("Certificate is missing required TCG credential specification attribute.");
+            issues.add(malformed
+                    .map(reason -> "Certificate has a TCG credential specification attribute that could not be decoded: " + reason)
+                    .orElse("Certificate is missing required TCG credential specification attribute."));
         }
         if (declared != null && expected == null) {
             issues.add("Declared TCG credential specification " + declared.describe()

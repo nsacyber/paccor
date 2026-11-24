@@ -62,8 +62,11 @@ public final class CliOptionNames {
     public static final String PREV_PCERT_LONG = "--prev-pcert";
     public static final String TRUST_ANCHOR_LONG = "--trust-anchor";
     public static final String CRL_LONG = "--crl";
-    public static final String ENFORCE_VALIDITY_LONG = "--enforce-validity";
+    public static final String VALIDITY_POLICY_LONG = "--validity-policy";
     public static final String REFERENCE_TIME_LONG = "--reference-time";
     public static final String CERTIFICATE_LONG = "--certificate";
+    public static final String DIAGNOSE_LONG = "--diagnose";
+    public static final String IGNORE_TRAIT_CATEGORY_LONG = "--ignore-trait-category";
+    public static final String IGNORE_PCIE_VPD_LONG = "--ignore-pcie-vpd";
 
 }

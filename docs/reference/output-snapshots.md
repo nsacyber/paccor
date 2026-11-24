@@ -109,8 +109,9 @@ Interpretation:
 - `OK` means that check ran and passed
 - `SKIPPED` means a check was explicitly bypassed, for example with `--skip-component-validation`
 - validity output includes the evaluation instant and whether the window is enforced
-- platform-certificate validity does not affect the exit code unless `--enforce-validity` is given
-- issuer trust-path dates and CRL freshness are enforced whenever those checks run
+- platform-certificate validity does not affect the exit code unless `--validity-policy ENFORCED` is given
+- issuer trust-path dates are enforced whenever that check runs, unless `--validity-policy IGNORED` is given
+- CRL freshness is enforced whenever CRLs are checked
 
 ## `view` console output
 

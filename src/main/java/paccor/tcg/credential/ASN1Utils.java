@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import lombok.NonNull;
 import lombok.extern.java.Log;
 import paccor.exception.MalformedCredentialException;
+import paccor.normalization.HexNormalizer;
 import org.bouncycastle.asn1.ASN1BitString;
 import org.bouncycastle.asn1.ASN1Boolean;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -41,7 +42,7 @@ import org.bouncycastle.asn1.DERUTF8String;
  * Common methods to transform ASN1 objects.
  */
 @Log
-public class ASN1Utils {
+public final class ASN1Utils {
     /**
      * Given a list of ASN1Objects, put all elements into an ASN1 vector.
      * @param list List of ASN1Encodable objects, usually ASN1Objects
@@ -49,7 +50,7 @@ public class ASN1Utils {
      * @param <T> Anything that extends or implements ASN1Encodable
      * @param <U> List of T
      */
-    public static final <T extends ASN1Object, U extends Collection<T>> ASN1EncodableVector toASN1EncodableVector(U list) {
+    public static <T extends ASN1Object, U extends Collection<T>> ASN1EncodableVector toASN1EncodableVector(U list) {
         ASN1EncodableVector vec = new ASN1EncodableVector();
 
         if (list == null) {
@@ -69,7 +70,7 @@ public class ASN1Utils {
      * @param seq ASN1Sequence of any size
      * @return Map of the tagged objects indexed by tag number. Empty map if no tagged objects are found.
      */
-    public static final Map<Integer, ASN1TaggedObject> parseTaggedElements(ASN1Sequence seq) {
+    public static Map<Integer, ASN1TaggedObject> parseTaggedElements(ASN1Sequence seq) {
         Map<Integer, ASN1TaggedObject> map = new HashMap<>();
 
         if (seq == null) {
@@ -96,7 +97,7 @@ public class ASN1Utils {
      * @param seq ASN1Sequence
      * @return List of ASN1Objects that are not ASN1TaggedObjects in order
      */
-    public static final List<ASN1Object> listUntaggedElements(ASN1Sequence seq) {
+    public static List<ASN1Object> listUntaggedElements(ASN1Sequence seq) {
         List<ASN1Object> list = new ArrayList<>();
 
         if (seq == null) {
@@ -122,7 +123,7 @@ public class ASN1Utils {
      * @throws MalformedCredentialException if fewer than {@code required}
      *         untagged elements are present
      */
-    public static final List<ASN1Object> requireUntagged(ASN1Sequence seq, int required) {
+    public static List<ASN1Object> requireUntagged(ASN1Sequence seq, int required) {
         if (required < 0) {
             throw new IllegalArgumentException("Required element count cannot be negative: " + required);
         }
@@ -170,7 +171,7 @@ public class ASN1Utils {
      * @param decoder        The method to transform the object found at the index within the sequence
      * @return The transformed object
      */
-    public static final <T> T safeGetDefaultElementFromSequence(ASN1Sequence seq, int zeroBasedIndex, T defaultAnswer, @NonNull Function<Object, T> decoder) {
+    public static <T> T safeGetDefaultElementFromSequence(ASN1Sequence seq, int zeroBasedIndex, T defaultAnswer, @NonNull Function<Object, T> decoder) {
         T result = defaultAnswer;
         if (seq != null && seq.size() > zeroBasedIndex && 0 < seq.size() && seq.getObjectAt(zeroBasedIndex) instanceof ASN1Object obj) {
             result = tagAware(obj, defaultAnswer, decoder);
@@ -187,7 +188,7 @@ public class ASN1Utils {
      * @param decoder       The method to transform the object found at the index within the sequence
      * @return The transformed object
      */
-    public static final <T> T safeGetDefaultElement(ASN1Object obj, T defaultAnswer, @NonNull Function<Object, T> decoder) {
+    public static <T> T safeGetDefaultElement(ASN1Object obj, T defaultAnswer, @NonNull Function<Object, T> decoder) {
         return tagAware(obj, defaultAnswer, decoder);
     }
 
@@ -203,7 +204,7 @@ public class ASN1Utils {
      * @param decoder             The method to transform the object found at the index within the sequence
      * @return The transformed object
      */
-    public static final <T> T safeGetFirstInstanceFromSequenceGivenRange(ASN1Sequence seq, int zeroBasedStartIndex, int zeroBasedMaxIndex, T defaultAnswer, @NonNull Function<Object, T> decoder) {
+    public static <T> T safeGetFirstInstanceFromSequenceGivenRange(ASN1Sequence seq, int zeroBasedStartIndex, int zeroBasedMaxIndex, T defaultAnswer, @NonNull Function<Object, T> decoder) {
         T result = defaultAnswer;
         if (seq == null) return result;
 
@@ -375,8 +376,26 @@ public class ASN1Utils {
      * @param def Default string
      * @return String value or default
      */
-    public static final String getStringOrDefault(ASN1String str, String def) {
+    public static String getStringOrDefault(ASN1String str, String def) {
         return str != null ? str.getString() : def;
+    }
+
+    /**
+     * Get a string based on an ASN.1 object.
+     * @param value ASN.1 value
+     * @return readable text, or an empty string for null
+     */
+    public static String toDisplayString(Object value) {
+        return switch (value) {
+            case null -> "";
+            case ASN1String str -> str.getString();
+            case ASN1OctetString octets -> HexNormalizer.toHexString(octets.getOctets());
+            case ASN1ObjectIdentifier oid -> OidNames.describe(oid);
+            case ASN1Boolean bool -> String.valueOf(bool.isTrue());
+            case ASN1Integer integer -> integer.getValue().toString();
+            case ASN1Enumerated enumerated -> enumerated.getValue().toString();
+            default -> value.toString();
+        };
     }
 
     /**

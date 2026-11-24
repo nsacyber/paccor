@@ -51,18 +51,67 @@ public final class ComponentCanonicalizer {
             TCGObjectIdentifier.tcgTrCatGenericCertificate
     );
 
+    /**
+     * Categories that identify a component. Delta materialization and component pairing depend on them.
+     */
+    public static final Set<ASN1ObjectIdentifier> REQUIRED_IDENTITY_CATEGORIES = Set.of(
+            TCGObjectIdentifier.tcgTrCatComponentClass,
+            TCGObjectIdentifier.tcgTrCatComponentManufacturer,
+            TCGObjectIdentifier.tcgTrCatComponentModel
+    );
+
     /** No translation: values compare exactly as encoded. */
     public static final ComponentCanonicalizer RAW = new ComponentCanonicalizer(List.of());
 
     /** Synonym, case, whitespace, and PCI ID translation. */
-    public static final ComponentCanonicalizer NORMALIZED = new ComponentCanonicalizer(List.of(
-            new StringSynonymTranslator(STRING_SYNONYM_CATEGORIES, CASE_INSENSITIVE_CATEGORIES),
-            new PciFieldTranslator()));
+    public static final ComponentCanonicalizer NORMALIZED = new ComponentCanonicalizer(normalizedTranslators());
 
     private final List<TraitValueTranslator> translators;
+    private final Set<ASN1ObjectIdentifier> ignoredCategories;
 
     public ComponentCanonicalizer(List<TraitValueTranslator> translators) {
+        this(translators, Set.of());
+    }
+
+    /**
+     * @param translators value translators, applied in order
+     * @param ignoredCategories trait categories to drop before comparison, so an ignored trait compares the
+     *                          same as an absent one
+     * @throws IllegalArgumentException if a category in {@link #REQUIRED_IDENTITY_CATEGORIES} is ignored
+     */
+    public ComponentCanonicalizer(List<TraitValueTranslator> translators, Set<ASN1ObjectIdentifier> ignoredCategories) {
         this.translators = List.copyOf(Optional.ofNullable(translators).orElse(List.of()));
+        this.ignoredCategories = Set.copyOf(Optional.ofNullable(ignoredCategories).orElse(Set.of()));
+        this.ignoredCategories.stream()
+                .filter(REQUIRED_IDENTITY_CATEGORIES::contains)
+                .findFirst()
+                .ifPresent(category -> {
+                    throw new IllegalArgumentException("Component identity category cannot be ignored: " + category);
+                });
+    }
+
+    /**
+     * @return a new list of the translators used by {@link #NORMALIZED}: synonym, case, and whitespace
+     *         normalization followed by PCI ID translation
+     */
+    public static List<TraitValueTranslator> normalizedTranslators() {
+        return List.of(
+                new StringSynonymTranslator(STRING_SYNONYM_CATEGORIES, CASE_INSENSITIVE_CATEGORIES),
+                new PciFieldTranslator());
+    }
+
+    /**
+     * @return the translators, in application order
+     */
+    public List<TraitValueTranslator> translators() {
+        return translators;
+    }
+
+    /**
+     * @return the trait categories dropped before comparison
+     */
+    public Set<ASN1ObjectIdentifier> ignoredCategories() {
+        return ignoredCategories;
     }
 
     /**
@@ -80,11 +129,12 @@ public final class ComponentCanonicalizer {
 
     /**
      * @param traits trait map
-     * @return every trait translated, in order
+     * @return every trait that is not in an ignored category, translated, in order
      */
     public List<CanonicalTrait> canonicalTraits(TraitMap traits) {
         return TraitCollection.from(ComponentIdentifierV2Converter.normalizeTraitMap(traits)).stream()
                 .filter(Objects::nonNull)
+                .filter(trait -> !ignoredCategories.contains(trait.getTraitCategory()))
                 .map(this::canonicalTrait)
                 .toList();
     }
