@@ -1,5 +1,6 @@
 package paccor.diagnostics;
 
+import java.io.File;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,11 +32,11 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import paccor.cert.PlatformCertificate;
-import paccor.cli.CliHelper;
 import paccor.cli.ClientExitCodes;
 import paccor.cli.CommonOptions;
 import paccor.cli.RootCmd;
 import paccor.cli.TestSupport;
+import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.validator.SpecificationValidationReport;
 import paccor.validator.SpecificationValidator;
@@ -145,8 +146,8 @@ class CertificateDiagnosticsTest extends TestSupport {
      * SEQUENCE, with an unknown attribute and a SAN directoryName mixing a platform field with CN.
      */
     private static byte[] malformedAttributeCertificate() throws Exception {
-        X509CertificateHolder ca = CliHelper.loadCert(CA_CERT, CliHelper.x509type.CERTIFICATE);
-        PrivateKeyInfo key = CliHelper.loadCertSafe(CA_KEY, CliHelper.x509type.PRIVATE_KEY);
+        X509CertificateHolder ca = EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow();
+        PrivateKeyInfo key = EncodedObjectReader.privateKey(new File(CA_KEY)).orElseThrow();
         Date now = new Date();
         X509v2AttributeCertificateBuilder builder = new X509v2AttributeCertificateBuilder(
                 new AttributeCertificateHolder(ca), new AttributeCertificateIssuer(ca.getSubject()), BigInteger.TEN,

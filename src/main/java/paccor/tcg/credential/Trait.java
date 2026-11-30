@@ -8,9 +8,6 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import paccor.json.JsonUtils;
-import paccor.json.ObjectMapperFactory;
-import paccor.json.TraitDeserializer;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,6 +24,9 @@ import org.bouncycastle.asn1.DERIA5String;
 import org.bouncycastle.asn1.DERSequence;
 import org.bouncycastle.asn1.DERTaggedObject;
 import org.bouncycastle.asn1.DERUTF8String;
+import paccor.json.JsonUtils;
+import paccor.json.ObjectMapperFactory;
+import paccor.json.TraitDeserializer;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -124,23 +124,19 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
         throw new IllegalArgumentException("Cannot cast object to " + traitType.getName());
     }
 
-    public static <TraitType extends Trait<?, ?>> TraitType getInstance(Object obj, Class<TraitType> clazz) {
-        try {
-            TraitType instance = clazz.getDeclaredConstructor().newInstance();
-            return clazz.cast(instance.createInstance(obj));
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to create instance of " + clazz, e);
-        }
-    }
-
-
     /**
-     * Common method to getInstance.
-     *
-     * @param obj Object
-     * @return Trait type
+     * Create a trait of a registered class, as {@link TraitId} registers it.
+     * @param obj ASN.1, JSON, or trait input
+     * @param clazz trait class
+     * @param <TraitType> trait type
+     * @return the trait, or null for null input
+     * @throws IllegalArgumentException if no factory is registered for the class
      */
-    public abstract TraitType createInstance(Object obj);
+    public static <TraitType extends Trait<?, ?>> TraitType getInstance(Object obj, Class<TraitType> clazz) {
+        Function<Object, ? extends Trait<?, ?>> factory = TraitId.factoryFor(clazz)
+                .orElseThrow(() -> new IllegalArgumentException("No trait factory is registered for " + clazz));
+        return clazz.cast(factory.apply(obj));
+    }
 
     /**
      * @return This object as an ASN1Sequence
@@ -209,13 +205,13 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
     }
 
     public static abstract class TraitBuilder<TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>, C extends Trait<TraitValueType, TraitType>, B extends TraitBuilder<TraitValueType, TraitType, C, B>> {
-        private @NonNull Class<TraitType> traitType;
-        private @NonNull ASN1ObjectIdentifier traitId;
-        private @NonNull ASN1ObjectIdentifier traitCategory;
-        private @NonNull ASN1ObjectIdentifier traitRegistry;
+        private Class<TraitType> traitType;
+        private ASN1ObjectIdentifier traitId;
+        private ASN1ObjectIdentifier traitCategory;
+        private ASN1ObjectIdentifier traitRegistry;
         private ASN1UTF8String description;
         private ASN1IA5String descriptionURI;
-        private @NonNull TraitValueType traitValue;
+        private TraitValueType traitValue;
 
         private static <TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>> void $fillValuesFromInstanceIntoBuilder(Trait<TraitValueType, TraitType> instance, TraitBuilder<TraitValueType, TraitType, ?, ?> b) {
             b.traitType(instance.traitType);
@@ -370,6 +366,7 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
             return self();
         }
 
+        @SuppressWarnings("unused") // Called by the Lombok builder.
         protected B $fillValuesFrom(C instance) {
             TraitBuilder.$fillValuesFromInstanceIntoBuilder(instance, this);
             return self();

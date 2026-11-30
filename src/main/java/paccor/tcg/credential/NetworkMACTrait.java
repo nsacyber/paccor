@@ -28,11 +28,6 @@ public class NetworkMACTrait extends Trait<ComponentAddress, NetworkMACTrait> {
         return Trait.getInstance(obj, NetworkMACTrait.class, NetworkMACTrait::fromASN1Sequence, NetworkMACTrait::fromJsonNode);
     }
 
-    @Override
-    public NetworkMACTrait createInstance(Object obj) {
-        return NetworkMACTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

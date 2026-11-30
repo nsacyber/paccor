@@ -137,7 +137,7 @@ public final class ComponentValidator {
 
     private static Optional<String> applyDeltaComponent(List<TraitMap> current, TraitMap component, ComponentMatcher matcher) {
         AttributeStatus status = component.firstValueOfType(StatusTrait.class);
-        if (status == null || status.getEnum() == null) {
+        if (status == null) {
             return Optional.of("delta components must carry a status");
         }
         TraitMap stripped = stripStatusTrait(component);

@@ -29,11 +29,6 @@ public class PublicKeyTrait extends Trait<SubjectPublicKeyInfo, PublicKeyTrait> 
         return Trait.getInstance(obj, PublicKeyTrait.class, PublicKeyTrait::fromASN1Sequence, PublicKeyTrait::fromJsonNode);
     }
 
-    @Override
-    public PublicKeyTrait createInstance(Object obj) {
-        return PublicKeyTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

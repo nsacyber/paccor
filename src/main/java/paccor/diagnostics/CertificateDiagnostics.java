@@ -30,9 +30,10 @@ import org.bouncycastle.asn1.x509.PolicyInformation;
 import org.bouncycastle.asn1.x509.SubjectDirectoryAttributes;
 import org.bouncycastle.asn1.x509.SubjectKeyIdentifier;
 import org.bouncycastle.asn1.x509.TargetInformation;
-import paccor.cert.CertificateBlockReader;
 import paccor.cert.PlatformCertificate;
 import paccor.cert.SubjectAlternativeNameHelper;
+import paccor.io.EncodedObjectReader;
+import paccor.io.DecodedBlock;
 import paccor.tcg.credential.ASN1Utils;
 import paccor.tcg.credential.OidNames;
 import paccor.tcg.credential.PlatformConfiguration;
@@ -165,7 +166,7 @@ public final class CertificateDiagnostics {
      * @param specification specification check of the selected certificate
      */
     public record DiagnosticReport(
-            List<CertificateBlockReader.DecodedBlock> blocks,
+            List<DecodedBlock> blocks,
             Optional<PlatformCertificate> certificate,
             List<FieldDiagnostic> attributes,
             List<FieldDiagnostic> extensions,
@@ -212,7 +213,7 @@ public final class CertificateDiagnostics {
     public static DiagnosticReport inspect(byte[] bytes) {
         Optional<PlatformCertificate> certificate = Optional.ofNullable(bytes).map(PlatformCertificate::loadSafe);
         return new DiagnosticReport(
-                CertificateBlockReader.read(bytes),
+                EncodedObjectReader.read(bytes),
                 certificate,
                 certificate.map(CertificateDiagnostics::attributes).orElse(List.of()),
                 certificate.map(CertificateDiagnostics::extensions).orElse(List.of()),
@@ -362,7 +363,7 @@ public final class CertificateDiagnostics {
             case GeneralName.x400Address -> "x400Address";
             case GeneralName.ediPartyName -> "ediPartyName";
             case GeneralName.uniformResourceIdentifier -> "uniformResourceIdentifier";
-            case GeneralName.iPAddress -> "iPAddress";
+            case GeneralName.iPAddress -> "ipAddress";
             case GeneralName.registeredID -> "registeredID";
             default -> "GeneralName[" + tag + "]";
         };
@@ -378,7 +379,7 @@ public final class CertificateDiagnostics {
 
     private static String decoded(Object value) {
         return Optional.ofNullable(value)
-                                .map(unused -> "")
+                                .map(_ -> "")
                                 .orElseThrow(() -> new IllegalArgumentException("value decoded to nothing"));
     }
 

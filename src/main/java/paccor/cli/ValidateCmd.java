@@ -1,6 +1,5 @@
 package paccor.cli;
 
-import paccor.cert.PlatformCertificate;
 import java.io.File;
 import java.time.Clock;
 import java.time.Instant;
@@ -11,14 +10,16 @@ import java.util.Optional;
 import java.util.concurrent.Callable;
 import lombok.extern.java.Log;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
-import paccor.cli.pv.ReadableFileConverter;
-import paccor.tcg.credential.OidNames;
-import paccor.cli.pv.ReferenceTimeConverter;
-import paccor.cli.pv.ValidityPolicyConverter;
-import paccor.crypto.CertificateValidity;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
+import paccor.cert.PlatformCertificate;
+import paccor.cli.pv.ReadableFileConverter;
+import paccor.cli.pv.ReferenceTimeConverter;
+import paccor.cli.pv.ValidityPolicyConverter;
+import paccor.crypto.CertificateValidity;
+import paccor.io.EncodedObjectReader;
+import paccor.tcg.credential.OidNames;
 import paccor.validator.ComponentMatcher;
 import paccor.validator.PlatformCertificateValidationService;
 import paccor.validator.SpecificationValidationReport;
@@ -97,9 +98,9 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
         boolean checkTrust = trustAnchorList != null && !trustAnchorList.isEmpty();
         boolean checkCrl = crlList != null && !crlList.isEmpty();
         PlatformCertificateValidationService.Result result = PlatformCertificateValidationService.builder()
-                .issuerCertificate(signerFile == null ? null : CliHelper.loadPKCSafe(signerFile.getPath()))
-                .trustAnchors(CliHelper.loadCertificates(GlobFileResolver.resolve(trustAnchorList)))
-                .crls(CliHelper.loadCrls(GlobFileResolver.resolve(crlList)))
+                .issuerCertificate(Optional.ofNullable(signerFile).flatMap(EncodedObjectReader::certificate).orElse(null))
+                .trustAnchors(EncodedObjectReader.certificates(GlobFileResolver.resolve(trustAnchorList)))
+                .crls(EncodedObjectReader.crls(GlobFileResolver.resolve(crlList)))
                 .previousPlatformCertificates(skipComponentValidation ? List.of()
                         : GlobFileResolver.resolve(previousPlatformCertsList))
                 .componentsJson(componentsJson)
@@ -193,17 +194,13 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
 
     public static ComponentMatcher resolveMatcher(String componentMatcherName) {
         String name = Optional.ofNullable(componentMatcherName).orElse("NORMALIZED");
-        switch (name.toUpperCase(Locale.ROOT)) {
-            case "NORMALIZED":
-            case "DEFAULT":
-            case "PCI_AWARE":
-                return ComponentMatcher.NORMALIZED;
-            case "RAW":
-            case "STRICT":
-                return ComponentMatcher.RAW;
-            default:
+        return switch (name.toUpperCase(Locale.ROOT)) {
+            case "NORMALIZED", "DEFAULT", "PCI_AWARE" -> ComponentMatcher.NORMALIZED;
+            case "RAW", "STRICT" -> ComponentMatcher.RAW;
+            default -> {
                 log.warning("Unknown --component-matcher: " + name + ", using NORMALIZED");
-                return ComponentMatcher.NORMALIZED;
-        }
+                yield ComponentMatcher.NORMALIZED;
+            }
+        };
     }
 }

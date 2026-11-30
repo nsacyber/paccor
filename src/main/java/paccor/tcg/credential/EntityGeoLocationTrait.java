@@ -38,11 +38,6 @@ public class EntityGeoLocationTrait extends Trait<EntityGeoLocation, EntityGeoLo
         return Trait.getInstance(obj, EntityGeoLocationTrait.class, EntityGeoLocationTrait::fromASN1Sequence, EntityGeoLocationTrait::fromJsonNode);
     }
 
-    @Override
-    public EntityGeoLocationTrait createInstance(Object obj) {
-        return EntityGeoLocationTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

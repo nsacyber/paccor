@@ -19,7 +19,7 @@ import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
 import org.bouncycastle.operator.ContentSigner;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import paccor.cli.CliHelper;
+import paccor.io.EncodedObjectReader;
 
 class IssuerCertificateCheckerTest {
     private static final Path RESOURCES = Path.of("src/test/resources");
@@ -134,8 +134,8 @@ class IssuerCertificateCheckerTest {
                 .validateTrustPath(leaf, List.of(unrelated, anchor)));
     }
 
-    private static X509CertificateHolder loadCertificate(String filename) throws Exception {
-        return CliHelper.loadCert(RESOURCES.resolve(filename).toString(), CliHelper.x509type.CERTIFICATE);
+    private static X509CertificateHolder loadCertificate(String filename) {
+        return EncodedObjectReader.certificate(RESOURCES.resolve(filename).toFile()).orElseThrow();
     }
 
     private static X509CertificateHolder signedCertificate(
@@ -163,9 +163,7 @@ class IssuerCertificateCheckerTest {
             Date notBefore,
             Date notAfter,
             boolean ca) throws Exception {
-        PrivateKeyInfo privateKey = CliHelper.loadCert(
-                RESOURCES.resolve("TestCA.mldsa65.private.example.pem").toString(),
-                CliHelper.x509type.PRIVATE_KEY);
+        PrivateKeyInfo privateKey = EncodedObjectReader.privateKey(RESOURCES.resolve("TestCA.mldsa65.private.example.pem").toFile()).orElseThrow();
         AsymmetricKeyParameter key = PqcHelper.createKeyFromInfo(privateKey);
         X509v3CertificateBuilder builder = new X509v3CertificateBuilder(
                 issuerName,

@@ -34,11 +34,6 @@ public class ASN1ObjectTrait extends Trait<ASN1Object, ASN1ObjectTrait> {
         return Trait.getInstance(obj, ASN1ObjectTrait.class, ASN1ObjectTrait::fromASN1Sequence, ASN1ObjectTrait::fromJsonNode);
     }
 
-    @Override
-    public ASN1ObjectTrait createInstance(Object obj) {
-        return ASN1ObjectTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

@@ -1,14 +1,6 @@
 package paccor.cert;
 
 import jakarta.validation.constraints.NotNull;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.util.Arrays;
-import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
-import org.bouncycastle.asn1.x509.GeneralName;
-import org.bouncycastle.asn1.x509.IssuerSerial;
-import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -20,24 +12,26 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.Vector;
 import java.util.function.Function;
-import lombok.Getter;
-import lombok.NonNull;
-import lombok.extern.java.Log;
-import paccor.crypto.AlgorithmSupport;
-import paccor.model.CertificateReference;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.ASN1Sequence;
-import org.bouncycastle.asn1.x509.Attribute;
-import org.bouncycastle.asn1.x509.Extension;
-import org.bouncycastle.asn1.x509.Extensions;
-import org.bouncycastle.asn1.x509.GeneralNames;
-import org.bouncycastle.asn1.x509.SubjectDirectoryAttributes;
+import org.bouncycastle.asn1.x509.*;
 import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.CertException;
 import org.bouncycastle.operator.ContentVerifierProvider;
+import org.bouncycastle.asn1.x500.X500Name;
+import lombok.extern.java.Log;
+import lombok.Getter;
+import lombok.NonNull;
+import paccor.crypto.AlgorithmSupport;
+import paccor.model.CertificateReference;
+import paccor.io.DecodedBlock;
+import paccor.io.EncodedObjectReader;
 import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.tcg.credential.ASN1Utils;
 import paccor.tcg.credential.CertificateIdentifier;
@@ -115,7 +109,7 @@ public final class PlatformCertificate {
     }
 
     private static PlatformCertificate load(File file, byte[] bytes) {
-        List<CertificateBlockReader.DecodedBlock> blocks = CertificateBlockReader.read(bytes);
+        List<DecodedBlock> blocks = EncodedObjectReader.read(bytes);
         return firstAttributeCertificate(blocks)
                 .map(ac -> fromAttributeCertificate(file, ac))
                 .or(() -> preferredPublicKeyCertificate(blocks).map(pkc -> fromPublicKeyCertificate(file, pkc)))
@@ -131,15 +125,13 @@ public final class PlatformCertificate {
         }
     }
 
-    private static Optional<X509AttributeCertificateHolder> firstAttributeCertificate(
-            List<CertificateBlockReader.DecodedBlock> blocks) {
+    private static Optional<X509AttributeCertificateHolder> firstAttributeCertificate(List<DecodedBlock> blocks) {
         return blocks.stream()
                 .flatMap(block -> block.attributeCertificate().stream())
                 .findFirst();
     }
 
-    private static Optional<X509CertificateHolder> preferredPublicKeyCertificate(
-            List<CertificateBlockReader.DecodedBlock> blocks) {
+    private static Optional<X509CertificateHolder> preferredPublicKeyCertificate(List<DecodedBlock> blocks) {
         List<X509CertificateHolder> candidates = blocks.stream()
                 .flatMap(block -> block.publicKeyCertificate().stream())
                 .toList();
@@ -191,7 +183,9 @@ public final class PlatformCertificate {
     private static boolean hasPlatformKeyPurpose(X509CertificateHolder pkc) {
         try {
             return Optional.ofNullable(ExtendedKeyUsage.fromExtensions(pkc.getExtensions()))
-                    .map(usage -> Arrays.stream(usage.getUsages()).anyMatch(PLATFORM_KEY_PURPOSES::contains))
+                    .map(usage -> Arrays.stream(usage.getUsages())
+                                                            .map(KeyPurposeId::toOID)
+                                                            .anyMatch(PLATFORM_KEY_PURPOSES::contains))
                     .orElse(false);
         } catch (RuntimeException e) {
             return false;
@@ -217,14 +211,12 @@ public final class PlatformCertificate {
      * @return the first attribute certificate in the input as a platform certificate, or null if there is none
      */
     public static PlatformCertificate fromAttributeCertificate(@NotNull byte[] bytes) {
-        return firstAttributeCertificate(CertificateBlockReader.read(bytes))
+        return firstAttributeCertificate(EncodedObjectReader.read(bytes))
                 .map(ac -> fromAttributeCertificate(null, ac))
                 .orElse(null);
     }
 
-    private static PlatformCertificate fromAttributeCertificate(
-            File file,
-            @NonNull X509AttributeCertificateHolder ac) {
+    private static PlatformCertificate fromAttributeCertificate(File file, @NonNull X509AttributeCertificateHolder ac) {
         return inspect(file, CertKind.AC, ac, null);
     }
 
@@ -234,14 +226,12 @@ public final class PlatformCertificate {
      *         or null if there is none
      */
     public static PlatformCertificate fromPublicKeyCertificate(@NotNull byte[] bytes) {
-        return preferredPublicKeyCertificate(CertificateBlockReader.read(bytes))
+        return preferredPublicKeyCertificate(EncodedObjectReader.read(bytes))
                 .map(pkc -> fromPublicKeyCertificate(null, pkc))
                 .orElse(null);
     }
 
-    private static PlatformCertificate fromPublicKeyCertificate(
-            File file,
-            @NonNull X509CertificateHolder pkc) {
+    private static PlatformCertificate fromPublicKeyCertificate(File file, @NonNull X509CertificateHolder pkc) {
         return inspect(file, CertKind.PKC, null, pkc);
     }
 
@@ -404,7 +394,7 @@ public final class PlatformCertificate {
     /**
      * Canonicalize whichever platform configuration attribute this certificate carries.
      * A present attribute with no components or properties yields an empty configuration.
-     * @return PlatformConfigurationV3, or null if no platform configuration attribute is present or it could not be decoded.
+     * @return PlatformConfigurationV3, or null if no platform configuration attribute is present, or it could not be decoded.
      */
     public PlatformConfigurationV3 canonicalizedPlatformConfigurationV3() {
         if (hasPcv1()) {

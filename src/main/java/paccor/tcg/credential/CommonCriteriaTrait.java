@@ -28,11 +28,6 @@ public class CommonCriteriaTrait extends Trait<CommonCriteriaEvaluation, CommonC
         return Trait.getInstance(obj, CommonCriteriaTrait.class, CommonCriteriaTrait::fromASN1Sequence, CommonCriteriaTrait::fromJsonNode);
     }
 
-    @Override
-    public CommonCriteriaTrait createInstance(Object obj) {
-        return CommonCriteriaTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

@@ -28,11 +28,6 @@ public class PlatformFirmwareCapabilitiesTrait extends Trait<PlatformFirmwareCap
         return Trait.getInstance(obj, PlatformFirmwareCapabilitiesTrait.class, PlatformFirmwareCapabilitiesTrait::fromASN1Sequence, PlatformFirmwareCapabilitiesTrait::fromJsonNode);
     }
 
-    @Override
-    public PlatformFirmwareCapabilitiesTrait createInstance(Object obj) {
-        return PlatformFirmwareCapabilitiesTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

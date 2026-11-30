@@ -32,6 +32,7 @@ import paccor.cert.CertSpecVersion;
 import paccor.cert.CertType;
 import paccor.cert.PlatformCertificate;
 import paccor.crypto.CertificateValidity;
+import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.validator.ComponentValidationService;
@@ -178,7 +179,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
         // Exercise previous-certificate signer policy directly, without a current-signer failure masking it.
         ComponentValidationService service = ComponentValidationService.builder()
                 .previousPlatformCertificates(List.of(base.toFile()))
-                .issuerCertificate(CliHelper.loadPKCSafe(expiredSigner.toString()))
+                .issuerCertificate(EncodedObjectReader.certificate(expiredSigner.toFile()).orElseThrow())
                 .clock(Clock.fixed(Instant.parse(REFERENCE_TIME), ZoneOffset.UTC))
                 .validityPolicy(ValidityPolicy.ENFORCED).build();
         Assertions.assertFalse(service.validate(PlatformCertificate.load(delta.toFile()),
@@ -210,7 +211,7 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Assertions.assertNotNull(certificate);
         PlatformConfigurationV3 expected = PreviousPlatformCertificateValidator.builder()
                 .previousPlatformCertificates(List.of(base.toFile(), delta.toFile(), rebase.toFile()))
-                .issuerCertificate(CliHelper.loadPKCSafe(CA_CERT))
+                .issuerCertificate(EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow())
                 .clock(Clock.fixed(Instant.parse(REFERENCE_TIME), ZoneOffset.UTC))
                 .validityPolicy(ValidityPolicy.ENFORCED).build()
                 .materialize(certificate, certificate.canonicalizedPlatformConfigurationV3());
@@ -591,8 +592,8 @@ public class ValidateCmdPolicyTest extends TestSupport {
     }
 
     private Path issuerWithValidity(String name, String caCert, String caKey, String notBefore, String notAfter) throws Exception {
-        X509CertificateHolder original = CliHelper.loadCert(caCert, CliHelper.x509type.CERTIFICATE);
-        PrivateKeyInfo keyInfo = CliHelper.loadCert(caKey, CliHelper.x509type.PRIVATE_KEY);
+        X509CertificateHolder original = EncodedObjectReader.certificate(new File(caCert)).orElseThrow();
+        PrivateKeyInfo keyInfo = EncodedObjectReader.privateKey(new File(caKey)).orElseThrow();
         X509v3CertificateBuilder builder = new X509v3CertificateBuilder(original.getIssuer(), BigInteger.TEN,
                 Date.from(Instant.parse(notBefore)), Date.from(Instant.parse(notAfter)),
                 original.getSubject(), original.getSubjectPublicKeyInfo());
@@ -609,8 +610,8 @@ public class ValidateCmdPolicyTest extends TestSupport {
     }
 
     private Path crlWithWindow(String name, String thisUpdate, String nextUpdate) throws Exception {
-        X509CertificateHolder issuer = CliHelper.loadCert(CA_CERT, CliHelper.x509type.CERTIFICATE);
-        PrivateKeyInfo keyInfo = CliHelper.loadCert(CA_KEY, CliHelper.x509type.PRIVATE_KEY);
+        X509CertificateHolder issuer = EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow();
+        PrivateKeyInfo keyInfo = EncodedObjectReader.privateKey(new File(CA_KEY)).orElseThrow();
         X509v2CRLBuilder builder = new X509v2CRLBuilder(issuer.getSubject(), Date.from(Instant.parse(thisUpdate)));
         builder.setNextUpdate(Date.from(Instant.parse(nextUpdate)));
         Path file = tempPath(name + ".crl.pem");

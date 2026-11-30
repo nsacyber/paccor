@@ -28,11 +28,6 @@ public class FIPSLevelTrait extends Trait<FIPSLevel, FIPSLevelTrait> {
         return Trait.getInstance(obj, FIPSLevelTrait.class, FIPSLevelTrait::fromASN1Sequence, FIPSLevelTrait::fromJsonNode);
     }
 
-    @Override
-    public FIPSLevelTrait createInstance(Object obj) {
-        return FIPSLevelTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

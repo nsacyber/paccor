@@ -44,7 +44,7 @@ class SubjectAlternativeNameTest {
         TraitMap traits = SubjectAlternativeNameHelper.extractPlatformTraits(directoryName(multiValued), CertSpecVersion.V1_1);
 
         TraitCollection collection = TraitCollection.from(traits);
-        Assertions.assertEquals("Acme", collection.firstStringWithCategory(TCGObjectIdentifier.tcgTrCatPlatformManufacturer).orElseThrow());
+        Assertions.assertEquals("Manufacturer A", collection.firstStringWithCategory(TCGObjectIdentifier.tcgTrCatPlatformManufacturer).orElseThrow());
         Assertions.assertEquals("SN-1", collection.firstStringWithCategory(TCGObjectIdentifier.tcgTrCatPlatformSerial).orElseThrow());
     }
 

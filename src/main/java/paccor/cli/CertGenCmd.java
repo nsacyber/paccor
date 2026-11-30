@@ -22,6 +22,7 @@ import paccor.cli.pv.CertTypeConverter;
 import paccor.cli.pv.DateConverter;
 import paccor.cli.pv.OutFileConverter;
 import paccor.cli.pv.ReadableFileConverter;
+import paccor.io.EncodedObjectReader;
 import paccor.json.ObjectMapperFactory;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -104,7 +105,7 @@ public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
 
     @Override
     public Integer call() throws Exception {
-        X509CertificateHolder issuer = issuerCert == null ? null : CliHelper.loadCertSafe(issuerCert, CliHelper.x509type.CERTIFICATE);
+        X509CertificateHolder issuer = issuerCert == null ? null : EncodedObjectReader.certificate(issuerCert).orElse(null);
         Optional<String> problem = usageProblem(issuer);
         if (problem.isPresent()) {
             common.printError(problem.get());

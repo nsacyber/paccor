@@ -24,7 +24,6 @@ import org.bouncycastle.cert.path.validations.KeyUsageValidation;
 import org.bouncycastle.cert.path.validations.ParentCertIssuedValidation;
 import org.bouncycastle.operator.ContentVerifierProvider;
 import org.bouncycastle.operator.OperatorCreationException;
-import org.bouncycastle.operator.DefaultDigestAlgorithmIdentifierFinder;
 import paccor.cert.PlatformCertificate;
 import paccor.tcg.credential.OidNames;
 
@@ -38,9 +37,6 @@ import paccor.tcg.credential.OidNames;
  */
 @Log
 public final class IssuerCertificateChecker {
-    private static final PcBcContentVerifierProviderBuilder PQC_VERIFIER_BUILDER =
-            new PcBcContentVerifierProviderBuilder(new DefaultDigestAlgorithmIdentifierFinder());
-
     private final Clock clock;
     private final boolean enforcePathValidity;
 
@@ -85,7 +81,7 @@ public final class IssuerCertificateChecker {
             if (subject != null && AlgorithmSupport.isSha1Signature(subject.getSignatureAlgorithm())) {
                 log.warning("WARNING: Validating a certificate that uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
             }
-            return subject != null && issuer != null && subject.isSignatureValid(PQC_VERIFIER_BUILDER.build(issuer));
+            return subject != null && issuer != null && subject.isSignatureValid(SignatureService.buildWithDefault(issuer));
         } catch (OperatorCreationException | CertException | RuntimeException e) {
             log.log(Level.FINE, "Issuer Certificate Checker validate signature check threw", e);
             return false;
@@ -176,7 +172,7 @@ public final class IssuerCertificateChecker {
     private static TrustPathResult validatePath(List<X509CertificateHolder> path) {
         try {
             CertPathValidation[] validations = {
-                    new ParentCertIssuedValidation(PQC_VERIFIER_BUILDER),
+                    new ParentCertIssuedValidation(SignatureService.verifierBuilder()),
                     new BasicConstraintsValidation(),
                     new KeyUsageValidation(false),
                     new CertificatePoliciesValidation()
@@ -245,7 +241,7 @@ public final class IssuerCertificateChecker {
 
     private static boolean verifies(X509CertificateHolder parent, X509CertificateHolder child, Set<String> notes) {
         try {
-            boolean valid = child.isSignatureValid(PQC_VERIFIER_BUILDER.build(parent));
+            boolean valid = child.isSignatureValid(SignatureService.buildWithDefault(parent));
             if (!valid) {
                 notes.add(describe(parent) + " does not verify the signature of " + describe(child) + ".");
             }
@@ -279,7 +275,7 @@ public final class IssuerCertificateChecker {
     private static boolean isSelfSigned(X509CertificateHolder certificate) {
         try {
             return certificate.getSubject().equals(certificate.getIssuer())
-                    && certificate.isSignatureValid(PQC_VERIFIER_BUILDER.build(certificate));
+                    && certificate.isSignatureValid(SignatureService.buildWithDefault(certificate));
         } catch (Exception ignored) {
             log.log(Level.FINE, "isSelfSigned check failed, but allowing to continue.");
             return false;

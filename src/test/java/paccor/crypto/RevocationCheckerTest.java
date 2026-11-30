@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import paccor.cert.PlatformCertificate;
-import paccor.cli.CliHelper;
+import paccor.io.EncodedObjectReader;
 
 /**
  * Unit tests for CRL selection and revocation checks.
@@ -46,8 +46,8 @@ public class RevocationCheckerTest {
     @BeforeAll
     static void load() throws Exception {
         platform = PlatformCertificate.load(PLATFORM_CERT);
-        issuer = CliHelper.loadCert(CA_CERT, CliHelper.x509type.CERTIFICATE);
-        PrivateKeyInfo keyInfo = CliHelper.loadCertSafe(CA_KEY, CliHelper.x509type.PRIVATE_KEY);
+        issuer = EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow();
+        PrivateKeyInfo keyInfo = EncodedObjectReader.privateKey(new File(CA_KEY)).orElseThrow();
         issuerKey = new JcaPEMKeyConverter().getPrivateKey(keyInfo);
         Assertions.assertTrue(new IssuerCertificateChecker().validateSignature(platform, issuer),
                 "fixture platform certificate must be signed by the fixture CA");
@@ -55,7 +55,7 @@ public class RevocationCheckerTest {
 
     @Test
     void completeCrlWithoutSerial_passes() throws Exception {
-        Assertions.assertTrue(checker.validate(platform, issuer, List.of(crl(builder -> {}))));
+        Assertions.assertTrue(checker.validate(platform, issuer, List.of(crl(_ -> {}))));
     }
 
     @Test
@@ -72,9 +72,20 @@ public class RevocationCheckerTest {
 
     @Test
     void deltaCrlListingSerial_revokesEvenWithCleanBase() throws Exception {
-        X509CRLHolder base = crl(builder -> {});
+        X509CRLHolder base = crl(_ -> {});
         X509CRLHolder delta = crl(builder -> {
             addExtension(builder, Extension.deltaCRLIndicator, true, new CRLNumber(BigInteger.ONE));
+            revokePlatform(builder);
+        });
+
+        Assertions.assertFalse(checker.validate(platform, issuer, List.of(base, delta)));
+    }
+
+    @Test
+    void deltaCrlListingSerialNonCritical_revokesEvenWithCleanBase() throws Exception {
+        X509CRLHolder base = crl(_ -> {});
+        X509CRLHolder delta = crl(builder -> {
+            addExtension(builder, Extension.deltaCRLIndicator, false, new CRLNumber(BigInteger.ONE));
             revokePlatform(builder);
         });
 
@@ -115,7 +126,7 @@ public class RevocationCheckerTest {
     }
 
     @Test
-    void noCrls_fails() {
+    void noCrl_fails() {
         Assertions.assertFalse(checker.validate(platform, issuer, List.of()));
     }
 
@@ -125,7 +136,7 @@ public class RevocationCheckerTest {
         builder.setNextUpdate(Date.from(NOW.plusSeconds(120)));
         X509CRLHolder future = sign(builder);
         Assertions.assertFalse(checker.validate(platform, issuer, List.of(future)));
-        Assertions.assertTrue(checker.validate(platform, issuer, List.of(future, crl(b -> {}))));
+        Assertions.assertTrue(checker.validate(platform, issuer, List.of(future, crl(_ -> {}))));
     }
 
     @Test
@@ -143,7 +154,7 @@ public class RevocationCheckerTest {
         Assertions.assertFalse(new RevocationChecker(Clock.fixed(NOW.plusSeconds(60).plusNanos(1), ZoneOffset.UTC))
                 .validate(platform, issuer, List.of(crl)));
         Assertions.assertTrue(new RevocationChecker(Clock.fixed(NOW.plusSeconds(61), ZoneOffset.UTC))
-                .validate(platform, issuer, List.of(crl, crl(b -> {}))));
+                .validate(platform, issuer, List.of(crl, crl(_ -> {}))));
     }
 
     private void revokePlatform(X509v2CRLBuilder builder) {

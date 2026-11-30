@@ -2,40 +2,35 @@ package paccor.tcg.credential;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import paccor.json.ASN1EnumBaseDeserializer;
 import paccor.json.JsonUtils;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
-import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1Primitive;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
- * Common functionality for usage of Java Enums with BC ASN1Objects that can be identified by an integer value
+ * Common functionality for usage of Java Enums with BC ASN1Objects that can be identified by an integer value.
+ * Each concrete subclass declares a {@code @JsonCreator} {@code fromJson(JsonNode)} that delegates to
+ * {@link #fromJsonNode}. It can be read from JSON by any ObjectMapper.
  * @param <T> An enum that implements EnumWithValue
  */
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)  // generate standard equals and hashCode
 @Getter
-@JsonDeserialize(using = ASN1EnumBaseDeserializer.class)
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public abstract class ASN1EnumBase<T extends Enum<T> & EnumWithIntegerValue> extends ASN1Object {
     private final int value;
+    @NonNull
     private final Class<T> enumType;
 
     /**
@@ -66,7 +61,7 @@ public abstract class ASN1EnumBase<T extends Enum<T> & EnumWithIntegerValue> ext
 
     /**
      * Get Instance from JsonNode
-     * @param jsonNode json object
+     * @param jsonNode JSON object
      * @param enumType Target enum class.
      * @param factory Utility to convert values.
      * @return U
@@ -162,14 +157,7 @@ public abstract class ASN1EnumBase<T extends Enum<T> & EnumWithIntegerValue> ext
      * @return The Enum object in T that corresponds with the value.
      */
     public T getEnum() {
-        Optional<T> result = Arrays.stream(Objects.requireNonNull(enumType).getEnumConstants())
-                .filter(constant -> constant.getValue() == value)
-                .findFirst();
-
-        return result
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Enum " + enumType.getName() + "does not have a member with this value: " + value));
+        return EnumWithIntegerValue.lookupValue(value, enumType);
     }
 
     /**

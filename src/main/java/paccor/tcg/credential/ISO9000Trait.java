@@ -28,11 +28,6 @@ public class ISO9000Trait extends Trait<ISO9000Certification, ISO9000Trait> {
         return Trait.getInstance(obj, ISO9000Trait.class, ISO9000Trait::fromASN1Sequence, ISO9000Trait::fromJsonNode);
     }
 
-    @Override
-    public ISO9000Trait createInstance(Object obj) {
-        return ISO9000Trait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

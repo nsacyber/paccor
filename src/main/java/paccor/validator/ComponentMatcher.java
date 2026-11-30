@@ -74,11 +74,17 @@ public final class ComponentMatcher {
      * @throws IllegalArgumentException if an identity category is ignored
      */
     @Builder(builderMethodName = "configure", builderClassName = "Options")
+    @SuppressWarnings("unused") // Called by the Lombok builder.
     private static ComponentMatcher create(boolean raw, @Singular Set<ASN1ObjectIdentifier> ignoredCategories,
                                            boolean ignorePcieVpd, ComponentReferenceCheck referenceCheck) {
         List<TraitValueTranslator> translators = Stream.concat(
-                        raw ? Stream.<TraitValueTranslator>empty() : ComponentCanonicalizer.normalizedTranslators().stream(),
-                        ignorePcieVpd ? Stream.<TraitValueTranslator>of(new PcieVpdTranslator()) : Stream.empty())
+                        raw
+                        ? Stream.empty()
+                        : ComponentCanonicalizer.normalizedTranslators().stream(),
+
+                        ignorePcieVpd
+                        ? Stream.<TraitValueTranslator>of(new PcieVpdTranslator())
+                        : Stream.empty())
                 .toList();
         return new ComponentMatcher(
                 new ComponentCanonicalizer(translators, ignoredCategories),

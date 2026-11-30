@@ -19,7 +19,7 @@ public class FIPSLevelTraitTest {
      * If any aspect of this Trait is altered, verify its usage in other tests.
      * @return A test FIPSLevelTrait
      */
-    public static final FIPSLevelTrait sampleFIPSLevelTrait1() {
+    public static FIPSLevelTrait sampleFIPSLevelTrait1() {
         return FIPSLevelTrait.builder()
                 .traitRegistry(TCGObjectIdentifier.tcgTrRegNone)
                 .description(new DERUTF8String(FIPSLevelTraitTest.FIPS_1_TRAIT_DESC))
@@ -31,7 +31,7 @@ public class FIPSLevelTraitTest {
      * If any aspect of this Trait is altered, verify its usage in other tests.
      * @return A test FIPSLevelTrait
      */
-    public static final FIPSLevelTrait sampleFIPSLevelTrait2() {
+    public static FIPSLevelTrait sampleFIPSLevelTrait2() {
         return FIPSLevelTrait.builder()
                 .traitRegistry(TCGObjectIdentifier.tcgTrRegNone)
                 .description(new DERUTF8String(FIPSLevelTraitTest.FIPS_2_TRAIT_DESC))

@@ -27,11 +27,6 @@ public class IA5StringTrait extends Trait<ASN1IA5String, IA5StringTrait> {
         return Trait.getInstance(obj, IA5StringTrait.class, IA5StringTrait::fromASN1Sequence, IA5StringTrait::fromJsonNode);
     }
 
-    @Override
-    public IA5StringTrait createInstance(Object obj) {
-        return IA5StringTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

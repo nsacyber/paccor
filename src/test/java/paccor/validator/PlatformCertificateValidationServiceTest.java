@@ -24,12 +24,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import paccor.cert.PlatformCertificate;
-import paccor.cli.CliHelper;
 import paccor.cli.ClientExitCodes;
 import paccor.cli.RootCmd;
 import paccor.cli.TestSupport;
 import paccor.crypto.CertificateValidity;
 import paccor.json.HardwareManifestJsonHelper;
+import paccor.io.EncodedObjectReader;
 
 class PlatformCertificateValidationServiceTest extends TestSupport {
     private static final String CA_CERT = "src/test/resources/sample_testgen1/PCTestCA.example.com.pem";
@@ -46,9 +46,9 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
     private static PrivateKeyInfo issuerKey;
 
     @BeforeAll
-    static void loadIssuer() throws Exception {
-        issuer = CliHelper.loadCert(CA_CERT, CliHelper.x509type.CERTIFICATE);
-        issuerKey = CliHelper.loadCert(CA_KEY, CliHelper.x509type.PRIVATE_KEY);
+    static void loadIssuer() {
+        issuer = EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow();
+        issuerKey = EncodedObjectReader.privateKey(new File(CA_KEY)).orElseThrow();
     }
 
     @Test
@@ -195,7 +195,7 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
         Assertions.assertFalse(missing.report().ok());
         Assertions.assertTrue(service(true).validate(certificate).ok());
         ValidationReport wrongSigner = PlatformCertificateValidationService.builder()
-                .issuerCertificate(CliHelper.loadPKCSafe("src/test/resources/TestCA.cert.example.pem"))
+                .issuerCertificate(EncodedObjectReader.certificate(new File("src/test/resources/TestCA.cert.example.pem")).orElseThrow())
                 .componentsJson(COMPONENTS).clock(CLOCK).build().validate(certificate);
         Assertions.assertFalse(wrongSigner.signatureOk());
         Assertions.assertTrue(wrongSigner.componentsOk());
@@ -222,15 +222,15 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
     }
 
     @Test
-    void suppliedListsAreSnapshottedAndSpecificationFailuresAreRetained() throws Exception {
+    void suppliedListsAreSnapshotAndSpecificationFailuresAreRetained() throws Exception {
         PlatformCertificate certificate = PlatformCertificate.load(issue("base", "ac", "20240101", "20300101",
                 COMPONENTS, null).toFile());
         List<X509CertificateHolder> anchors = new ArrayList<>(List.of(issuer));
-        List<X509CRLHolder> crls = new ArrayList<>(List.of(crl(NOW, NOW.plusSeconds(60))));
+        List<X509CRLHolder> crlList = new ArrayList<>(List.of(crl(NOW, NOW.plusSeconds(60))));
         PlatformCertificateValidationService service = PlatformCertificateValidationService.builder()
-                .issuerCertificate(issuer).componentsJson(COMPONENTS).trustAnchors(anchors).crls(crls).clock(CLOCK).build();
+                .issuerCertificate(issuer).componentsJson(COMPONENTS).trustAnchors(anchors).crls(crlList).clock(CLOCK).build();
         anchors.clear();
-        crls.clear();
+        crlList.clear();
         Assertions.assertTrue(service.validate(certificate).ok());
         PlatformCertificateValidationService.Result invalidProfile = PlatformCertificateValidationService.builder()
                 .issuerCertificate(issuer).skipComponentValidation(true).clock(CLOCK).build()
@@ -291,7 +291,7 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
 
     @Test
     void issuerCandidatesResolveTheSignerOfCurrentAndPreviousCertificates() throws Exception {
-        X509CertificateHolder unrelated = CliHelper.loadPKCSafe("src/test/resources/TestCA.cert.example.pem");
+        X509CertificateHolder unrelated = EncodedObjectReader.certificate(new File("src/test/resources/TestCA.cert.example.pem")).orElseThrow();
         Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
         PlatformCertificate baseCertificate = PlatformCertificate.load(base.toFile());
         PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",

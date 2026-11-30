@@ -38,11 +38,6 @@ public class ComponentIdentifierV11Trait extends Trait<ComponentIdentifierV2, Co
         return Trait.getInstance(obj, ComponentIdentifierV11Trait.class, ComponentIdentifierV11Trait::fromASN1Sequence, ComponentIdentifierV11Trait::fromJsonNode);
     }
 
-    @Override
-    public ComponentIdentifierV11Trait createInstance(Object obj) {
-        return ComponentIdentifierV11Trait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

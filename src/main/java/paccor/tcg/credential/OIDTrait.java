@@ -29,11 +29,6 @@ public class OIDTrait extends Trait<ASN1ObjectIdentifier, OIDTrait> {
         return Trait.getInstance(obj, OIDTrait.class, OIDTrait::fromASN1Sequence, OIDTrait::fromJsonNode);
     }
 
-    @Override
-    public OIDTrait createInstance(Object obj) {
-        return OIDTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

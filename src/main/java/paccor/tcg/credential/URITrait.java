@@ -26,11 +26,6 @@ public class URITrait extends Trait<URIReference, URITrait> {
         return Trait.getInstance(obj, URITrait.class, URITrait::fromASN1Sequence, URITrait::fromJsonNode);
     }
 
-    @Override
-    public URITrait createInstance(Object obj) {
-        return URITrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

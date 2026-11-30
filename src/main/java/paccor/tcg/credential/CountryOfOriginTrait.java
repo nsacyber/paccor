@@ -38,11 +38,6 @@ public class CountryOfOriginTrait extends Trait<OriginComposition, CountryOfOrig
         return Trait.getInstance(obj, CountryOfOriginTrait.class, CountryOfOriginTrait::fromASN1Sequence, CountryOfOriginTrait::fromJsonNode);
     }
 
-    @Override
-    public CountryOfOriginTrait createInstance(Object obj) {
-        return CountryOfOriginTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

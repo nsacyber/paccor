@@ -1,7 +1,6 @@
 package paccor.json;
 
-import paccor.cli.CliHelper;
-import java.io.IOException;
+import java.io.File;
 import java.util.List;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.DERIA5String;
@@ -24,8 +23,7 @@ import org.bouncycastle.asn1.x509.TargetInformation;
 import org.bouncycastle.asn1.x509.UserNotice;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import paccor.json.ExtensionsJsonHelper;
-import paccor.json.TargetingInformationJson;
+import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.ASN1Utils;
 import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.ObjectMapper;
@@ -33,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 public class ExtensionsJsonHelperTest {
     @Test
-    public void testLegacy() throws IOException {
+    public void testLegacy() throws Exception {
         String json = """
                 {
                     "CERTIFICATEPOLICIES": [
@@ -361,7 +359,7 @@ public class ExtensionsJsonHelperTest {
                         new GeneralNames(new GeneralName(new X500Name("CN=Issuer A"))))))
                 .keyUsage(new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyEncipherment))
                 .targetingInformation(targetInformation(TargetingInformationJson.fromCertificate(
-                        CliHelper.loadCert("src/test/resources/ek_cert_2187.der", CliHelper.x509type.CERTIFICATE))))
+                        EncodedObjectReader.certificate(new File("src/test/resources/ek_cert_2187.der")).orElseThrow())))
                 .build();
 
         ObjectMapper mapper = JsonMapper.builder().build();

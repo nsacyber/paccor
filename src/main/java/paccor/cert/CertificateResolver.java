@@ -1,16 +1,14 @@
 package paccor.cert;
 
-import org.bouncycastle.asn1.ASN1Primitive;
-import paccor.cli.CliHelper;
-import paccor.cli.CliHelper.x509type;
 import java.io.File;
 import java.math.BigInteger;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Optional;
+import paccor.io.EncodedObjectReader;
 import paccor.model.HolderInfo;
 import paccor.model.NameInfo;
 import paccor.model.SubjectInfo;
+import paccor.tcg.credential.TCGObjectIdentifier;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.Extension;
@@ -23,7 +21,6 @@ import org.bouncycastle.cert.AttributeCertificateHolder;
 import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.util.encoders.Base64;
-import paccor.tcg.credential.TCGObjectIdentifier;
 
 /**
  * Resolves certificate-related information from various sources (files, envelopes, etc.).
@@ -90,13 +87,13 @@ public class CertificateResolver {
         }
 
         // Try to load as AC
-        X509AttributeCertificateHolder ac = CliHelper.loadCertSafe(holderCert, x509type.ATTRIBUTE_CERTIFICATE);
+        X509AttributeCertificateHolder ac = EncodedObjectReader.attributeCertificate(holderCert).orElse(null);
         if (ac != null) {
             return CertKind.AC;
         }
 
         // Try to load as X.509
-        X509CertificateHolder x509 = CliHelper.loadCertSafe(holderCert, x509type.CERTIFICATE);
+        X509CertificateHolder x509 = EncodedObjectReader.certificate(holderCert).orElse(null);
         if (x509 != null) {
             // Check for TCG EK extended key usage
             if (hasTcgEkExtendedKeyUsage(x509)) {
@@ -114,7 +111,7 @@ public class CertificateResolver {
      * @param cert X.509 certificate
      * @return true if cert has TCG EK EKU
      */
-    public static final boolean hasTcgEkExtendedKeyUsage(X509CertificateHolder cert) {
+    public static boolean hasTcgEkExtendedKeyUsage(X509CertificateHolder cert) {
         return Optional.ofNullable(cert.getExtensions())
                 .filter(extensions -> extensions.getExtension(Extension.extendedKeyUsage) != null)
                 .map(extensions ->
@@ -133,8 +130,8 @@ public class CertificateResolver {
      * @return HolderInfo with ASN.1 Holder, or null if not resolvable
      */
     public static HolderInfo resolveHolder(File ekCertFile, File acCertFile) {
-        X509CertificateHolder ekCert = CliHelper.loadCertSafe(ekCertFile, x509type.CERTIFICATE);
-        X509AttributeCertificateHolder acCert = CliHelper.loadCertSafe(acCertFile, x509type.ATTRIBUTE_CERTIFICATE);
+        X509CertificateHolder ekCert = EncodedObjectReader.certificate(ekCertFile).orElse(null);
+        X509AttributeCertificateHolder acCert = EncodedObjectReader.attributeCertificate(acCertFile).orElse(null);
         return resolveHolder(ekCert, acCert);
     }
 
@@ -284,7 +281,7 @@ public class CertificateResolver {
      * @return SubjectInfo with subject DN and SPKI, or null if not resolvable
      */
     public static SubjectInfo resolveSubject(File subjectCertFile) {
-        X509CertificateHolder cert = CliHelper.loadCertSafe(subjectCertFile, x509type.CERTIFICATE);
+        X509CertificateHolder cert = EncodedObjectReader.certificate(subjectCertFile).orElse(null);
         return resolveSubject(cert);
     }
 
@@ -292,15 +289,9 @@ public class CertificateResolver {
      * Read a DER or PEM SubjectPublicKeyInfo without requiring an X.509 certificate.
      */
     public static SubjectPublicKeyInfo resolveSubjectPublicKeyInfo(File subjectKeyFile) {
-        if (subjectKeyFile == null) return null;
-        try {
-            byte[] bytes = Files.readAllBytes(subjectKeyFile.toPath());
-            Object pem = CliHelper.readPemObjectSafe(bytes);
-            if (pem instanceof SubjectPublicKeyInfo spki) return spki;
-            return SubjectPublicKeyInfo.getInstance(bytes);
-        } catch (Exception ignored) {
-            return null;
-        }
+        return Optional.ofNullable(subjectKeyFile)
+                .flatMap(EncodedObjectReader::publicKey)
+                .orElse(null);
     }
 
     /**
@@ -335,16 +326,6 @@ public class CertificateResolver {
             return null;
         }
         return resolveSubject(certificate.getPublicKeyCertificate());
-    }
-
-    /**
-     * Resolve issuer information from an issuer certificate.
-     * @param issuerCertFile Issuer X.509 certificate file
-     * @return NameInfo with issuer DN, or null if not resolvable
-     */
-    public static NameInfo resolveIssuer(File issuerCertFile) {
-        X509CertificateHolder cert = CliHelper.loadCertSafe(issuerCertFile, x509type.CERTIFICATE);
-        return resolveIssuer(cert);
     }
 
     /**

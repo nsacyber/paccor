@@ -32,16 +32,14 @@ final class PreviousCertificateLoader {
      * @param certificate the previous platform certificate
      * @param configuration its platform configuration
      */
-    record ResolvedPrevious(PlatformCertificate certificate, PlatformConfigurationV3 configuration) {}
+    record ResolvedPrevious(PlatformCertificate certificate, PlatformConfigurationV3 configuration) {
+    }
 
     /**
      * @param source how to name the certificate in messages, such as "file /path/base.pem"
      * @param certificate the parsed certificate
      */
-    private record LoadedPrevious(String source, PlatformCertificate certificate) {}
-
-    List<ResolvedPrevious> load(List<File> files) {
-        return load(files, List.of(), new IssueLog(log));
+    private record LoadedPrevious(String source, PlatformCertificate certificate) {
     }
 
     /**
@@ -85,7 +83,7 @@ final class PreviousCertificateLoader {
         Optional<ResolvedPrevious> resolved = Optional.ofNullable(previous.certificate().canonicalizedPlatformConfigurationV3())
                 .or(() -> Optional.of(previous.certificate())
                         .filter(PlatformCertificate::isDelta)
-                        .map(delta -> PlatformConfigurationV3.builder().build()))
+                        .map(_ -> PlatformConfigurationV3.builder().build()))
                 .map(configuration -> new ResolvedPrevious(previous.certificate(), configuration));
         if (resolved.isEmpty()) {
             issues.warn("Rejected previous platform certificate " + previous.source()
@@ -110,7 +108,6 @@ final class PreviousCertificateLoader {
                         Optional.ofNullable(issuerCandidates).orElse(List.of()).stream(),
                         Optional.ofNullable(trustAnchors).orElse(List.of()).stream())
                 .flatMap(candidates -> candidates)
-                .filter(Objects::nonNull)
                 .distinct()
                 .toList();
     }

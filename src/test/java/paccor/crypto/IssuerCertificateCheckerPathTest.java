@@ -27,7 +27,7 @@ import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.crypto.params.AsymmetricKeyParameter;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import paccor.cli.CliHelper;
+import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.TCGObjectIdentifier;
 
 /**
@@ -111,8 +111,7 @@ class IssuerCertificateCheckerPathTest {
         IssuerCertificateChecker checker = new IssuerCertificateChecker(CLOCK);
 
         Assertions.assertTrue(checker.validateSignature(ek, intermediate));
-        X509CertificateHolder otherKeyAnchor = CliHelper.loadCert(
-                RESOURCES.resolve("TestCA.mldsa87.cert.example.pem").toString(), CliHelper.x509type.CERTIFICATE);
+        X509CertificateHolder otherKeyAnchor = EncodedObjectReader.certificate(RESOURCES.resolve("TestCA.mldsa87.cert.example.pem").toFile()).orElseThrow();
         Assertions.assertFalse(checker.validateSignature(ek, otherKeyAnchor));
         Assertions.assertEquals(intermediate, checker.findSigner(ek, List.of(anchor, intermediate)).orElseThrow());
         Assertions.assertTrue(checker.findSigner(ek, List.of(anchor)).isEmpty());
@@ -131,15 +130,14 @@ class IssuerCertificateCheckerPathTest {
         Assertions.assertTrue(new IssuerCertificateChecker(CLOCK, false).validateCertificate(expiredLeaf, List.of(anchor, intermediate)).ok());
     }
 
-    private static X509CertificateHolder anchor() throws Exception {
-        return CliHelper.loadCert(RESOURCES.resolve("TestCA.mldsa65.cert.example.pem").toString(), CliHelper.x509type.CERTIFICATE);
+    private static X509CertificateHolder anchor() {
+        return EncodedObjectReader.certificate(RESOURCES.resolve("TestCA.mldsa65.cert.example.pem").toFile()).orElseThrow();
     }
 
     /** Issues a certificate carrying the anchor's key, signed with the anchor's key, so any of them verifies the others. */
     private static X509CertificateHolder issue(X509CertificateHolder issuer, String subject, Date notBefore, Date notAfter,
                                                boolean ca, Extension... extensions) throws Exception {
-        PrivateKeyInfo privateKey = CliHelper.loadCert(RESOURCES.resolve("TestCA.mldsa65.private.example.pem").toString(),
-                CliHelper.x509type.PRIVATE_KEY);
+        PrivateKeyInfo privateKey = EncodedObjectReader.privateKey(RESOURCES.resolve("TestCA.mldsa65.private.example.pem").toFile()).orElseThrow();
         AsymmetricKeyParameter key = PqcHelper.createKeyFromInfo(privateKey);
         X509v3CertificateBuilder builder = new X509v3CertificateBuilder(issuer.getSubject(), BigInteger.valueOf(System.nanoTime()),
                 notBefore, notAfter, new X500Name(subject), issuer.getSubjectPublicKeyInfo());

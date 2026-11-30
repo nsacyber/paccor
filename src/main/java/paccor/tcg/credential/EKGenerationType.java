@@ -1,8 +1,10 @@
 package paccor.tcg.credential;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
+import tools.jackson.databind.JsonNode;
 
 /**
  * <pre>{@code
@@ -61,6 +63,16 @@ public class EKGenerationType extends ASN1EnumeratedEnumBase<EKGenerationType.En
 	 */
 	public static EKGenerationType getInstance(Object obj) {
 		return ASN1EnumBase.getInstance(obj, FACTORY);
+	}
+
+	/**
+	 * Read from JSON: a name, a number, or an object, as {@link ASN1EnumBase#fromJsonNode} accepts.
+	 * @param node JSON value
+	 * @return {@code EKGenerationType}
+	 */
+	@JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+	public static EKGenerationType fromJson(JsonNode node) {
+		return getInstance(node);
 	}
 
 	/**
