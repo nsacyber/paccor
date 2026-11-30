@@ -51,6 +51,11 @@ public final class LogBootstrap {
                         flush();
                     }
                 }
+
+                @Override
+                public void close() {
+                    flush();
+                }
             };
             stdout.setLevel(level);
             stdout.setFilter(record -> record.getLevel().intValue() < Level.WARNING.intValue());

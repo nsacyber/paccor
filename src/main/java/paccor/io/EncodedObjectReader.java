@@ -168,10 +168,18 @@ public final class EncodedObjectReader {
 
     private static Optional<DecodedBlock> decodeDer(byte[] bytes, List<PemType> derTypes) {
         return derTypes.stream()
-                .map(type -> decode(0, new PemObject(type.label(), bytes)))
-                .filter(block -> block.value() != null)
+                .map(type -> decodeAs(type, bytes))
+                .flatMap(Optional::stream)
                 .findFirst()
-                .map(block -> DecodedBlock.decoded(0, DecodedBlock.DER_LABEL, block.value()));
+                .map(value -> DecodedBlock.decoded(0, DecodedBlock.DER_LABEL, value));
+    }
+
+    private static Optional<Object> decodeAs(PemType type, byte[] der) {
+        return switch (type) {
+            case ATTRIBUTE_CERTIFICATE -> parseAttributeCertificate(der);
+            case CERTIFICATE -> parsePublicKeyCertificate(der);
+            default -> Optional.ofNullable(decodeWithPemParser(0, new PemObject(type.label(), der)).value());
+        };
     }
 
     private static List<DecodedBlock> readPem(byte[] bytes) {

@@ -1,11 +1,12 @@
 package paccor.cli;
 
-import paccor.exception.PaccorException;
 import java.io.FileNotFoundException;
 import java.nio.file.AccessDeniedException;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import paccor.exception.PaccorException;
 import picocli.CommandLine;
 
 public class RootCmdExceptionHandler implements CommandLine.IExecutionExceptionHandler {
@@ -51,7 +52,12 @@ public class RootCmdExceptionHandler implements CommandLine.IExecutionExceptionH
         if (isPermissionDenied(root)) {
             return "Permission denied while reading input file: " + root.getMessage();
         }
-        return pe.getUserMessage();
+        return Optional.of(root)
+                .filter(cause -> cause != pe)
+                .map(Throwable::getMessage)
+                .filter(reason -> !reason.isBlank() && !reason.equals(pe.getUserMessage()))
+                .map(reason -> pe.getUserMessage() + " Cause: " + reason)
+                .orElse(pe.getUserMessage());
     }
 
     private static Throwable rootCause(Throwable t) {

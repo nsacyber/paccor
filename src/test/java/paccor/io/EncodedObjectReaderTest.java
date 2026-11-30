@@ -4,8 +4,14 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import org.bouncycastle.cert.X509CRLHolder;
@@ -15,6 +21,7 @@ import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import paccor.cert.CertKind;
 import paccor.cert.PlatformCertificate;
 import paccor.cli.TestSupport;
@@ -56,8 +63,8 @@ class EncodedObjectReaderTest extends TestSupport {
 
         List<DecodedBlock> blocks = EncodedObjectReader.read(bundle);
         Assertions.assertEquals(3, blocks.size());
-        Assertions.assertTrue(blocks.get(0).as(PrivateKeyInfo.class).isPresent());
-        Assertions.assertTrue(blocks.get(0).describe().endsWith("private key"), blocks.get(0).describe());
+        Assertions.assertTrue(blocks.getFirst().as(PrivateKeyInfo.class).isPresent());
+        Assertions.assertTrue(blocks.getFirst().describe().endsWith("private key"), blocks.getFirst().describe());
         Assertions.assertTrue(PlatformCertificate.load(bundle).isAttributeCertificate());
 
         File file = writeFile("bundle.pem", bundle);
@@ -119,6 +126,23 @@ class EncodedObjectReaderTest extends TestSupport {
     }
 
     @Test
+    void onlyMislabeledPemIsWarnedAbout() throws Throwable {
+        File pkcDer = writeFile("ca.der", EncodedObjectReader.certificate(CA_CERT.toFile()).orElseThrow().getEncoded());
+        String relabeledPem = Files.readString(ATTRIBUTE_CERT, StandardCharsets.US_ASCII)
+                .replace("ATTRIBUTE CERTIFICATE", "CERTIFICATE");
+
+        List<LogRecord> derWarnings = warningsWhile(() -> {
+            Assertions.assertTrue(EncodedObjectReader.attributeCertificate(pkcDer).isEmpty());
+            Assertions.assertEquals(1, EncodedObjectReader.read(pkcDer).size());
+        });
+        List<LogRecord> pemWarnings = warningsWhile(() ->
+                EncodedObjectReader.read(relabeledPem.getBytes(StandardCharsets.US_ASCII)));
+
+        Assertions.assertEquals(List.of(), derWarnings.stream().map(LogRecord::getMessage).toList());
+        Assertions.assertEquals(1, pemWarnings.size());
+    }
+
+    @Test
     void privateKeysAreReadFromPkcs8PkcsOneAndDer() throws Exception {
         PrivateKeyInfo pkcs8 = EncodedObjectReader.privateKey(CA_KEY.toFile()).orElseThrow();
         Assertions.assertTrue(EncodedObjectReader.privateKey(RSA_KEY.toFile()).isPresent());
@@ -138,7 +162,7 @@ class EncodedObjectReaderTest extends TestSupport {
     }
 
     @Test
-    void certificatesAndCrlsAreCollectedFromEveryReadableFile() throws Exception {
+    void certificatesAndCrlAreCollectedFromEveryReadableFile() throws Exception {
         X509CertificateHolder ca = EncodedObjectReader.certificate(CA_CERT.toFile()).orElseThrow();
         X509CRLHolder crl = new X509v2CRLBuilder(ca.getSubject(), new Date())
                 .build(new JcaContentSignerBuilder("SHA256withRSA").build(new JcaPEMKeyConverter()
@@ -204,5 +228,27 @@ class EncodedObjectReaderTest extends TestSupport {
         Path path = tempPath(name);
         Files.write(path, bytes);
         return path.toFile();
+    }
+
+    /**
+     * The warnings EncodedObjectReader logs while the action runs.
+     */
+    private static List<LogRecord> warningsWhile(Executable action) throws Throwable {
+        Logger logger = Logger.getLogger(EncodedObjectReader.class.getName());
+        List<LogRecord> records = new ArrayList<>();
+        Handler capture = new Handler() {
+            @Override public void publish(LogRecord record) {
+                Optional.of(record).filter(r -> r.getLevel().intValue() >= Level.WARNING.intValue()).ifPresent(records::add);
+            }
+            @Override public void flush() {}
+            @Override public void close() {}
+        };
+        logger.addHandler(capture);
+        try {
+            action.execute();
+        } finally {
+            logger.removeHandler(capture);
+        }
+        return records;
     }
 }
