@@ -37,7 +37,28 @@ public record HardwareManifestJsonHelper(
         @JsonPropertyDescription("Trait-based platform identifier data derived from the hardware manifest.")
         TraitMap platformTraits) {
 
-    public static final HardwareManifestJsonHelper fromJsonNode(JsonNode node) {
+    /**
+     * Read a hardware manifest from JSON text.
+     * @param json hardware manifest JSON
+     * @return the manifest, or null if the text is empty or not valid JSON
+     */
+    public static HardwareManifestJsonHelper fromJson(String json) {
+        return Optional.ofNullable(json)
+                .filter(text -> !text.isBlank())
+                .flatMap(HardwareManifestJsonHelper::readJsonNode)
+                .map(HardwareManifestJsonHelper::fromJsonNode)
+                .orElse(null);
+    }
+
+    private static Optional<JsonNode> readJsonNode(String json) {
+        try {
+            return Optional.ofNullable(ObjectMapperFactory.get().readTree(json));
+        } catch (Exception ignored) {
+            return Optional.empty();
+        }
+    }
+
+    public static HardwareManifestJsonHelper fromJsonNode(JsonNode node) {
         if (node == null || node.isNull()) return null;
         String jsonString = node.toString();
 
@@ -60,7 +81,7 @@ public record HardwareManifestJsonHelper(
      * @param componentsJson file to read
      * @return HardwareManifestJsonHelper with populated data
      */
-    public static final HardwareManifestJsonHelper readComponents(File componentsJson) {
+    public static HardwareManifestJsonHelper readComponents(File componentsJson) {
         if (componentsJson == null) return null;
 
         PlatformConfiguration pcV1 = ObjectMapperFactory.fromJsonSafe(componentsJson, PlatformConfiguration.class);

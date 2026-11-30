@@ -1,5 +1,13 @@
 package paccor.cli;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Objects;
+import java.util.concurrent.Callable;
+import java.util.stream.Stream;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import paccor.cert.CertKind;
 import paccor.cert.CertSigEncoding;
 import paccor.cert.CertSpecVersion;
@@ -7,12 +15,6 @@ import paccor.cert.TbsEnvelope;
 import paccor.cli.pv.CertSigEncodingConverter;
 import paccor.cli.pv.ReadableFileConverter;
 import paccor.exception.PaccorException;
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.util.Objects;
-import java.util.concurrent.Callable;
-import java.util.stream.Stream;
 import paccor.crypto.LocalSignatureStrategy;
 import paccor.crypto.Pkcs11SignatureStrategy;
 import paccor.crypto.ProvidedSignatureStrategy;
@@ -20,7 +22,6 @@ import paccor.crypto.RemoteSignatureStrategy;
 import paccor.crypto.SignatureService;
 import paccor.crypto.SignatureStrategy;
 import paccor.crypto.AlgorithmSupport;
-import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
@@ -224,7 +225,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
      * @param issuerCert the certificate of the issuer used for verifying the signature.
      * @return true if the signature is valid, false otherwise.
      */
-    public static final boolean isSignatureValid(byte[] tbs, AlgorithmIdentifier algId, byte[] sig, File issuerCert) {
+    public static boolean isSignatureValid(byte[] tbs, AlgorithmIdentifier algId, byte[] sig, File issuerCert) {
         return SignatureService.verifyWithCert(issuerCert, algId, tbs, sig);
     }
 
@@ -237,7 +238,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
      * @param issuerCert the certificate of the issuer used for verifying the signature.
      * @return true if the signature is invalid, false otherwise.
      */
-    public static final boolean isSignatureInvalid(byte[] tbs, AlgorithmIdentifier algId, byte[] sig, File issuerCert) {
+    public static boolean isSignatureInvalid(byte[] tbs, AlgorithmIdentifier algId, byte[] sig, File issuerCert) {
         return !isSignatureValid(tbs, algId, sig, issuerCert);
     }
 
@@ -257,7 +258,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
     }
 
     private byte[] maybeToPem(byte[] der, CertKind type) {
-        return pem ? CliHelper.bytesToPem(der, type) : der;
+        return pem ? type.pemType().toPem(der).getBytes(StandardCharsets.US_ASCII) : der;
     }
     private void writeBytes(File f, byte[] data) throws PaccorException {
         try {

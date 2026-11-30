@@ -28,11 +28,6 @@ public class RTMTrait extends Trait<RTMTypes, RTMTrait> {
         return Trait.getInstance(obj, RTMTrait.class, RTMTrait::fromASN1Sequence, RTMTrait::fromJsonNode);
     }
 
-    @Override
-    public RTMTrait createInstance(Object obj) {
-        return RTMTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

@@ -40,11 +40,6 @@ public class ComponentClassTrait extends Trait<ASN1OctetString, ComponentClassTr
         return Trait.getInstance(obj, ComponentClassTrait.class, ComponentClassTrait::fromASN1Sequence, ComponentClassTrait::fromJsonNode);
     }
 
-    @Override
-    public ComponentClassTrait createInstance(Object obj) {
-        return ComponentClassTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

@@ -28,11 +28,6 @@ public class PlatformHardwareCapabilitiesTrait extends Trait<PlatformHardwareCap
         return Trait.getInstance(obj, PlatformHardwareCapabilitiesTrait.class, PlatformHardwareCapabilitiesTrait::fromASN1Sequence, PlatformHardwareCapabilitiesTrait::fromJsonNode);
     }
 
-    @Override
-    public PlatformHardwareCapabilitiesTrait createInstance(Object obj) {
-        return PlatformHardwareCapabilitiesTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

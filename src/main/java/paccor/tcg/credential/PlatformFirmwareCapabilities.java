@@ -1,8 +1,10 @@
 package paccor.tcg.credential;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
+import tools.jackson.databind.JsonNode;
 
 /**
  * <pre>{@code
@@ -63,6 +65,16 @@ public class PlatformFirmwareCapabilities extends ASN1BitStringEnumBase<Platform
     public static PlatformFirmwareCapabilities getInstance(Object obj) {
 		return ASN1EnumBase.getInstance(obj, FACTORY);
 	}
+
+    /**
+     * Read from JSON: a name, a number, or an object, as {@link ASN1EnumBase#fromJsonNode} accepts.
+     * @param node JSON value
+     * @return {@code PlatformFirmwareCapabilities}
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static PlatformFirmwareCapabilities fromJson(JsonNode node) {
+        return getInstance(node);
+    }
 
     /**
      * New PlatformFirmwareCapabilities, looking up the given value in the enum class.

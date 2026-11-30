@@ -48,6 +48,9 @@ public class ValidateCmdTest {
 
         ComponentMatcher m5 = ValidateCmd.resolveMatcher("not_a_real_policy");
         Assertions.assertSame(ComponentMatcher.NORMALIZED, m5);
+
+        ComponentMatcher m6 = ValidateCmd.resolveMatcher();
+        Assertions.assertSame(ComponentMatcher.NORMALIZED, m6);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package paccor.cert;
 
+import java.io.File;
 import java.math.BigInteger;
 import java.util.Date;
 import org.bouncycastle.asn1.ASN1Encodable;
@@ -13,7 +14,8 @@ import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import paccor.cli.CliHelper;
+import paccor.io.EncodedObjectReader;
+import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TCGObjectIdentifier;
 
 /**
@@ -26,8 +28,8 @@ class EmptyPlatformConfigurationTest {
     private static final long DAY = 24L * 60 * 60 * 1000;
 
     private static byte[] attributeCertificate(ASN1Encodable platformConfiguration) throws Exception {
-        X509CertificateHolder ca = CliHelper.loadCert(CA_CERT, CliHelper.x509type.CERTIFICATE);
-        PrivateKeyInfo key = CliHelper.loadCertSafe(CA_KEY, CliHelper.x509type.PRIVATE_KEY);
+        X509CertificateHolder ca = EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow();
+        PrivateKeyInfo key = EncodedObjectReader.privateKey(new File(CA_KEY)).orElseThrow();
         Date now = new Date();
         X509v2AttributeCertificateBuilder builder = new X509v2AttributeCertificateBuilder(
                 new AttributeCertificateHolder(ca),
@@ -48,8 +50,10 @@ class EmptyPlatformConfigurationTest {
 
         Assertions.assertNotNull(certificate);
         Assertions.assertTrue(certificate.hasPcv3());
-        Assertions.assertNotNull(certificate.canonicalizedPlatformConfigurationV3());
-        Assertions.assertTrue(certificate.canonicalizedPlatformConfigurationV3().getPlatformComponents().isEmpty());
+        PlatformConfigurationV3 pcV3 = certificate.canonicalizedPlatformConfigurationV3();
+        Assertions.assertNotNull(pcV3);
+        Assertions.assertNotNull(pcV3.getPlatformComponents());
+        Assertions.assertTrue(pcV3.getPlatformComponents().isEmpty());
     }
 
     @Test

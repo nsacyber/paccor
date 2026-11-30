@@ -28,11 +28,6 @@ public class PlatformFirmwareSignatureVerificationTrait extends Trait<PlatformFi
         return Trait.getInstance(obj, PlatformFirmwareSignatureVerificationTrait.class, PlatformFirmwareSignatureVerificationTrait::fromASN1Sequence, PlatformFirmwareSignatureVerificationTrait::fromJsonNode);
     }
 
-    @Override
-    public PlatformFirmwareSignatureVerificationTrait createInstance(Object obj) {
-        return PlatformFirmwareSignatureVerificationTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

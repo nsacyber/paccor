@@ -1,11 +1,9 @@
 package paccor.json;
 
-import paccor.cli.CliHelper;
-import java.io.IOException;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import paccor.json.schema.TargetingInformationSchema;
 import org.bouncycastle.asn1.DERSequence;
 import org.bouncycastle.asn1.DERUTF8String;
 import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
@@ -16,6 +14,8 @@ import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.asn1.x509.Target;
 import org.bouncycastle.asn1.x509.TargetInformation;
 import org.bouncycastle.cert.X509CertificateHolder;
+import paccor.json.schema.TargetingInformationSchema;
+import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.ASN1Utils;
 import tools.jackson.databind.JsonNode;
 
@@ -40,12 +40,9 @@ public final class TargetingInformationJson {
         if (filename == null) {
             return null;
         }
-        try {
-            X509CertificateHolder cert = CliHelper.loadCert(filename, CliHelper.x509type.CERTIFICATE);
-            return fromCertificate(cert);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        return EncodedObjectReader.certificate(new File(filename))
+                .map(TargetingInformationJson::fromCertificate)
+                .orElseThrow(() -> new IllegalArgumentException(filename + " does not contain a certificate."));
     }
 
     static Target fromCertificate(X509CertificateHolder cert) {

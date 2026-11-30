@@ -28,11 +28,6 @@ public class PlatformFirmwareUpdateComplianceTrait extends Trait<PlatformFirmwar
         return Trait.getInstance(obj, PlatformFirmwareUpdateComplianceTrait.class, PlatformFirmwareUpdateComplianceTrait::fromASN1Sequence, PlatformFirmwareUpdateComplianceTrait::fromJsonNode);
     }
 
-    @Override
-    public PlatformFirmwareUpdateComplianceTrait createInstance(Object obj) {
-        return PlatformFirmwareUpdateComplianceTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

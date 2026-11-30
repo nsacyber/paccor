@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import picocli.CommandLine;
 
 class RootCmdE2ETest extends TestSupport {
 
@@ -57,6 +56,37 @@ class RootCmdE2ETest extends TestSupport {
         }
 
         Assertions.assertFalse(out.toString(StandardCharsets.UTF_8).isBlank());
+    }
+
+    @Test
+    void wrappedFailureReportsItsCauseAndLeavesTheConsoleOpen() throws Exception {
+        Path extensions = tempPath("extensions.json");
+        Path missing = tempPath("missing.crt");
+        Files.writeString(extensions, "{\"TARGETINGINFORMATION\":[{\"FILE\":\"" + missing + "\"}]}");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream originalOut = System.out;
+        PrintStream originalErr = System.err;
+        int rc;
+        try {
+            PrintStream capture = new PrintStream(out, true, StandardCharsets.UTF_8);
+            System.setOut(capture);
+            System.setErr(capture);
+            rc = RootCmd.commandLine().execute(
+                    "certgen",
+                    "--extensions-json", extensions.toString(),
+                    "--out", tempPath("env.json").toString()
+            );
+            System.out.println("console still open");
+        } finally {
+            System.setOut(originalOut);
+            System.setErr(originalErr);
+        }
+
+        String text = out.toString(StandardCharsets.UTF_8);
+        Assertions.assertEquals(ClientExitCodes.JSON_FILE_ERROR.code(), rc, text);
+        Assertions.assertTrue(text.contains("Could not parse JSON file: " + extensions), text);
+        Assertions.assertTrue(text.contains("Cause: " + missing + " does not contain a certificate."), text);
+        Assertions.assertTrue(text.contains("console still open"), text);
     }
 
     @Test

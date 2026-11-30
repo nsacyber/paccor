@@ -29,11 +29,6 @@ public class PENTrait extends Trait<ASN1ObjectIdentifier, PENTrait> {
         return Trait.getInstance(obj, PENTrait.class, PENTrait::fromASN1Sequence, PENTrait::fromJsonNode);
     }
 
-    @Override
-    public PENTrait createInstance(Object obj) {
-        return PENTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

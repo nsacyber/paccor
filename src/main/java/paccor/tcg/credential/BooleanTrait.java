@@ -27,11 +27,6 @@ public class BooleanTrait extends Trait<ASN1Boolean, BooleanTrait> {
         return Trait.getInstance(obj, BooleanTrait.class, BooleanTrait::fromASN1Sequence, BooleanTrait::fromJsonNode);
     }
 
-    @Override
-    public BooleanTrait createInstance(Object obj) {
-        return BooleanTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

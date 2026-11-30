@@ -19,67 +19,113 @@ import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitMap;
 
-/** Validates expected components, including previous-platform-certificate materialization. */
+/**
+ * Validates expected components, including materialization of previous platform certificates.
+ * Previous certificates may be given as files, already parsed, or both. A configured {@code componentMatcher}
+ * takes precedence over a matcher name passed to {@link #validate(PlatformCertificate, File, String)}.
+ */
 @Builder
 @Log
 public final class ComponentValidationService {
     private final List<File> previousPlatformCertificates;
+    private final List<PlatformCertificate> previousCertificates;
     private final X509CertificateHolder issuerCertificate;
+    private final List<X509CertificateHolder> issuerCandidates;
     private final List<X509CertificateHolder> trustAnchors;
+    private final ComponentMatcher componentMatcher;
     @Builder.Default
     private final Clock clock = Clock.systemUTC();
-    private final boolean enforceValidity;
+    @Builder.Default
+    private final ValidityPolicy validityPolicy = ValidityPolicy.INFORMATIONAL;
 
     public boolean validate(PlatformCertificate certificate, File jsonFile, String matcherName) {
+        return validateDetailed(certificate, jsonFile, matcherName).ok();
+    }
+
+    /**
+     * Validate against a components JSON file.
+     * @param certificate the certificate being validated
+     * @param jsonFile hardware manifest file
+     * @param matcherName NORMALIZED (default) or RAW; ignored when a component matcher was configured
+     * @return the outcome and every problem found
+     */
+    public ComponentValidationResult validateDetailed(PlatformCertificate certificate, File jsonFile, String matcherName) {
         if (jsonFile == null || !jsonFile.exists()) {
-            log.warning("Components JSON file was not found: " + jsonFile);
-            return false;
+            String message = "Components JSON file was not found: " + jsonFile;
+            log.warning(message);
+            return ComponentValidationResult.failed(List.of(message));
+        }
+        return validateDetailed(certificate, HardwareManifestJsonHelper.readComponents(jsonFile), matcher(matcherName));
+    }
+
+    /**
+     * Validate against a hardware manifest that is already parsed, for example with
+     * {@link HardwareManifestJsonHelper#fromJson(String)}.
+     * @param certificate the certificate being validated
+     * @param manifest components and platform identifiers the platform reported
+     * @return the outcome and every problem found
+     */
+    public ComponentValidationResult validateDetailed(PlatformCertificate certificate, HardwareManifestJsonHelper manifest) {
+        return validateDetailed(certificate, manifest, matcher(null));
+    }
+
+    private ComponentValidationResult validateDetailed(PlatformCertificate certificate, HardwareManifestJsonHelper manifest,
+                                                       ComponentMatcher matcher) {
+        IssueLog issues = new IssueLog(log);
+        if (manifest == null) {
+            issues.warn("Components manifest was not provided or could not be read.");
+            return ComponentValidationResult.failed(issues.issues());
         }
         boolean previousCertificatesProvided = hasPreviousCertificates();
         if (certificate.requiresPreviousPlatformCertificates() && !previousCertificatesProvided) {
-            log.warning("Component validation for delta or rebase certificates requires --prev-pcert.");
-            return false;
+            issues.warn("Component validation for delta or rebase certificates requires previous platform certificates (--prev-pcert).");
+            return ComponentValidationResult.failed(issues.issues());
         }
-        HardwareManifestJsonHelper manifest = HardwareManifestJsonHelper.readComponents(jsonFile);
-        if (manifest == null) return false;
 
-        ComponentMatcher matcher = ValidateMatcher.resolve(matcherName);
         boolean platformIdentifiersOk = comparePlatformIdentifiers(
                 manifest.platformTraits(),
                 SubjectAlternativeNameHelper.extractPlatformTraits(
                         certificate.subjectAlternativeNames(), certificate.resolvedSpecVersion()),
-                matcher);
+                matcher, issues);
         List<TraitMap> expected = normalizeExpected(
                 manifest.pcV1(), manifest.pcV2(), manifest.pcV3(),
                 certificate.hasAttribute(TCGObjectIdentifier.tcgAtPlatformConfigurationV1),
                 certificate.hasAttribute(TCGObjectIdentifier.tcgAtPlatformConfigurationV2));
         PlatformConfigurationV3 actual = certificate.canonicalizedPlatformConfigurationV3();
-        PlatformConfigurationV3 materialized = materializeWithPrevious(certificate, actual, matcher);
-        boolean valid = !previousCertificatesProvided || materialized != null;
-        return platformIdentifiersOk && valid && Optional.ofNullable(materialized)
-                .map(configuration -> compare(expected,
-                        PlatformConfigurationNormalizer.componentsForValidation(configuration), matcher))
-                .orElse(false);
+        MaterializationResult materialized = materializeWithPrevious(certificate, actual, matcher);
+        issues.addAll(materialized.issues());
+        boolean chainOk = !previousCertificatesProvided || materialized.configuration().isPresent();
+
+        Optional<ComponentValidationReport> comparison = materialized.configuration()
+                .map(configuration -> ComponentValidator.compareComponents(expected,
+                        PlatformConfigurationNormalizer.componentsForValidation(configuration), matcher));
+        comparison.filter(report -> !report.ok()).ifPresent(report -> {
+            log.warning("Component validation issues:" + System.lineSeparator() + report.detail());
+            issues.addAll(report.issues());
+        });
+        boolean ok = platformIdentifiersOk && chainOk && comparison.map(ComponentValidationReport::ok).orElse(false);
+        return new ComponentValidationResult(ok, platformIdentifiersOk, issues.issues(), comparison, materialized.configuration());
+    }
+
+    private ComponentMatcher matcher(String matcherName) {
+        return Optional.ofNullable(componentMatcher).orElseGet(() -> ValidateMatcher.resolve(matcherName));
     }
 
     private boolean comparePlatformIdentifiers(
             TraitMap expected,
             TraitMap actual,
-            ComponentMatcher matcher) {
+            ComponentMatcher matcher,
+            IssueLog issues) {
         if (expected == null || expected.isEmpty()) {
             return true;
         }
         boolean matches = actual != null && !actual.isEmpty()
                 && matcher.covers(expected, actual);
-        if (!matches) log.fine(() -> "Platform identifier validation failed; expected=" + expected
-                + ", actual=" + actual);
+        if (!matches) {
+            issues.warn("The certificate's platform identifiers do not include those the platform reported; reported="
+                    + expected + ", certificate=" + actual);
+        }
         return matches;
-    }
-
-    private boolean compare(List<TraitMap> expected, List<TraitMap> actual, ComponentMatcher matcher) {
-        ComponentValidationReport report = ComponentValidator.compareComponents(expected, actual, matcher);
-        if (!report.ok()) log.warning("Component validation issues:" + System.lineSeparator() + report.detail());
-        return report.ok();
     }
 
     private List<TraitMap> normalizeExpected(
@@ -131,25 +177,30 @@ public final class ComponentValidationService {
                         .map(PlatformConfigurationNormalizer::componentsForValidation));
     }
 
-    private PlatformConfigurationV3 materializeWithPrevious(
+    private MaterializationResult materializeWithPrevious(
             PlatformCertificate certificate,
             PlatformConfigurationV3 current,
             ComponentMatcher matcher) {
         return PreviousPlatformCertificateValidator.builder()
                 .previousPlatformCertificates(previousPlatformCertificates)
+                .previousCertificates(previousCertificates)
                 .issuerCertificate(issuerCertificate)
+                .issuerCandidates(issuerCandidates)
                 .trustAnchors(trustAnchors)
                 .clock(Clock.fixed(clock.instant(), ZoneOffset.UTC))
-                .enforceValidity(enforceValidity)
+                .validityPolicy(validityPolicy)
                 .matcher(matcher)
                 .build()
-                .materialize(certificate, current);
+                .materializeDetailed(certificate, current);
     }
 
     private boolean hasPreviousCertificates() {
-        return Optional.ofNullable(previousPlatformCertificates)
-                .map(values -> !values.isEmpty())
-                .orElse(false);
+        return !Optional.ofNullable(previousPlatformCertificates)
+                        .orElse(List.of())
+                        .isEmpty()
+                || !Optional.ofNullable(previousCertificates)
+                        .orElse(List.of())
+                        .isEmpty();
     }
 
     private static final class ValidateMatcher {

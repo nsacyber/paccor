@@ -29,11 +29,6 @@ public class PEMCertStringTrait extends Trait<ASN1UTF8String, PEMCertStringTrait
         return Trait.getInstance(obj, PEMCertStringTrait.class, PEMCertStringTrait::fromASN1Sequence, PEMCertStringTrait::fromJsonNode);
     }
 
-    @Override
-    public PEMCertStringTrait createInstance(Object obj) {
-        return PEMCertStringTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

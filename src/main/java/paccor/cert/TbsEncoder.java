@@ -2,40 +2,48 @@ package paccor.cert;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
-import java.lang.reflect.Constructor;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 import java.util.Vector;
-import paccor.model.ExtensionInfo;
-import paccor.model.PlatformCertificateInformationModel;
-import paccor.normalization.PlatformConfigurationNormalizer;
+import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
 import org.bouncycastle.asn1.ASN1Encodable;
+import org.bouncycastle.asn1.ASN1GeneralizedTime;
+import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Primitive;
-import org.bouncycastle.asn1.ASN1Sequence;
+import org.bouncycastle.asn1.DERBitString;
 import org.bouncycastle.asn1.DERIA5String;
 import org.bouncycastle.asn1.DERSet;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.AttCertIssuer;
 import org.bouncycastle.asn1.x509.Attribute;
+import org.bouncycastle.asn1.x509.AttributeCertificate;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
+import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.asn1.x509.GeneralNames;
 import org.bouncycastle.asn1.x509.Holder;
 import org.bouncycastle.asn1.x509.KeyPurposeId;
 import org.bouncycastle.asn1.x509.SubjectDirectoryAttributes;
 import org.bouncycastle.asn1.x509.SubjectKeyIdentifier;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
+import org.bouncycastle.asn1.x509.V2AttributeCertificateInfoGenerator;
+import org.bouncycastle.asn1.x509.V2Form;
 import org.bouncycastle.cert.AttributeCertificateHolder;
 import org.bouncycastle.cert.AttributeCertificateIssuer;
+import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509v2AttributeCertificateBuilder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.bc.BcX509ExtensionUtils;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.util.encoders.Base64;
+import paccor.model.ExtensionInfo;
+import paccor.model.PlatformCertificateInformationModel;
+import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.tcg.credential.ASN1Utils;
 import paccor.tcg.credential.PlatformConfiguration;
 import paccor.tcg.credential.PlatformConfigurationV2;
@@ -89,11 +97,11 @@ public class TbsEncoder {
      * @return ACInfo bytes
      */
     private byte[] buildAc(AlgorithmIdentifier sigAlg) {
-        Holder holder = resolveHolder();
+        AttributeCertificateHolder holder = resolveHolder();
         X500Name issuerName = resolveIssuerName();
         TbsValidity validity = resolveValidity();
         X509v2AttributeCertificateBuilder builder = new X509v2AttributeCertificateBuilder(
-                createAttributeCertificateHolder(holder),
+                holder,
                 new AttributeCertificateIssuer(issuerName),
                 validity.serial(),
                 validity.notBefore(),
@@ -137,20 +145,13 @@ public class TbsEncoder {
         return new TbsValidity(serial, notBefore, notAfter);
     }
 
-    private Holder resolveHolder() {
+    private AttributeCertificateHolder resolveHolder() {
         if (platformInfo.getHolder() == null) {
             throw new IllegalStateException("Holder information required for AC");
         }
-        Holder holder = platformInfo.getHolder().holder();
-        if (holder == null && platformInfo.getHolder().holderDerB64() != null) {
-            try {
-                holder = Holder.getInstance(ASN1Primitive.fromByteArray(Base64.decode(platformInfo.getHolder().holderDerB64())));
-            } catch (Exception ignored) { }
-        }
-        if (holder == null) {
-            throw new IllegalStateException("Could not resolve Holder");
-        }
-        return holder;
+        return Optional.ofNullable(platformInfo.getHolder().resolvedHolder())
+                .map(TbsEncoder::attributeCertificateHolder)
+                .orElseThrow(() -> new IllegalStateException("Could not resolve Holder"));
     }
 
     private X500Name resolveIssuerName() {
@@ -204,7 +205,7 @@ public class TbsEncoder {
 
     // Attributes
     private void addAttributes(X509v2AttributeCertificateBuilder builder) {
-        for (CertificateAttribute attribute : collectAttributes(CertKind.AC)) {
+        for (CertificateAttribute attribute : collectAttributes()) {
             builder.addAttribute(attribute.oid(), attribute.value());
         }
     }
@@ -221,7 +222,7 @@ public class TbsEncoder {
         }
     }
 
-    private List<CertificateAttribute> collectAttributes(CertKind target) {
+    private List<CertificateAttribute> collectAttributes() {
         ASN1ObjectIdentifier credentialType = resolveCredentialTypeOid();
         List<CertificateAttribute> attributes = new ArrayList<>();
 
@@ -238,7 +239,7 @@ public class TbsEncoder {
         }
         addAttribute(attributes, TCGObjectIdentifier.tcgAtTcgCredentialSpecification, platformInfo.getTcgCredentialSpecification());
         addLegacyV1Attributes(attributes);
-        addPlatformConfigurationAttribute(attributes, target);
+        addPlatformConfigurationAttribute(attributes);
         URIReference uri = null;
         if (platformInfo.getPlatformConfigUri() != null) {
             uri = URIReference.builder()
@@ -259,7 +260,7 @@ public class TbsEncoder {
         }
     }
 
-    private void addPlatformConfigurationAttribute(List<CertificateAttribute> attributes, CertKind kind) {
+    private void addPlatformConfigurationAttribute(List<CertificateAttribute> attributes) {
         ASN1Encodable platformConfiguration = buildPlatformConfiguration();
         if (platformConfiguration == null) {
             return;
@@ -278,7 +279,7 @@ public class TbsEncoder {
     }
 
     private SubjectDirectoryAttributes buildSubjectDirectoryAttributes() {
-        List<CertificateAttribute> attributes = collectAttributes(CertKind.PKC);
+        List<CertificateAttribute> attributes = collectAttributes();
         if (attributes.isEmpty()) {
             return null;
         }
@@ -292,20 +293,11 @@ public class TbsEncoder {
 
     private ASN1ObjectIdentifier resolveCredentialTypeOid() {
         if (profile.specVersion() == CertSpecVersion.V1_0) {
-            return profile.outputType() == CertKind.PKC
-                    ? TCGObjectIdentifier.tcgKpPlatformKeyCertificate
-                    : TCGObjectIdentifier.tcgKpPlatformAttributeCertificate;
+            return CertTypeResolver.toOid(profile.outputType(), CertType.BASE);
         }
-        if (platformInfo.getTcgCredentialType() != null) {
-            return platformInfo.getTcgCredentialType().getCertificateType();
-        }
-        CertType inferred = CertTypeResolver.inferCertType(platformInfo);
-        ASN1ObjectIdentifier oid = CertTypeResolver.toOid(profile.outputType(), inferred);
-        return (oid != null)
-                ? oid
-                : (profile.outputType() == CertKind.PKC
-                    ? TCGObjectIdentifier.tcgKpPlatformKeyCertificate
-                    : TCGObjectIdentifier.tcgKpPlatformAttributeCertificate);
+        return Optional.ofNullable(platformInfo.getTcgCredentialType())
+                .map(TCGCredentialType::getCertificateType)
+                .orElseGet(() -> CertTypeResolver.toOid(profile.outputType(), CertTypeResolver.inferCertType(platformInfo)));
     }
 
     private ASN1Encodable buildPlatformConfiguration() {
@@ -473,15 +465,26 @@ public class TbsEncoder {
         };
     }
 
-    private static AttributeCertificateHolder createAttributeCertificateHolder(Holder holder) {
-        try {
-            Constructor<AttributeCertificateHolder> constructor =
-                    AttributeCertificateHolder.class.getDeclaredConstructor(ASN1Sequence.class);
-            constructor.setAccessible(true);
-            return constructor.newInstance((ASN1Sequence) holder.toASN1Primitive());
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to create AttributeCertificateHolder", e);
-        }
+    /**
+     * BouncyCastle builds an AttributeCertificateHolder from a Holder only in a private constructor. To avoid having to
+     * use reflection to make that private constructor accessible, this method creates a placeholder attribute cert,
+     * reads the AttributeCertificateHolder, and the discards the placeholder. Public since it's a utility method.
+     * @param holder ASN.1 Holder
+     * @return the equivalent AttributeCertificateHolder
+     */
+    public static AttributeCertificateHolder attributeCertificateHolder(Holder holder) {
+        final AlgorithmIdentifier PLACEHOLDER_SIGNATURE = new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha512);
+        ASN1GeneralizedTime placeholderTime = new ASN1GeneralizedTime(new Date(0));
+        V2AttributeCertificateInfoGenerator info = new V2AttributeCertificateInfoGenerator();
+        info.setHolder(holder);
+        info.setIssuer(new AttCertIssuer(new V2Form(new GeneralNames(new GeneralName(new X500Name(""))))));
+        info.setSerialNumber(new ASN1Integer(0));
+        info.setSignature(PLACEHOLDER_SIGNATURE);
+        info.setStartDate(placeholderTime);
+        info.setEndDate(placeholderTime);
+        return new X509AttributeCertificateHolder(new AttributeCertificate(
+                info.generateAttributeCertificateInfo(), PLACEHOLDER_SIGNATURE, new DERBitString(new byte[0])))
+                .getHolder();
     }
 
     /**

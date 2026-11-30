@@ -1,16 +1,28 @@
 package paccor.validator;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.Builder;
+import lombok.Singular;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import paccor.normalization.CanonicalComponent;
+import paccor.normalization.CanonicalTrait;
 import paccor.normalization.ComponentCanonicalizer;
+import paccor.normalization.ComponentIdentifierV2Converter;
 import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.normalization.TraitValueTranslator;
+import paccor.normalization.pci.PcieVpdTranslator;
+import paccor.tcg.credential.ASN1Utils;
 import paccor.tcg.credential.ComponentIdentifierV2;
 import paccor.tcg.credential.PlatformConfigurationV2;
 import paccor.tcg.credential.TCGObjectIdentifier;
+import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 
 /**
@@ -26,13 +38,64 @@ public final class ComponentMatcher {
     private final ComponentCanonicalizer canonicalizer;
     private final ComponentReferenceCheck referenceCheck;
 
+    /**
+     * Pairing rules for {@link #differences(MatchResult)}, tried in order: class, manufacturer, and model; then
+     * class and serial number.
+     */
+    private static final List<Set<ASN1ObjectIdentifier>> PAIRING_KEYS = List.of(
+            Set.of(TCGObjectIdentifier.tcgTrCatComponentClass,
+                    TCGObjectIdentifier.tcgTrCatComponentManufacturer,
+                    TCGObjectIdentifier.tcgTrCatComponentModel),
+            Set.of(TCGObjectIdentifier.tcgTrCatComponentClass,
+                    TCGObjectIdentifier.tcgTrCatComponentSerial));
+
     public ComponentMatcher(List<TraitValueTranslator> translators) {
         this(new ComponentCanonicalizer(translators), ComponentReferenceCheck.REPORTED_MUST_MATCH);
+    }
+
+    public ComponentMatcher(ComponentCanonicalizer canonicalizer) {
+        this(canonicalizer, ComponentReferenceCheck.REPORTED_MUST_MATCH);
     }
 
     public ComponentMatcher(ComponentCanonicalizer canonicalizer, ComponentReferenceCheck referenceCheck) {
         this.canonicalizer = canonicalizer;
         this.referenceCheck = referenceCheck;
+    }
+
+    /**
+     * Build a matcher from options. Start with {@code ComponentMatcher.configure()}.
+     *
+     * @param raw compare values exactly as encoded instead of with the {@link #NORMALIZED} translators
+     * @param ignoredCategories trait categories to leave out of the comparison, for example
+     *                          {@code tcgTrCatComponentRevision}. Class, manufacturer, and model cannot be ignored.
+     * @param ignorePcieVpd leave the VPD segment out of PCIe manufacturer, model, and serial values
+     * @param referenceCheck certificate reference rule; defaults to {@link ComponentReferenceCheck#REPORTED_MUST_MATCH}
+     * @return the matcher
+     * @throws IllegalArgumentException if an identity category is ignored
+     */
+    @Builder(builderMethodName = "configure", builderClassName = "Options")
+    @SuppressWarnings("unused") // Called by the Lombok builder.
+    private static ComponentMatcher create(boolean raw, @Singular Set<ASN1ObjectIdentifier> ignoredCategories,
+                                           boolean ignorePcieVpd, ComponentReferenceCheck referenceCheck) {
+        List<TraitValueTranslator> translators = Stream.concat(
+                        raw
+                        ? Stream.empty()
+                        : ComponentCanonicalizer.normalizedTranslators().stream(),
+
+                        ignorePcieVpd
+                        ? Stream.<TraitValueTranslator>of(new PcieVpdTranslator())
+                        : Stream.empty())
+                .toList();
+        return new ComponentMatcher(
+                new ComponentCanonicalizer(translators, ignoredCategories),
+                Optional.ofNullable(referenceCheck).orElse(ComponentReferenceCheck.REPORTED_MUST_MATCH));
+    }
+
+    /**
+     * @return the canonicalizer this matcher compares with
+     */
+    public ComponentCanonicalizer canonicalizer() {
+        return canonicalizer;
     }
 
     public boolean matchV2(List<ComponentIdentifierV2> expected, List<ComponentIdentifierV2> actual) {
@@ -93,6 +156,72 @@ public final class ComponentMatcher {
      */
     public boolean sameIdentity(TraitMap left, TraitMap right) {
         return canonicalizer.canonicalize(left).sameIdentity(canonicalizer.canonicalize(right));
+    }
+
+    /**
+     * Pair the components left over during matching so their differences can be reported. A reported component is
+     * paired with the first remaining certificate component that has the same class, manufacturer, and model;
+     * components still unpaired are then paired on class and serial number. Each component is paired at most
+     * once, and components without the needed traits stay unpaired.
+     * @param result result of {@link #match(List, List)}
+     * @return one entry per pair, listing the trait categories whose canonical values differ
+     */
+    public List<ComponentDifference> differences(MatchResult result) {
+        List<CanonicalComponent> unpairedExpected = new ArrayList<>(canonicalize(result.unmatchedExpected()));
+        List<CanonicalComponent> unpairedActual = new ArrayList<>(canonicalize(result.unmatchedActual()));
+        List<ComponentDifference> pairs = new ArrayList<>();
+        PAIRING_KEYS.forEach(categories -> List.copyOf(unpairedExpected).forEach(expected ->
+                pairingKey(expected, categories)
+                        .flatMap(key -> unpairedActual.stream()
+                                .filter(actual -> pairingKey(actual, categories).filter(key::equals).isPresent())
+                                .findFirst())
+                        .ifPresent(actual -> {
+                            unpairedExpected.remove(expected);
+                            unpairedActual.remove(actual);
+                            pairs.add(difference(expected, actual));
+                        })));
+        return List.copyOf(pairs);
+    }
+
+    private static Optional<Map<CanonicalTrait, Long>> pairingKey(CanonicalComponent component, Set<ASN1ObjectIdentifier> categories) {
+        Map<CanonicalTrait, Long> key = component.hardware().entrySet().stream()
+                .filter(entry -> categories.contains(entry.getKey().traitCategory()))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        boolean complete = categories.stream().allMatch(category -> key.keySet().stream()
+                .anyMatch(trait -> category.equals(trait.traitCategory()) && !isBlank(trait)));
+        return complete ? Optional.of(key) : Optional.empty();
+    }
+
+    private static boolean isBlank(CanonicalTrait trait) {
+        return Optional.ofNullable(trait.traitValue())
+                .map(ASN1Utils::toDisplayString)
+                .map(String::isBlank)
+                .orElse(true);
+    }
+
+    private static ComponentDifference difference(CanonicalComponent expected, CanonicalComponent actual) {
+        List<TraitDifference> differences = Stream.concat(expected.hardware().keySet().stream(), actual.hardware().keySet().stream())
+                .map(CanonicalTrait::traitCategory)
+                .distinct()
+                .sorted(Comparator.comparing(ASN1ObjectIdentifier::getId))
+                .filter(category -> !inCategory(expected.hardware(), category).equals(inCategory(actual.hardware(), category)))
+                .map(category -> new TraitDifference(category, displayValues(expected.source(), category),
+                        displayValues(actual.source(), category)))
+                .toList();
+        return new ComponentDifference(expected.source(), actual.source(), differences);
+    }
+
+    private static Map<CanonicalTrait, Long> inCategory(Map<CanonicalTrait, Long> traits, ASN1ObjectIdentifier category) {
+        return traits.entrySet().stream()
+                .filter(entry -> category.equals(entry.getKey().traitCategory()))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    private static List<String> displayValues(TraitMap component, ASN1ObjectIdentifier category) {
+        return TraitCollection.from(ComponentIdentifierV2Converter.normalizeTraitMap(component)).stream()
+                .filter(trait -> category.equals(trait.getTraitCategory()))
+                .map(trait -> ASN1Utils.toDisplayString(trait.getTraitValue()))
+                .toList();
     }
 
     private boolean claim(CanonicalComponent expected, List<CanonicalComponent> remaining) {

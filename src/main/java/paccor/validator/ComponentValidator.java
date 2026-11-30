@@ -30,7 +30,8 @@ public final class ComponentValidator {
      * @param expected Expected components (hardware manifest).
      * @param actual Actual components (certificate, after delta materialization).
      * @param matcher Component matcher.
-     * @return ComponentValidationReport
+     * @return ComponentValidationReport with the unpaired components and, for those describing the same part,
+     *         the trait categories that differ
      */
     public static ComponentValidationReport compareComponents(List<TraitMap> expected, List<TraitMap> actual, ComponentMatcher matcher) {
         List<TraitMap> exp = Optional.ofNullable(expected).orElse(List.of());
@@ -44,7 +45,10 @@ public final class ComponentValidator {
                 issues.add("Component not found in certificate: " + summarize(component)));
         result.unmatchedActual().forEach(component ->
                 issues.add("Certificate component not found on platform: " + summarize(component)));
-        return new ComponentValidationReport(issues.isEmpty(), issues);
+        List<ComponentDifference> differences = matcher.differences(result);
+        differences.forEach(difference -> issues.add("Closest certificate component to "
+                + summarize(difference.expected()) + " differs in " + difference.detail()));
+        return new ComponentValidationReport(issues.isEmpty(), issues, result, differences);
     }
 
     /**
@@ -133,7 +137,7 @@ public final class ComponentValidator {
 
     private static Optional<String> applyDeltaComponent(List<TraitMap> current, TraitMap component, ComponentMatcher matcher) {
         AttributeStatus status = component.firstValueOfType(StatusTrait.class);
-        if (status == null || status.getEnum() == null) {
+        if (status == null) {
             return Optional.of("delta components must carry a status");
         }
         TraitMap stripped = stripStatusTrait(component);

@@ -26,11 +26,6 @@ public class StatusTrait extends Trait<AttributeStatus, StatusTrait> {
         return Trait.getInstance(obj, StatusTrait.class, StatusTrait::fromASN1Sequence, StatusTrait::fromJsonNode);
     }
 
-    @Override
-    public StatusTrait createInstance(Object obj) {
-        return StatusTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

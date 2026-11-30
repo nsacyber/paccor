@@ -23,13 +23,8 @@ public class UTF8StringTrait extends Trait<ASN1UTF8String, UTF8StringTrait> {
      * @param obj the object to convert
      * @return UTF8StringTrait
      */
-    public static final UTF8StringTrait getInstance(Object obj) {
+    public static UTF8StringTrait getInstance(Object obj) {
         return Trait.getInstance(obj, UTF8StringTrait.class, UTF8StringTrait::fromASN1Sequence, UTF8StringTrait::fromJsonNode);
-    }
-
-    @Override
-    public UTF8StringTrait createInstance(Object obj) {
-        return UTF8StringTrait.getInstance(obj);
     }
 
     /**
@@ -37,7 +32,7 @@ public class UTF8StringTrait extends Trait<ASN1UTF8String, UTF8StringTrait> {
      * @param seq ASN1Sequence to parse
      * @return UTF8StringTrait
      */
-    public static final UTF8StringTrait fromASN1Sequence(ASN1Sequence seq) {
+    public static UTF8StringTrait fromASN1Sequence(ASN1Sequence seq) {
         return UTF8StringTrait.builder()
                 .traitType(UTF8StringTrait.class)
                 .fromASN1Sequence(seq, ASN1Utils::getUTF8String)
@@ -49,7 +44,7 @@ public class UTF8StringTrait extends Trait<ASN1UTF8String, UTF8StringTrait> {
      * @param node JSON node to parse
      * @return UTF8StringTrait
      */
-    public static final UTF8StringTrait fromJsonNode(JsonNode node) {
+    public static UTF8StringTrait fromJsonNode(JsonNode node) {
         return UTF8StringTrait.builder()
                 .traitType(UTF8StringTrait.class)
                 .deserializeTraitDescriptors(node)
@@ -61,7 +56,7 @@ public class UTF8StringTrait extends Trait<ASN1UTF8String, UTF8StringTrait> {
      * Initializes a builder with expected UTF8StringTrait metadata.
      * @return UTF8StringTrait Builder
      */
-    public static final UTF8StringTraitBuilder<?, ?> builder() {
+    public static UTF8StringTraitBuilder<?, ?> builder() {
         return new UTF8StringTraitBuilderImpl()
                 .traitType(UTF8StringTrait.class)
                 .traitId(TCGObjectIdentifier.tcgTrIdUtf8String)

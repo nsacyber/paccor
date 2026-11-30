@@ -53,7 +53,7 @@ import org.bouncycastle.crypto.signers.MLDSASigner;
  * Centralized algorithm support utilities for CLI commands.
  */
 @Log
-public class AlgorithmSupport {
+public final class AlgorithmSupport {
     private static final Map<ASN1ObjectIdentifier, String> OID_TO_JCA_SIGNATURE = Map.ofEntries(
             // ECDSA
             Map.entry(X9ObjectIdentifiers.ecdsa_with_SHA1, "SHA1withECDSA"),
@@ -99,7 +99,7 @@ public class AlgorithmSupport {
      * @param oid The OID to check
      * @return True if the OID is an ECDSA algorithm. Otherwise, false.
      */
-    public static final boolean isEcdsa(ASN1ObjectIdentifier oid) {
+    public static boolean isEcdsa(ASN1ObjectIdentifier oid) {
         return oid.equals(X9ObjectIdentifiers.ecdsa_with_SHA1)
             || oid.equals(X9ObjectIdentifiers.ecdsa_with_SHA256)
             || oid.equals(X9ObjectIdentifiers.ecdsa_with_SHA384)
@@ -111,7 +111,7 @@ public class AlgorithmSupport {
      * @param oid The OID to check
      * @return True if the OID is an ML-DSA algorithm. Otherwise, false.
      */
-    public static final boolean isMlDsa(ASN1ObjectIdentifier oid) {
+    public static boolean isMlDsa(ASN1ObjectIdentifier oid) {
         return oid.equals(NISTObjectIdentifiers.id_ml_dsa_44)
                 || oid.equals(NISTObjectIdentifiers.id_ml_dsa_65)
                 || oid.equals(NISTObjectIdentifiers.id_ml_dsa_87);
@@ -122,7 +122,7 @@ public class AlgorithmSupport {
      * @param oid The OID to check
      * @return True if the OID is a HashML-DSA algorithm. Otherwise, false.
      */
-    public static final boolean isHashMlDsa(ASN1ObjectIdentifier oid) {
+    public static boolean isHashMlDsa(ASN1ObjectIdentifier oid) {
         return oid.equals(NISTObjectIdentifiers.id_hash_ml_dsa_44_with_sha512)
                 || oid.equals(NISTObjectIdentifiers.id_hash_ml_dsa_65_with_sha512)
                 || oid.equals(NISTObjectIdentifiers.id_hash_ml_dsa_87_with_sha512);
@@ -133,7 +133,7 @@ public class AlgorithmSupport {
      * @param oid The OID to check
      * @return True if the OID is an RSA PKCS#1 algorithm. Otherwise, false.
      */
-    public static final boolean isRsaPkcs1(ASN1ObjectIdentifier oid) {
+    public static boolean isRsaPkcs1(ASN1ObjectIdentifier oid) {
         return oid.equals(PKCSObjectIdentifiers.sha1WithRSAEncryption)
             || oid.equals(PKCSObjectIdentifiers.sha256WithRSAEncryption)
             || oid.equals(PKCSObjectIdentifiers.sha384WithRSAEncryption)
@@ -145,7 +145,7 @@ public class AlgorithmSupport {
      * @param oid The OID to check
      * @return True if the OID is an RSA PSS algorithm. Otherwise, false.
      */
-    public static final boolean isRsaPss(ASN1ObjectIdentifier oid) {
+    public static boolean isRsaPss(ASN1ObjectIdentifier oid) {
         return oid.equals(PKCSObjectIdentifiers.id_RSASSA_PSS);
     }
 
@@ -154,7 +154,7 @@ public class AlgorithmSupport {
      * @param oid The OID to check
      * @return True if the OID is an Ed25519 algorithm. Otherwise, false.
      */
-    public static final boolean isEd25519(ASN1ObjectIdentifier oid) {
+    public static boolean isEd25519(ASN1ObjectIdentifier oid) {
         return oid.equals(EdECObjectIdentifiers.id_Ed25519);
     }
 
@@ -168,7 +168,7 @@ public class AlgorithmSupport {
      * @return The signer
      * @throws OperatorCreationException To meet BouncyCastle library. If the signer cannot be created
      */
-    public static final Signer buildSigner(AlgorithmIdentifier sigAlgId,
+    public static Signer buildSigner(AlgorithmIdentifier sigAlgId,
                               BcDigestProvider digestProvider,
                               AlgorithmIdentifier digAlgOrNull,
                               DigestAlgorithmIdentifierFinder finderOrNull) throws OperatorCreationException {
@@ -228,7 +228,7 @@ public class AlgorithmSupport {
      * @return The PSS signer
      * @throws OperatorCreationException If the signer cannot be created
      */
-    public static final PSSSigner buildPssSigner(AlgorithmIdentifier sigAlgId,
+    public static PSSSigner buildPssSigner(AlgorithmIdentifier sigAlgId,
                                                  BcDigestProvider digestProvider) throws OperatorCreationException {
         RSASSAPSSparams p = RSASSAPSSparams.getInstance(sigAlgId.getParameters());
         if (!PKCSObjectIdentifiers.id_mgf1.equals(p.getMaskGenAlgorithm().getAlgorithm())) {
@@ -364,7 +364,7 @@ public class AlgorithmSupport {
      * @param objectBytes The byte array to hash
      * @return The SHA-256 hash of the byte array
      */
-    public static final byte[] sha256(byte[] objectBytes) {
+    public static byte[] sha256(byte[] objectBytes) {
         return digestRequired(objectBytes, NISTObjectIdentifiers.id_sha256);
     }
 
@@ -373,8 +373,17 @@ public class AlgorithmSupport {
      * @param objectBytes The byte array to hash
      * @return The SHA-384 hash of the byte array
      */
-    public static final byte[] sha384(byte[] objectBytes) {
+    public static byte[] sha384(byte[] objectBytes) {
         return digestRequired(objectBytes, NISTObjectIdentifiers.id_sha384);
+    }
+
+    /**
+     * Computes the SHA-512 hash of the given byte array.
+     * @param objectBytes The byte array to hash
+     * @return The SHA-512 hash of the byte array
+     */
+    public static byte[] sha512(byte[] objectBytes) {
+        return digestRequired(objectBytes, NISTObjectIdentifiers.id_sha512);
     }
 
     /**
@@ -431,7 +440,7 @@ public class AlgorithmSupport {
         return algId;
     }
 
-    public static final byte[] signWithJca(byte[] tbs, AlgorithmIdentifier algId, PrivateKey key)
+    public static byte[] signWithJca(byte[] tbs, AlgorithmIdentifier algId, PrivateKey key)
             throws GeneralSecurityException, PaccorException {
         Signature signature = Signature.getInstance(AlgorithmSupport.jcaSignatureName(algId));
         AlgorithmSupport.maybeInitPss(signature, algId);
@@ -442,7 +451,7 @@ public class AlgorithmSupport {
 
 
 
-    public static final byte[] signWithBc(byte[] tbs, AlgorithmIdentifier algId, PrivateKeyInfo pki) throws PaccorException {
+    public static byte[] signWithBc(byte[] tbs, AlgorithmIdentifier algId, PrivateKeyInfo pki) throws PaccorException {
         AlgorithmIdentifier normalized = AlgorithmSupport.ensureNullParamsForEcdsa(algId);
         AlgorithmIdentifier digAlg = new DefaultDigestAlgorithmIdentifierFinder().find(normalized);
         BcContentSignerBuilder builder = new PcBcContentSignerBuilder(normalized, digAlg);
@@ -458,7 +467,7 @@ public class AlgorithmSupport {
         }
     }
 
-    public static final void maybeInitPss(Signature s, AlgorithmIdentifier algId) throws InvalidAlgorithmParameterException {
+    public static void maybeInitPss(Signature s, AlgorithmIdentifier algId) throws InvalidAlgorithmParameterException {
         if (AlgorithmSupport.isRsaPss(algId.getAlgorithm())) {
             RSASSAPSSparams p = RSASSAPSSparams.getInstance(algId.getParameters());
             String hashName = AlgorithmSupport.jcaHashName(p.getHashAlgorithm().getAlgorithm());

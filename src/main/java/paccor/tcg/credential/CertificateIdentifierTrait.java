@@ -26,11 +26,6 @@ public class CertificateIdentifierTrait extends Trait<CertificateIdentifier, Cer
         return Trait.getInstance(obj, CertificateIdentifierTrait.class, CertificateIdentifierTrait::fromASN1Sequence, CertificateIdentifierTrait::fromJsonNode);
     }
 
-    @Override
-    public CertificateIdentifierTrait createInstance(Object obj) {
-        return CertificateIdentifierTrait.getInstance(obj);
-    }
-
     /**
      * Attempts to read the provided sequence into an instance of this trait.
      * @param seq ASN1Sequence to parse

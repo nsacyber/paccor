@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 public class TraitMapTest {
-    public static final TraitMap sampleTraitMap1() {
+    public static TraitMap sampleTraitMap1() {
         return TraitMap.builder()
                 .trait(FIPSLevelTraitTest.sampleFIPSLevelTrait1())
                 .trait(ASN1ObjectTraitTest.sampleASN1ObjectTrait1())
                 .build();
     }
 
-    public static final TraitMap sampleTraitMapAllTypes() {
+    public static TraitMap sampleTraitMapAllTypes() {
         return TraitMap.builder()
                 .trait(BooleanTraitTest.sampleBooleanTrait1())
                 .trait(CertificateIdentifierTraitTest.sampleCertificateIdentifierTrait1())
@@ -363,15 +363,22 @@ public class TraitMapTest {
 
     @Test
     public void testMultipleTraitsOfSameType() {
+        BooleanTrait bool1 = BooleanTraitTest.sampleBooleanTrait1();
+        BooleanTrait bool2 = BooleanTraitTest.sampleBooleanTrait2();
         FIPSLevelTrait fips1 = FIPSLevelTraitTest.sampleFIPSLevelTrait1();
         FIPSLevelTrait fips2 = FIPSLevelTraitTest.sampleFIPSLevelTrait2();
 
         TraitMap seq = TraitMap.builder()
+                .trait(bool1)
+                .trait(bool2)
                 .trait(fips1)
                 .trait(fips2)
                 .build();
 
-        Assertions.assertEquals(2, seq.size());
+        Assertions.assertEquals(4, seq.size());
+        Assertions.assertEquals(2, seq.get(BooleanTrait.class).size());
+        Assertions.assertTrue(seq.get(BooleanTrait.class).contains(bool1));
+        Assertions.assertTrue(seq.get(BooleanTrait.class).contains(bool2));
         Assertions.assertEquals(2, seq.get(FIPSLevelTrait.class).size());
         Assertions.assertTrue(seq.get(FIPSLevelTrait.class).contains(fips1));
         Assertions.assertTrue(seq.get(FIPSLevelTrait.class).contains(fips2));

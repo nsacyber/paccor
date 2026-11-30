@@ -3,8 +3,12 @@ package paccor.cli;
 import paccor.cert.CertKind;
 import paccor.cert.PlatformCertificate;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
+import paccor.diagnostics.CertificateDiagnostics;
 import paccor.cli.pv.ReadableFileConverter;
 import paccor.crypto.AlgorithmSupport;
 import paccor.model.PlatformCertificateInformationModel;
@@ -32,6 +36,13 @@ public class ViewCmd implements Callable<Integer>, HasCommonOptions {
             converter = ReadableFileConverter.class)
     private File platformCertFile;
 
+    @Option(
+            names = CliOptionNames.DIAGNOSE_LONG,
+            description = "Also list the input's PEM blocks, every attribute and extension with whether it decoded, "
+                    + "the subject alternative name entries, and the specification check. Printed even when the "
+                    + "certificate cannot be read.")
+    private boolean diagnose;
+
     @Override
     public CommonOptions commonOptions() {
         return common;
@@ -39,11 +50,34 @@ public class ViewCmd implements Callable<Integer>, HasCommonOptions {
 
     @Override
     public Integer call() {
+        Optional<CertificateDiagnostics.DiagnosticReport> diagnostics = diagnose
+                ? Optional.of(CertificateDiagnostics.inspect(readBytes()))
+                : Optional.empty();
         PlatformCertificate certificate = PlatformCertificate.load(platformCertFile);
         if (certificate == null) {
             common.printError("Could not read platform certificate provided.");
+            diagnostics.ifPresent(this::printDiagnostics);
             return ClientExitCodes.USAGE_ERROR.code();
         }
+        int result = summarize(certificate);
+        diagnostics.ifPresent(this::printDiagnostics);
+        return result;
+    }
+
+    private byte[] readBytes() {
+        try {
+            return Files.readAllBytes(platformCertFile.toPath());
+        } catch (IOException e) {
+            return new byte[0];
+        }
+    }
+
+    private void printDiagnostics(CertificateDiagnostics.DiagnosticReport report) {
+        println("Diagnostics:");
+        report.lines().forEach(line -> println("  " + line));
+    }
+
+    private int summarize(PlatformCertificate certificate) {
 
         PlatformCertificateInformationModel info = PlatformCertificateInformationModel.from(certificate);
 
