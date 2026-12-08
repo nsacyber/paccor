@@ -7,6 +7,9 @@ namespace StorageLib.Windows;
 
 [SupportedOSPlatform("windows")]
 internal class StorageWin {
+    // Upper bound for a driver-reported storage property descriptor size.
+    private const uint MaxDescriptorSize = 64 * 1024;
+
     public static uint CTL_CODE(uint deviceType, uint function, uint method, uint access) {
         return ((deviceType << 16) | (access << 14) | (function << 2) | method);
     }
@@ -142,6 +145,10 @@ internal class StorageWin {
                 endResult = false;
             } else {
                 StorageWinStructs.StorageDescriptorHeader header = Marshal.PtrToStructure<StorageWinStructs.StorageDescriptorHeader>(outPtr);
+                if (header.Size > MaxDescriptorSize) {
+                    // A storage property descriptor is a few hundred bytes; a larger size is a driver error.
+                    return false;
+                }
                 if (header.Size > 0) {
                     headerSize = (int)header.Size;
                 }

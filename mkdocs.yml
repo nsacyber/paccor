@@ -140,4 +140,6 @@ nav:
       - JSON Schemas: reference/json-schemas.md
       - Javadocs: reference/javadocs/index.html
       - HardwareManifest Proto: reference/hardware-manifest-proto.md
+      - Plugin Bundles: reference/plugin-bundles.md
+      - Release SBOMs: reference/release-sboms.md
   - Glossary: glossary.md

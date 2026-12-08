@@ -44,6 +44,12 @@ jobs:
     - name: Test
       working-directory: dotnet/ComponentClassRegistry
       run: dotnet test
+    - name: Plugin bundles (unsigned)
+      shell: bash
+      run: |
+        for project in Pcie/Pcie.csproj Smbios/Smbios.csproj Storage/Storage.csproj; do
+          dotnet msbuild "dotnet/ComponentClassRegistry/$project" -t:PluginBundle -p:Configuration=Release
+        done
   apps:
     needs:
       - artifact-policy

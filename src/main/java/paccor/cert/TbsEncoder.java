@@ -218,7 +218,9 @@ public class TbsEncoder {
                         ExtensionContext.subjectDirectoryAttributes.getOid(),
                         ExtensionContext.subjectDirectoryAttributes.isCritical(),
                         attributes);
-            } catch (Exception ignored) {}
+            } catch (Exception e) {
+                throw extensionFailure(ExtensionContext.subjectDirectoryAttributes, e);
+            }
         }
     }
 
@@ -383,7 +385,8 @@ public class TbsEncoder {
                     .critical(ExtensionContext.subjectAlternativeName.isCritical())
                     .name(ExtensionContext.subjectAlternativeName.getDisplayName())
                     .build());
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            throw extensionFailure(ExtensionContext.subjectAlternativeName, e);
         }
     }
 
@@ -399,7 +402,8 @@ public class TbsEncoder {
                     .critical(ExtensionContext.subjectKeyIdentifier.isCritical())
                     .name(ExtensionContext.subjectKeyIdentifier.getDisplayName())
                     .build());
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            throw extensionFailure(ExtensionContext.subjectKeyIdentifier, e);
         }
     }
 
@@ -415,7 +419,8 @@ public class TbsEncoder {
                     .critical(ExtensionContext.basicConstraints.isCritical())
                     .name(ExtensionContext.basicConstraints.getDisplayName())
                     .build());
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            throw extensionFailure(ExtensionContext.basicConstraints, e);
         }
     }
 
@@ -432,7 +437,8 @@ public class TbsEncoder {
                     .critical(ExtensionContext.extendedKeyUsage.isCritical())
                     .name(ExtensionContext.extendedKeyUsage.getDisplayName())
                     .build());
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            throw extensionFailure(ExtensionContext.extendedKeyUsage, e);
         }
     }
 
@@ -451,10 +457,16 @@ public class TbsEncoder {
                 ASN1ObjectIdentifier oid = new ASN1ObjectIdentifier(extInfo.oid());
                 byte[] value = Base64.decode(extInfo.valueDerB64());
                 extensionWriter.add(oid, extInfo.critical(), ASN1Primitive.fromByteArray(value));
-            } catch (Exception ignored) {
-                // Skip malformed extensions
+            } catch (Exception e) {
+                throw new IllegalStateException("Could not add extension "
+                        + Optional.ofNullable(extInfo.name()).orElse(extInfo.oid()) + ": " + e.getMessage(), e);
             }
         });
+    }
+
+    private static IllegalStateException extensionFailure(ExtensionContext context, Exception cause) {
+        return new IllegalStateException("Could not build the " + context.getDisplayName() + " extension: "
+                + cause.getMessage(), cause);
     }
 
     private ContentSigner captureSigner(AlgorithmIdentifier sigAlg, final ByteArrayOutputStream buf) {

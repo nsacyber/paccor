@@ -22,6 +22,9 @@ import paccor.cli.pv.CertTypeConverter;
 import paccor.cli.pv.DateConverter;
 import paccor.cli.pv.OutFileConverter;
 import paccor.cli.pv.ReadableFileConverter;
+import paccor.crypto.AlgorithmPolicy;
+import paccor.crypto.AlgorithmPreferences;
+import paccor.crypto.AlgorithmReference;
 import paccor.io.EncodedObjectReader;
 import paccor.json.ObjectMapperFactory;
 import picocli.CommandLine.Command;
@@ -36,6 +39,8 @@ import picocli.CommandLine.Option;
 public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
     @Mixin
     private CommonOptions common;
+    @Mixin
+    private AlgorithmOptions algorithmOptions;
 
     // JSON data
     @Option(names = { CliOptionNames.ATTRIBUTES_JSON_SHORT, CliOptionNames.ATTRIBUTES_JSON_LONG }, description = "Attributes JSON file", converter = ReadableFileConverter.class)
@@ -85,8 +90,16 @@ public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
     @Option(names = { CliOptionNames.NOT_AFTER_SHORT, CliOptionNames.NOT_AFTER_LONG }, description = DateConverter.DATE_FORMAT, converter = {DateConverter.class})
     private Date notAfter;
 
-    @Option(names = CliOptionNames.SIG_PROFILE_LONG, description = "Signature profile ID")
-    private String sigProfile;
+    @Option(names = { CliOptionNames.SIG_ALG_LONG, CliOptionNames.SIG_PROFILE_LONG }, paramLabel = "ALG", description = {
+            "Signature algorithm. " + AlgorithmOptions.ALGORITHM_FORMS,
+            "Default: the issuer key's algorithm (" + CliOptionNames.SIG_PROFILE_LONG + " is the earlier name of this option)."})
+    private String signatureAlgorithm;
+
+    @Option(names = CliOptionNames.HASH_ALG_LONG, paramLabel = "HASH", description = {
+            "Hash algorithm, for a signature scheme that leaves it open (TPM_ALG_ECDSA, RSASSA-PSS) or, with only an issuer "
+                    + "certificate, to choose the hash for the issuer's key. A name (SHA-384), a dotted OID, or an AlgorithmId.",
+            "With a complete signature algorithm it must agree with that algorithm's hash."})
+    private String hashAlgorithm;
 
     // Output options
     @Option(names = { CliOptionNames.FILE_OUT_SHORT, CliOptionNames.FILE_OUT_LONG }, required = true, description = "Model data and context in JSON. Can be given to the assemble command", converter = OutFileConverter.class)
@@ -112,7 +125,7 @@ public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
             return ClientExitCodes.USAGE_ERROR.code();
         }
         try {
-            TbsEnvelope envelope = CertGenService.generate(request(issuer));
+            TbsEnvelope envelope = CertGenService.generate(request(issuer, algorithmOptions.preferences(AlgorithmPolicy.ENFORCED)));
             ObjectMapperFactory.write(outJson, envelope);
             common.printInfo("Wrote TBS envelope to " + outJson.getAbsolutePath());
             return ClientExitCodes.SUCCESS.code();
@@ -122,7 +135,7 @@ public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
         }
     }
 
-    private CertGenRequest request(X509CertificateHolder issuer) {
+    private CertGenRequest request(X509CertificateHolder issuer, AlgorithmPreferences algorithms) {
         return CertGenRequest.builder()
                 .attributesJson(attrsJson)
                 .componentsJson(componentsJson)
@@ -139,9 +152,15 @@ public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
                 .serial(serial)
                 .notBefore(notBefore)
                 .notAfter(notAfter)
-                .sigProfile(sigProfile)
+                .signatureAlgorithm(reference(signatureAlgorithm))
+                .hashAlgorithm(reference(hashAlgorithm))
                 .finalizeTbs(finalizeFlag)
+                .algorithmPreferences(algorithms)
                 .build();
+    }
+
+    private static AlgorithmReference reference(String text) {
+        return Optional.ofNullable(text).filter(value -> !value.isBlank()).map(AlgorithmReference::parse).orElse(null);
     }
 
     private Optional<String> usageProblem(X509CertificateHolder issuer) {

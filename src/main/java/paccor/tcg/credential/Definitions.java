@@ -95,16 +95,15 @@ public class Definitions {
 	}
 
 	/**
-	 * Validates whether the length of the provided {@code ASN1String} is greater than 1
-	 * and less than or equal to the specified maximum length.
+	 * Checks a string against a specification bound {@code SIZE (1..max)}. paccor reports this in
+	 * {@code view --diagnose} only; it never rejects a value, because values must match what the device reports.
 	 *
-	 * @param str the {@code ASN1String} to validate; must not be null
-	 * @param max the maximum allowed length for the {@code ASN1String}
-	 * @return {@code true} if the length of the string is greater than 1 and less than
-	 *         or equal to the specified maximum length; {@code false} otherwise
+	 * @param str the {@code ASN1String} to check; must not be null
+	 * @param max the upper bound from the specification
+	 * @return {@code true} if the string has at least 1 and at most {@code max} characters
 	 */
 	public static final boolean testStringLength(@NonNull ASN1String str, int max) {
-		return (str.getString().length() > 1 && str.getString().length() <= max);
+		return (str.getString().length() >= 1 && str.getString().length() <= max);
 	}
 
 	public static void checkCollectionSize(@NonNull ASN1Sequence seq) {

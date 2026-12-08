@@ -99,6 +99,16 @@ On its first run, the script creates `scripts/pc_testgen`.
 - All generated material stays under `scripts/pc_testgen`.
 - You can move or delete any of the files in that folder. They will be re-generated if needed.
 
+!!! note "The workspace is for demonstration"
+    `pc_testgen` holds a demonstration CA key, the EK certificate, and the JSON the certificate is built from. Later
+    runs reuse and sign those files, so anyone who can write to the folder could swap them before they are signed.
+    A workspace created by this version of the script is writable only by the user who ran it (the user behind `sudo`)
+    and readable by everyone, as far as each file's own permissions allow; the generated private key and platform
+    certificate stay readable only with elevated permissions. The script never changes the permissions of a workspace,
+    or of files, that already exist: if an older run left the folder writable by others, the script prints a warning
+    and you can tighten it yourself (`chmod go-w scripts/pc_testgen`) or delete it to have it recreated. Distribution
+    packages never include `pc_testgen`.
+
 #### Takeaway
 
 - This command should work after running the script: `ls scripts/pc_testgen`

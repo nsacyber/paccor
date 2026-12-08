@@ -67,7 +67,7 @@ bin/paccor certgen \
 
 ## Plugin integration with HIRS
 
-The same manifest-producing libraries can be loaded through the `IHardwareManifestPlugin`. This plugin is also used by the [HIRS .NET Provisioner](https://github.com/nsacyber/hirs/) so that it accepts the same JSON format.
+The same manifest-producing libraries can be loaded through the `IHardwareManifestPlugin`. This plugin is also used by the [HIRS .NET Provisioner](https://github.com/nsacyber/hirs/) so that it accepts the same JSON format. Loaded plugins are verified against a signed SBOM; see [Plugin Bundles](../reference/plugin-bundles.md).
 
 See the [Pipeline concept page](../concepts/pipeline.md) for the full picture.
 

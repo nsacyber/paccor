@@ -1,7 +1,7 @@
 #!/bin/bash
 # Gather descriptors for NVMe devices  
 nvmeParse () {
-    str=$(nvme list -o json -v)
+    str=$(tcgRun nvme list -o json -v)
     controllers=$(echo "$str" | jq -r '.Devices[].Subsystems[].Controllers[].Controller' 2> /dev/null)
     nvmeDevices=()
 
@@ -15,12 +15,12 @@ nvmeNumDevices () {
 }
 nvmeGetModelNumberForDevice () {
     dev="${1}"
-    str=$(nvme id-ctrl "${nvmeDevices[$dev]}" -o json | jq -r .mn)
+    str=$(tcgRun nvme id-ctrl "${nvmeDevices[$dev]}" -o json | jq -r .mn)
     printf "%s" "$str"
 }
 nvmeGetSerialNumberForDevice () {
     dev="${1}"
-    str=$(nvme id-ctrl "${nvmeDevices[$dev]}" -o json | jq -r .sn)
+    str=$(tcgRun nvme id-ctrl "${nvmeDevices[$dev]}" -o json | jq -r .sn)
     printf "%s" "$str"
 }
 nvmeGetEuiForDevice () {

@@ -1,0 +1,30 @@
+name: .NET build SBOM tools
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v6
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 10.0.x
+    - name: Restore dependencies
+      working-directory: dotnet/Sbom
+      run: dotnet restore
+    - name: Build
+      working-directory: dotnet/Sbom
+      run: dotnet build
+    - name: Test
+      working-directory: dotnet/Sbom
+      run: dotnet test
+    - name: Pack
+      working-directory: dotnet/Sbom
+      run: dotnet pack

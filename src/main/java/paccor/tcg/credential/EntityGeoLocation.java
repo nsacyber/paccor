@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
+import lombok.extern.java.Log;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1Primitive;
@@ -38,6 +39,7 @@ import org.bouncycastle.asn1.DERTaggedObject;
  */
 @AllArgsConstructor
 @Builder(toBuilder = true)
+@Log
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
@@ -56,7 +58,7 @@ public class EntityGeoLocation extends ASN1Object {
     private final ASN1UTF8String localityName; // optional, tagged 1
     private final ASN1UTF8String streetAddress; // optional, tagged 2
     private final ASN1PrintableString locationCoords; // optional, tagged 3
-    private final ASN1UTF8String postalCode; // optional, tagged 4
+    private final ASN1UTF8String postalCode; // optional, tagged 5
 
     /**
      * Attempts to cast the provided object.
@@ -96,7 +98,11 @@ public class EntityGeoLocation extends ASN1Object {
                 case 1 -> builder.localityName(ASN1Utils.getUTF8String(value));
                 case 2 -> builder.streetAddress(ASN1Utils.getUTF8String(value));
                 case 3 -> builder.locationCoords(ASN1Utils.getPrintableString(value));
-                case 4, 5 -> builder.postalCode(ASN1Utils.getUTF8String(value));
+                case 4 -> {
+                    log.warning("EntityGeoLocation postalCode is tagged [4]; the specification uses [5]. It will be re-encoded as [5].");
+                    builder.postalCode(ASN1Utils.getUTF8String(value));
+                }
+                case 5 -> builder.postalCode(ASN1Utils.getUTF8String(value));
                 default -> {}
             }
         });

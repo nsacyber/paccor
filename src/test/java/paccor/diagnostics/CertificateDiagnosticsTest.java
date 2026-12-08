@@ -137,6 +137,30 @@ class CertificateDiagnosticsTest extends TestSupport {
         Assertions.assertFalse(output.contains("Diagnostics:"), output.toString());
     }
 
+    @Test
+    void stringsOutsideTheSpecificationBoundsAreNotedButNotRejected() throws Exception {
+        X509CertificateHolder ca = EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow();
+        PrivateKeyInfo key = EncodedObjectReader.privateKey(new File(CA_KEY)).orElseThrow();
+        Date now = new Date();
+        X509v2AttributeCertificateBuilder builder = new X509v2AttributeCertificateBuilder(
+                new AttributeCertificateHolder(ca), new AttributeCertificateIssuer(ca.getSubject()), BigInteger.TEN,
+                new Date(now.getTime() - DAY), new Date(now.getTime() + DAY));
+        builder.addAttribute(TCGObjectIdentifier.tcgAtTpmModel, new DERUTF8String(""));
+        builder.addExtension(Extension.subjectAlternativeName, false, new GeneralNames(new GeneralName(new X500Name(new RDN[] {
+                new RDN(TCGObjectIdentifier.tcgAtPlatformManufacturerStr, new DERUTF8String("A".repeat(257))),
+                new RDN(TCGObjectIdentifier.tcgAtPlatformModel, new DERUTF8String("M"))}))));
+        byte[] certificate = builder.build(new JcaContentSignerBuilder("SHA256withRSA")
+                .build(new JcaPEMKeyConverter().getPrivateKey(key))).getEncoded();
+
+        CertificateDiagnostics.DiagnosticReport report = CertificateDiagnostics.inspect(certificate);
+
+        Assertions.assertEquals(2, report.stringBounds().size(), report.stringBounds().toString());
+        Assertions.assertTrue(report.stringBounds().stream().anyMatch(note -> note.contains("0 characters")));
+        Assertions.assertTrue(report.stringBounds().stream().anyMatch(note -> note.contains("257 characters is outside 1..256")));
+        Assertions.assertTrue(report.lines().contains("String bounds (informational):"), report.lines().toString());
+        Assertions.assertTrue(CertificateDiagnostics.inspect(Files.readAllBytes(ATTRIBUTE_CERT)).stringBounds().isEmpty());
+    }
+
     private static CertificateDiagnostics.FieldDiagnostic field(List<CertificateDiagnostics.FieldDiagnostic> fields, ASN1ObjectIdentifier oid) {
         return fields.stream().filter(field -> field.oid().equals(oid)).findFirst().orElseThrow();
     }

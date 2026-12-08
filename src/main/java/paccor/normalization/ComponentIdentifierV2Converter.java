@@ -1,7 +1,9 @@
 package paccor.normalization;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.Optional;
 import org.bouncycastle.asn1.ASN1Boolean;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -197,7 +199,13 @@ public final class ComponentIdentifierV2Converter {
         }
 
         ComponentIdentifierV2.ComponentIdentifierV2Builder builder = ComponentIdentifierV2.builder();
-        traits.forEach(trait -> applyTrait(builder, trait));
+        Set<ASN1ObjectIdentifier> filled = new HashSet<>();
+        boolean lossless = traits.stream()
+                .filter(Objects::nonNull)
+                .allMatch(trait -> applyTrait(builder, trait, filled));
+        if (!lossless) {
+            return null;
+        }
 
         try {
             return builder.build();
@@ -215,31 +223,55 @@ public final class ComponentIdentifierV2Converter {
                 .orElse(null);
     }
 
-    private static void applyTrait(ComponentIdentifierV2.ComponentIdentifierV2Builder builder, Trait<?, ?> trait) {
-        if (trait == null) {
-            return;
-        }
-        if (applyObjectTrait(builder, trait)) {
-            return;
-        }
-        applyCategoryTrait(builder, trait);
-    }
+    /**
+     * Certificate trait categories that ComponentIdentifierV2's componentPlatformCert can carry. Generic is included
+     * because {@link #toTraitMap} writes componentPlatformCert with that category.
+     */
+    private static final Set<ASN1ObjectIdentifier> PLATFORM_CERT_CATEGORIES = Set.of(
+            TCGObjectIdentifier.tcgTrCatPlatformCertificate,
+            TCGObjectIdentifier.tcgTrCatDeltaPlatformCertificate,
+            TCGObjectIdentifier.tcgTrCatRebasePlatformCertificate,
+            TCGObjectIdentifier.tcgTrCatGenericCertificate);
 
-    private static boolean applyObjectTrait(
-            ComponentIdentifierV2.ComponentIdentifierV2Builder builder,
-            Trait<?, ?> trait) {
+    /**
+     * URI trait categories that ComponentIdentifierV2's componentPlatformCertUri can carry.
+     */
+    private static final Set<ASN1ObjectIdentifier> PLATFORM_CERT_URI_CATEGORIES = Set.of(
+            TCGObjectIdentifier.tcgTrCatPlatformCertificate,
+            TCGObjectIdentifier.tcgTrCatDeltaPlatformCertificate,
+            TCGObjectIdentifier.tcgTrCatRebasePlatformCertificate);
+
+    /**
+     * Apply one trait to the builder.
+     *
+     * @param filled single-valued V2 fields already set, keyed by trait category (URIs keyed by their class)
+     * @return true if the trait was represented; false if V2 cannot carry it or the field was already set
+     */
+    private static boolean applyTrait(ComponentIdentifierV2.ComponentIdentifierV2Builder builder, Trait<?, ?> trait,
+                                      Set<ASN1ObjectIdentifier> filled) {
+        ASN1ObjectIdentifier cat = trait.getTraitCategory();
         if (trait instanceof CertificateIdentifierTrait cert) {
+            if (!PLATFORM_CERT_CATEGORIES.contains(cat) || !filled.add(TCGObjectIdentifier.tcgTrCatGenericCertificate)) {
+                return false;
+            }
             builder.componentPlatformCert(cert.getTraitValue());
             return true;
         }
         if (trait instanceof URITrait uri) {
+            if (!PLATFORM_CERT_URI_CATEGORIES.contains(cat) || !filled.add(TCGObjectIdentifier.tcgTrCatPlatformCertificate)) {
+                return false;
+            }
             builder.componentPlatformCertUri(uri.getTraitValue());
             return true;
         }
-        return false;
+        if (TCGObjectIdentifier.tcgTrCatNetworkMac.equals(cat)) {
+            builder.componentAddress(NetworkMACTrait.getInstance(trait).getTraitValue());
+            return true;
+        }
+        return filled.add(cat) && applyCategoryTrait(builder, trait);
     }
 
-    private static void applyCategoryTrait(ComponentIdentifierV2.ComponentIdentifierV2Builder builder, Trait<?, ?> trait) {
+    private static boolean applyCategoryTrait(ComponentIdentifierV2.ComponentIdentifierV2Builder builder, Trait<?, ?> trait) {
         ASN1ObjectIdentifier cat = trait.getTraitCategory();
         if (TCGObjectIdentifier.tcgTrCatComponentClass.equals(cat)) {
             applyComponentClass(builder, trait);
@@ -255,11 +287,12 @@ public final class ComponentIdentifierV2Converter {
             builder.componentManufacturerId(PENTrait.getInstance(trait).getTraitValue());
         } else if (TCGObjectIdentifier.tcgTrCatComponentFieldReplaceable.equals(cat)) {
             builder.fieldReplaceable(BooleanTrait.getInstance(trait).getTraitValue());
-        } else if (TCGObjectIdentifier.tcgTrCatNetworkMac.equals(cat)) {
-            builder.componentAddress(NetworkMACTrait.getInstance(trait).getTraitValue());
         } else if (TCGObjectIdentifier.tcgTrCatComponentStatus.equals(cat)) {
             builder.status(StatusTrait.getInstance(trait).getTraitValue());
+        } else {
+            return false;
         }
+        return true;
     }
 
     private static void applyComponentClass(

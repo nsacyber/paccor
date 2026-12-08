@@ -31,6 +31,8 @@ public sealed class StorageHardwareManifestPlugin : HardwareManifestPluginBase {
             disks = StorageLinux.GetPhysicalDevicePaths();
         } else if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) {
             disks = StorageWin.DescribePhysicalDisks();
+        } else {
+            throw new PlatformNotSupportedException("Storage collection supports Windows and Linux only.");
         }
 
         bool nvmeValid = StorageNvmeHelpers.CollectNvmeData(out List<StorageNvmeData> nvmeData, disks);
@@ -38,7 +40,11 @@ public sealed class StorageHardwareManifestPlugin : HardwareManifestPluginBase {
         bool scsiValid = StorageScsiHelpers.CollectScsiData(out List<StorageScsiData> scsiData, disks);
 
         if (!nvmeValid || !ataValid || !scsiValid) {
-            return false;
+            // Throw with a reason rather than returning false, so the host can report which collector failed.
+            string failed = string.Join(", ", new[] { (nvmeValid, "NVMe"), (ataValid, "ATA"), (scsiValid, "SCSI") }
+                .Where(result => !result.Item1)
+                .Select(result => result.Item2));
+            throw new InvalidDataException("Could not read the identifiers of every " + failed + " storage device.");
         }
 
         AddComponentsToManifestV2(nvmeData, ataData, scsiData, ManifestV2);
@@ -202,32 +208,32 @@ public sealed class StorageHardwareManifestPlugin : HardwareManifestPluginBase {
             return string.Empty;
         }
 
-        int vpdPage83Len = BinaryPrimitives.ReadInt16BigEndian(vpdPage83[2..4]) + 4;
+        // PAGE LENGTH is unsigned. Inquiry re-reads a page at its reported length, so a shorter buffer is not parsed.
+        int vpdPage83Len = BinaryPrimitives.ReadUInt16BigEndian(vpdPage83.AsSpan(2, 2)) + 4;
         if (vpdPage83.Length < vpdPage83Len) {
             return string.Empty;
         }
 
-        byte[] ddList = vpdPage83[4..vpdPage83Len];
-        int pos = 0;
+        ReadOnlySpan<byte> ddList = vpdPage83.AsSpan(4, vpdPage83Len - 4);
         byte[] dd1List = [];
         byte[] dd2List = [];
         List<byte[]> dd3List = [];
-        while (pos < ddList.Length) {
-            if (pos + 3 > ddList.Length) {
+        int pos = 0;
+        // Each designation descriptor is a 4-byte header (byte 1: designator type, byte 3: designator length) followed by
+        // the designator. Parsing stops at the first descriptor that does not fit, keeping the ones before it.
+        while (pos + 4 <= ddList.Length) {
+            byte dType = (byte)(ddList[pos + 1] & 0x0F);
+            int dLen = ddList[pos + 3];
+            int dStart = pos + 4;
+            if (dStart + dLen > ddList.Length) {
                 break;
             }
 
-            pos += 1;
-            byte dType = (byte)(ddList[pos] & 0x0F);
-            pos += 2;
-            byte dLen = ddList[pos];
-
+            byte[] d = ddList.Slice(dStart, dLen).ToArray();
+            pos = dStart + dLen;
             if (dLen == 0) {
                 continue;
             }
-
-            pos += 1;
-            byte[] d = ddList[pos..(pos += dLen)];
 
             switch (dType) {
                 case 1:
@@ -247,12 +253,13 @@ public sealed class StorageHardwareManifestPlugin : HardwareManifestPluginBase {
         if (dd3List.Count == 0 && dd2List.Length != 8 && dd1List.Length <= 8) {
             return string.Empty;
         } else if (dd3List.Count > 0) {
-            byte[] naaTypes = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF}; // Length 7, initialized to 0xFFs
-            for(byte i = 0; i < dd3List.Count; i++) {
+            // Index of the last NAA designator of each NAA type (0 through 6), if any.
+            int?[] naaTypes = new int?[7];
+            for (int i = 0; i < dd3List.Count; i++) {
                 if (dd3List[i].Length < 8) {
                     continue;
                 }
-                byte naa = (byte)((dd3List[i][0] & 0xF0) >> 4);
+                int naa = (dd3List[i][0] & 0xF0) >> 4;
                 if (naa > 6) {
                     continue;
                 }
@@ -260,18 +267,18 @@ public sealed class StorageHardwareManifestPlugin : HardwareManifestPluginBase {
                 naaTypes[naa] = i;
             }
 
-            if (naaTypes[0x06] >= 0 && dd3List.Count > naaTypes[0x06] && dd3List[naaTypes[0x06]].Length == 16) {
-                string result = NVMe_Val(dd3List[naaTypes[0x06]], false);
-                return result[7..32];
-            } else if (naaTypes[0x05] >= 0 && dd3List.Count > naaTypes[0x05] && dd3List[naaTypes[0x05]].Length == 8) {
-                string result = NVMe_Val(dd3List[naaTypes[0x05]], false);
-                return result[7..16];
-            } else if (naaTypes[0x02] >= 0 && dd3List.Count > naaTypes[0x02] && dd3List[naaTypes[0x02]].Length == 8) {
-                string result = NVMe_Val(dd3List[naaTypes[0x02]], false);
+            byte[]? Naa(int type, int length) =>
+                naaTypes[type] is int index && dd3List[index].Length == length ? dd3List[index] : null;
+
+            if (Naa(0x06, 16) is byte[] naa6) {
+                return NVMe_Val(naa6, false)[7..32];
+            } else if (Naa(0x05, 8) is byte[] naa5) {
+                return NVMe_Val(naa5, false)[7..16];
+            } else if (Naa(0x02, 8) is byte[] naa2) {
+                string result = NVMe_Val(naa2, false);
                 return result[1..4] + result[10..16];
-            } else if (naaTypes[0x03] >= 0 && dd3List.Count > naaTypes[0x03] && dd3List[naaTypes[0x03]].Length == 8) {
-                string result = NVMe_Val(dd3List[naaTypes[0x03]], false);
-                return result[1..];
+            } else if (Naa(0x03, 8) is byte[] naa3) {
+                return NVMe_Val(naa3, false)[1..];
             } else {
                 return string.Empty;
             }

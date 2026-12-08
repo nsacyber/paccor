@@ -1,0 +1,3 @@
+paccor is a popular solution for creating the TCG Platform Certificate. The platform certificate enables traceability in the hardware supply chain of a computing device.
+
+This library inventories a directory or release artifact into a CycloneDX 1.6 SBOM (every file, with its digests, and the components the dependency information inside it describes) and verifies a directory against such an SBOM and a detached OpenPGP signature over it. The [paccor hardware manifest plugin manager](https://www.nuget.org/packages/paccor.HardwareManifestPluginManager) uses it to load only plugins whose files match an SBOM signed by a trusted key. The `paccor-plugin-sbom` tool generates and verifies plugin SBOMs with the same code.

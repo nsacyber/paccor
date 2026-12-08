@@ -60,12 +60,13 @@ public class KeyUsageDeserializer extends ValueDeserializer<KeyUsage> {
                             if (element.isInt()) {
                                 return element.asInt();
                             } else if (element.isString()) {
-                                return parseTextual(element).orElse(0);
+                                return parseTextual(element).orElseThrow(() ->
+                                        JacksonIOException.construct(new IOException("Unknown KeyUsage name: " + element.asString())));
                             } else {
-                                throw new IllegalArgumentException("Invalid KeyUsage element type.");
+                                throw JacksonIOException.construct(new IOException("Invalid KeyUsage element type."));
                             }
                         })
-                        .reduce(0, Integer::sum)
+                        .reduce(0, (a, b) -> a | b)
                 )
                 .map(KeyUsage::new);
     }

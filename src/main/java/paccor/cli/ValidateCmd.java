@@ -17,6 +17,8 @@ import paccor.cert.PlatformCertificate;
 import paccor.cli.pv.ReadableFileConverter;
 import paccor.cli.pv.ReferenceTimeConverter;
 import paccor.cli.pv.ValidityPolicyConverter;
+import paccor.crypto.AlgorithmPolicy;
+import paccor.crypto.AlgorithmPreferences;
 import paccor.crypto.CertificateValidity;
 import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.OidNames;
@@ -31,9 +33,11 @@ import paccor.validator.ValidityPolicy;
         "Validate a platform certificate.",
         "Exits 0 only when signature and component validation pass. Profile checks always run, and trust-anchor and CRL checks run when their inputs are given.",
         "Validity windows are informational unless " + CliOptionNames.VALIDITY_POLICY_LONG + " ENFORCED is given.",
+        "Signature algorithms outside the accepted lists are reported unless " + CliOptionNames.ALGORITHM_POLICY_LONG + " ENFORCED is given.",
         "Use " + CliOptionNames.SKIP_COMPONENT_VALIDATION_LONG + " to validate without a components file."})
 public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
     @Mixin private CommonOptions common;
+    @Mixin private AlgorithmOptions algorithmOptions;
 
     @Option(names = { CliOptionNames.PLATFORM_CERT_FILE_SHORT, CliOptionNames.X509V2_ATTR_CERT_LONG/*backwards compatibility*/, CliOptionNames.PKC_PLATFORM_CERT_LONG }, description = "Platform certificate file", required = true, converter = ReadableFileConverter.class)
     private File platformCertFile;
@@ -89,6 +93,13 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
             common.printError(e.getMessage());
             return ClientExitCodes.USAGE_ERROR.code();
         }
+        AlgorithmPreferences algorithms;
+        try {
+            algorithms = algorithmOptions.preferences(AlgorithmPolicy.INFORMATIONAL);
+        } catch (IllegalArgumentException e) {
+            common.printError(e.getMessage());
+            return ClientExitCodes.USAGE_ERROR.code();
+        }
         PlatformCertificate certificate = PlatformCertificate.load(platformCertFile);
         if (certificate == null) {
             common.printError("Could not read platform certificate provided.");
@@ -108,6 +119,7 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
                 .componentMatcher(matcher.orElse(null))
                 .skipComponentValidation(skipComponentValidation)
                 .validityPolicy(validityPolicy)
+                .algorithmPreferences(algorithms)
                 .checkTrust(checkTrust)
                 .checkRevocation(checkCrl)
                 .clock(referenceTime == null ? Clock.systemUTC() : Clock.fixed(referenceTime, ZoneOffset.UTC))
@@ -119,6 +131,7 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
         result.signerValidity().ifPresent(validity -> reportValidity("Signer certificate", validity, result.evaluationTime(),
                 validityPolicy.enforcesCertificates() || (result.trustChecked() && validityPolicy.enforcesTrustPaths())));
         reportSignature(report.signatureOk());
+        reportAlgorithms(result.algorithmFindings(), algorithms.policy());
         if (result.trustChecked()) reportTrust(report.trustOk());
         if (result.crlChecked()) reportCrl(report.crlOk());
         reportSpecification(result.specification());
@@ -139,6 +152,12 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
 
     private void reportSignature(boolean ok) {
         common.printInfo("Signature validation: " + (ok ? "OK" : "FAILED"));
+    }
+    private void reportAlgorithms(List<String> findings, AlgorithmPolicy policy) {
+        if (policy == AlgorithmPolicy.IGNORED) return;
+        boolean enforced = policy == AlgorithmPolicy.ENFORCED;
+        common.printInfo("Algorithm check: " + (findings.isEmpty() ? "OK" : (enforced ? "FAILED" : "NOT ACCEPTED"))
+                + (enforced ? " (enforced)" : " (not enforced)"));
     }
     private void reportTrust(boolean ok) {
         common.printInfo("Trust-anchor validation: " + (ok ? "OK" : "FAILED"));

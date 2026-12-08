@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import paccor.crypto.HashAlgorithm;
 import paccor.json.AlgorithmIdentifierDeserializer;
 import paccor.json.schema.ComponentSchema;
 import lombok.AllArgsConstructor;
@@ -15,7 +16,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
-import paccor.crypto.AlgorithmSupport;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1OctetString;
@@ -24,7 +24,6 @@ import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERSequence;
-import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
@@ -96,17 +95,18 @@ public class HashedCertificateIdentifier extends ASN1Object {
     }
 
     public static final HashedCertificateIdentifier fromAC(X509AttributeCertificateHolder ac) {
-        return HashedCertificateIdentifier.builder()
-                .hashAlgorithm(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha384))
-                .hashOverSignatureValue(new DEROctetString(AlgorithmSupport.sha384(ac.getSignature())))
-                .build();
-
+        return overSignature(ac.getSignature());
     }
 
     public static final HashedCertificateIdentifier fromPKC(X509CertificateHolder pkc) {
+        return overSignature(pkc.getSignature());
+    }
+
+    /** SHA-384 over a certificate's signature value. */
+    private static HashedCertificateIdentifier overSignature(byte[] signature) {
         return HashedCertificateIdentifier.builder()
-                .hashAlgorithm(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha384))
-                .hashOverSignatureValue(new DEROctetString(AlgorithmSupport.sha384(pkc.getSignature())))
+                .hashAlgorithm(HashAlgorithm.SHA384.identifier())
+                .hashOverSignatureValue(new DEROctetString(HashAlgorithm.SHA384.digest(signature)))
                 .build();
     }
 

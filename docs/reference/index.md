@@ -16,7 +16,7 @@ Most of this section is generated from the JSON field metadata in `src/main/java
 These pages are generated based on annotations and notes within the code base.
 
 - [CLI Commands](cli-commands.md) — root command, subcommands, usage patterns, and option descriptions.
-- [Signing Algorithms](signing-algorithms.md) — supported `--sig-profile` values, signing families, and detached-signature encodings.
+- [Signing Algorithms](signing-algorithms.md) — `--sig-alg`/`--hash-alg` values, accepted algorithm lists, signing families, and detached-signature encodings.
 - [Output Snapshots](output-snapshots.md) — first-pass examples of envelope, validation, and view output to help readers orient quickly.
 - [Field Sets](field-sets.md) — every documented JSON field set, path, alias, ASN.1 mapping, description, and Mermaid graph.
 - [Vocabularies](vocabularies.md) — enumerated value sets for specific fields.

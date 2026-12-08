@@ -34,17 +34,22 @@ daysValid="3652"
 openssl_sigalg="rsa:2048"
 paccor_sigalg="rsa-sha256"
 
+## The workspace is for demonstration. Files in it are reused, and signed, on later runs. Whoever can write to the
+## directory can delete or rename any file in it, whatever that file's own permissions, so a new workspace is created
+## writable only by the invoking user (everyone can still read files whose own permissions allow it). The permissions
+## of an existing workspace and its files are never changed; a warning is printed if others can write to it.
 if [ ! -d "$workspace" ]; then
     if [ "$EUID" -ne 0 ]
-        then echo "The first time this script is run, this script requires root.  Please run as root"
+        then echo "The first time this script is run, this script requires root.  Please run as root" >&2
         exit 1
     fi
-    mkdir "$workspace"
-    chmod -R 777 "$workspace"
-    if [ $? -ne 0 ]; then
-        echo "Failed to make a working directory in ""$workspace"
+    if ! mkdir -m 755 "$workspace" || ! chown "${SUDO_USER:-root}" "$workspace"; then
+        echo "Failed to make a working directory in ""$workspace" >&2
         exit 1
     fi
+elif [ -n "$(find "$workspace" -maxdepth 0 \( -perm -020 -o -perm -002 \))" ]; then
+    echo "WARNING: $workspace is writable by other users, who could replace its files before they are signed." >&2
+    echo "         Its permissions are left as they are; see the getting-started guide." >&2
 fi
 
 # Step 1 get the ek (requires root)
@@ -104,6 +109,11 @@ fi
 printf "Checking JSON files"
 if ! cat "$componentlist" | jq -e . >/dev/null; then
     echo "Component file has JSON errors, exiting"
+    exit 1
+fi
+
+if ! jq -e '.COMPONENTS | length > 0' "$componentlist" >/dev/null; then
+    echo "Component file lists no components; delete $componentlist and run again as root, exiting"
     exit 1
 fi
 

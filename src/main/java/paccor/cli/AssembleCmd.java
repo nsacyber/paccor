@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.stream.Stream;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
@@ -21,7 +22,8 @@ import paccor.crypto.ProvidedSignatureStrategy;
 import paccor.crypto.RemoteSignatureStrategy;
 import paccor.crypto.SignatureService;
 import paccor.crypto.SignatureStrategy;
-import paccor.crypto.AlgorithmSupport;
+import paccor.crypto.AlgorithmPolicy;
+import paccor.crypto.AlgorithmPreferences;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
@@ -34,6 +36,8 @@ import picocli.CommandLine.Option;
 public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
     @Mixin
     private CommonOptions common;
+    @Mixin
+    private AlgorithmOptions algorithmOptions;
     @Option(names = { CliOptionNames.IN_SHORT, CliOptionNames.IN_LONG, CliOptionNames.TBS_LONG }, required = true, description = "Input to-be-signed data from JSON", converter = ReadableFileConverter.class)
     private File inJson;
     @Option(names = { CliOptionNames.FILE_OUT_SHORT, CliOptionNames.FILE_OUT_LONG }, required = true)
@@ -94,8 +98,6 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
             return certSpecErr;
         }
 
-        warnIfTbsDataMismatchesType(env);
-
         String optErr = validateSignatureOptions();
         if (optErr != null) {
             common.printError(optErr);
@@ -103,10 +105,32 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         }
 
         SignatureStrategy strategy = decodeSignatureStrategy();
-        if (tbs.length == 0 || algId == null || strategy == null) {
+        if (strategy == null) {
             writeStub(env);
-            common.printInfo("Wrote assembled stub to " + outFile.getAbsolutePath());
+            common.printInfo("No signing mode selected; wrote assembled stub to " + outFile.getAbsolutePath());
             return ClientExitCodes.SUCCESS.code();
+        }
+
+        String envErr = validateEnvelopeForSigning(env, tbs, algId);
+        if (envErr != null) {
+            common.printError(envErr);
+            return ClientExitCodes.VALIDATION_FAILED.code();
+        }
+
+        AlgorithmPreferences algorithms;
+        try {
+            algorithms = algorithmOptions.preferences(AlgorithmPolicy.ENFORCED);
+        } catch (IllegalArgumentException e) {
+            common.printError(e.getMessage());
+            return ClientExitCodes.USAGE_ERROR.code();
+        }
+        Optional<String> algorithmFinding = algorithms.check(algId, "The envelope's signature algorithm");
+        if (algorithmFinding.isPresent()) {
+            if (!algorithms.accepts(algId)) {
+                common.printError(algorithmFinding.get());
+                return ClientExitCodes.VALIDATION_FAILED.code();
+            }
+            common.printWarning(algorithmFinding.get());
         }
 
         byte[] sig = strategy.sign(tbs, algId);
@@ -121,7 +145,6 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         byte[] outDer = CliHelper.assembleDer(tbs, algId, sig);
         byte[] out = maybeToPem(outDer, env.getType());
         writeBytes(outFile, out);
-        warnIfSha1(algId);
         common.printInfo("Wrote assembled credential" + (local ? " (locally signed)" : "") + " to " + outFile.getAbsolutePath());
         return ClientExitCodes.SUCCESS.code();
     }
@@ -242,19 +265,23 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         return !isSignatureValid(tbs, algId, sig, issuerCert);
     }
 
-    private void warnIfTbsDataMismatchesType(TbsEnvelope env) {
-        if (env.getTbsDerB64() != null && env.getType() == CertKind.AC && CliHelper.parsesAsPkc(env.getTbsDerB64())) {
-            common.printError("WARN: Envelope type AC but TBS looks like PKC TBSCertificate");
+    private static String validateEnvelopeForSigning(TbsEnvelope env, byte[] tbs, AlgorithmIdentifier algId) {
+        if (tbs.length == 0) {
+            return "The envelope has no TBS data (tbsDerB64); nothing to sign.";
         }
-        if (env.getTbsDerB64() != null && env.getType() == CertKind.PKC && !CliHelper.parsesAsPkc(env.getTbsDerB64())) {
-            common.printError("WARN: Envelope type PKC but TBS looks like AC AttributeCertificateInfo");
+        if (algId == null) {
+            return "The envelope has no signature algorithm (sigAlgDerB64).";
         }
-    }
-
-    private void warnIfSha1(AlgorithmIdentifier algId) {
-        if (AlgorithmSupport.isSha1Signature(algId)) {
-            common.printWarning("WARNING: assembled certificate uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
+        if (!env.tbsDigestMatches(tbs)) {
+            return "The envelope's sha256OfTbs does not match its TBS data.";
         }
+        Optional<AlgorithmIdentifier> inner = env.decodeInnerSignatureAlgId(tbs);
+        if (inner.isEmpty()) {
+            return "The TBS data does not parse as a " + env.getType() + " to-be-signed structure.";
+        }
+        return inner.filter(algId::equals).isPresent() ? null
+                : "The signature algorithm inside the TBS (" + inner.get().getAlgorithm().getId()
+                        + ") does not match the envelope's sigAlgDerB64 (" + algId.getAlgorithm().getId() + ").";
     }
 
     private byte[] maybeToPem(byte[] der, CertKind type) {

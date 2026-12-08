@@ -12,6 +12,7 @@ import org.bouncycastle.cert.X509CertificateHolder;
 import paccor.cert.CertType;
 import paccor.cert.PlatformCertificate;
 import paccor.cert.PlatformCertificateHolders;
+import paccor.crypto.AlgorithmPreferences;
 import paccor.crypto.CertificateValidity;
 import paccor.tcg.credential.CertificateIdentifier;
 import paccor.tcg.credential.CertificateIdentifierTrait;
@@ -35,6 +36,7 @@ public final class PreviousPlatformCertificateValidator {
     private final ComponentMatcher matcher;
     @Builder.Default private final Clock clock = Clock.systemUTC();
     @Builder.Default private final ValidityPolicy validityPolicy = ValidityPolicy.INFORMATIONAL;
+    private final AlgorithmPreferences algorithmPreferences;
 
     /**
      * @param certificate the certificate being validated
@@ -84,6 +86,7 @@ public final class PreviousPlatformCertificateValidator {
                 .trustAnchors(trustAnchors)
                 .clock(evaluationClock)
                 .validityPolicy(validityPolicy)
+                .algorithmPreferences(algorithmPreferences)
                 .build()
                 .load(previousPlatformCertificates, previousCertificates, issues);
         List<CertificateIdentifierTrait> chain = certificate.previousPlatformCertificateTraits();

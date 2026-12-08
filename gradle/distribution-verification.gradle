@@ -68,6 +68,7 @@ def expectedPackageFiles = { String os ->
 
     addFilesByName(expected, jar.outputs.files.files, "lib", linuxPackage ? 0644 : null)
     addFilesByName(expected, configurations.runtimeClasspath.files, "lib", linuxPackage ? 0644 : null)
+    addFilesByName(expected, runtimeSbom.files, "lib", linuxPackage ? 0644 : null)
 
     addDirectoryTree(expected, sourceScriptsDir, "scripts", { file, relativePath ->
         file.name.endsWith(".sh")
@@ -82,8 +83,12 @@ def expectedPackageFiles = { String os ->
     }, linuxPackage ? 0644 : null)
 
     addDirectoryTree(expected, stagedDotnetSourceDir, "scripts", { file, relativePath ->
-        true
+        !file.name.endsWith(".cdx.json")
     }, linuxPackage ? 0755 : null)
+
+    addDirectoryTree(expected, stagedDotnetSourceDir, "scripts", { file, relativePath ->
+        file.name.endsWith(".cdx.json")
+    }, linuxPackage ? 0644 : null)
 
     addDirectoryTree(expected, docsAssetsDir, "docs", { file, relativePath ->
         true
@@ -253,6 +258,7 @@ def expectedCcrCliZipFiles = { String tool, String os ->
     def expected = [:] as LinkedHashMap<String, Integer>
     def binaryName = os == "linux" ? tool : "${tool}.exe"
     putExpected(expected, binaryName, os == "linux" ? 0755 : null)
+    putExpected(expected, "${binaryName}.cdx.json".toString(), os == "linux" ? 0644 : null)
     return expected
 }
 

@@ -101,20 +101,28 @@ class HexNormalizerTest {
     }
 
     @Test
-    void normalizeMac_longMac_truncates() {
-        Assertions.assertEquals("AABBCCDDEE11", HexNormalizer.normalizeMac("aabbccddee1122"));
+    void normalizeMac_longMac_isRejected() {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HexNormalizer.normalizeMac("aabbccddee1122"));
     }
 
     @Test
-    void normalizeMac_nullOrEmpty_returnsZeroPadded() {
-        Assertions.assertEquals("000000000000", HexNormalizer.normalizeMac(null));
-        Assertions.assertEquals("000000000000", HexNormalizer.normalizeMac(""));
+    void normalizeMac_nullOrEmpty_isRejected() {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HexNormalizer.normalizeMac(null));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HexNormalizer.normalizeMac(""));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HexNormalizer.normalizeMac(" :: "));
     }
 
     @Test
-    void normalizeMac_invalidMac_returnsZeroPadded() {
-        Assertions.assertEquals("000000000000", HexNormalizer.normalizeMac("invalid"));
-        Assertions.assertEquals("000000000000", HexNormalizer.normalizeMac("GG:HH:II:JJ:KK:LL"));
+    void normalizeMac_invalidMac_isRejected() {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HexNormalizer.normalizeMac("invalid"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> HexNormalizer.normalizeMac("GG:HH:II:JJ:KK:LL"));
+    }
+
+    @Test
+    void hexToBytes_oddLengthOrNonHex_isEmpty() {
+        Assertions.assertTrue(HexNormalizer.hexToBytes("abc").isEmpty());
+        Assertions.assertTrue(HexNormalizer.hexToBytes("zz").isEmpty());
+        Assertions.assertArrayEquals(new byte[] { (byte) 0xab, (byte) 0xcd }, HexNormalizer.hexToBytes("abcd").orElseThrow());
     }
 
     @Test
@@ -142,6 +150,18 @@ class HexNormalizerTest {
         Assertions.assertTrue(HexNormalizer.parseHex("invalid").isEmpty());
         Assertions.assertTrue(HexNormalizer.parseHex("xyz").isEmpty());
         Assertions.assertTrue(HexNormalizer.parseHex("12g3").isEmpty());
+    }
+
+    @Test
+    void parseIntOrPrefixedHex_digitsAreDecimalUnlessPrefixed() {
+        Assertions.assertEquals(Optional.of(24), HexNormalizer.parseIntOrPrefixedHex("24"));
+        Assertions.assertEquals(Optional.of(-35), HexNormalizer.parseIntOrPrefixedHex(" -35 "));
+        Assertions.assertEquals(Optional.of(0x000C), HexNormalizer.parseIntOrPrefixedHex("0x000C"));
+        Assertions.assertEquals(Optional.of(0x00A1), HexNormalizer.parseIntOrPrefixedHex("0Xa1"));
+        Assertions.assertTrue(HexNormalizer.parseIntOrPrefixedHex("a1").isEmpty(), "hex needs the prefix");
+        Assertions.assertTrue(HexNormalizer.parseIntOrPrefixedHex("0x").isEmpty());
+        Assertions.assertTrue(HexNormalizer.parseIntOrPrefixedHex("x").isEmpty());
+        Assertions.assertTrue(HexNormalizer.parseIntOrPrefixedHex(null).isEmpty());
     }
 
     @Test

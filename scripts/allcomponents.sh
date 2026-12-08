@@ -21,8 +21,8 @@ STORAGE_REGISTRY_UTILITY="$APP_HOME""/StorageCli"
 
 ## Some of the commands below require root.
 if [ "$EUID" -ne 0 ]
-  then echo "Please run as root"
-  exit
+  then echo "allcomponents.sh: Please run as root" >&2
+  exit 1
 fi
 
 ### JSON
@@ -34,24 +34,48 @@ TCG_REGISTRY_SCRIPT="$APP_HOME""/tcg_ccr.sh" # Functions to collect hardware inf
 # shellcheck source=./tcg_ccr.sh
 source "$TCG_REGISTRY_SCRIPT"
 
+### Required tools. Diagnostics go to stderr; stdout carries only the JSON.
+tcgRequireTools dmidecode jq || exit 1
+if [[ -n "$INCLUDE_TCG_REGISTRY" ]]; then
+    # shellcheck disable=SC2046
+    tcgRequireTools $(tcgComponentTools) || exit 1
+fi
+
+## Run an enabled registry utility. Fails if it is missing or exits non-zero; partial data is never used.
+collectRegistry () {
+    local utility="${1}"
+    if [ ! -f "$utility" ]; then
+        echo "allcomponents.sh: $utility is enabled but was not found" >&2
+        return 1
+    fi
+    if ! "$utility" --components-only; then
+        echo "allcomponents.sh: $utility failed" >&2
+        return 1
+    fi
+}
+
 ### Gather component details
-platformList=$(parseSystemData)
+platformList=$(parseSystemData) || exit 1
 platformObject=$(jsonPlatformObject "$platformList")
 smbiosRegistryData=""
 pcieRegistryData=""
 storageRegistryData=""
 tcgRegistryData=""
-if [[ -n "$INCLUDE_SMBIOS_REGISTRY" && -f "$SMBIOS_REGISTRY_UTILITY" ]]; then
-    smbiosRegistryData=$($SMBIOS_REGISTRY_UTILITY --components-only)
+if [[ -n "$INCLUDE_SMBIOS_REGISTRY" ]]; then
+    smbiosRegistryData=$(collectRegistry "$SMBIOS_REGISTRY_UTILITY") || exit 1
 fi
-if [[ -n "$INCLUDE_PCIE_REGISTRY" && -f "$PCIE_REGISTRY_UTILITY" ]]; then
-    pcieRegistryData=$($PCIE_REGISTRY_UTILITY --components-only)
+if [[ -n "$INCLUDE_PCIE_REGISTRY" ]]; then
+    pcieRegistryData=$(collectRegistry "$PCIE_REGISTRY_UTILITY") || exit 1
 fi
-if [[ -n "$INCLUDE_STORAGE_REGISTRY" && -f "$STORAGE_REGISTRY_UTILITY" ]]; then
-    storageRegistryData=$($STORAGE_REGISTRY_UTILITY --components-only)
+if [[ -n "$INCLUDE_STORAGE_REGISTRY" ]]; then
+    storageRegistryData=$(collectRegistry "$STORAGE_REGISTRY_UTILITY") || exit 1
 fi
 if [[ -n "$INCLUDE_TCG_REGISTRY" ]]; then
-    tcgRegistryData=$(collectOldTcgRegistryComponents)
+    tcgRegistryData=$(collectOldTcgRegistryComponents) || exit 1
+fi
+if [[ -z "$smbiosRegistryData$pcieRegistryData$storageRegistryData$tcgRegistryData" ]]; then
+    echo "allcomponents.sh: no components were collected" >&2
+    exit 1
 fi
 componentArray=$(jsonComponentArray "$smbiosRegistryData" "$pcieRegistryData" "$storageRegistryData" "$tcgRegistryData")
 

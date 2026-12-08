@@ -191,17 +191,7 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
      */
     @Override
     public int hashCode() {
-        final int PRIME = 59;
-        int result = 1;
-        result = result * PRIME + this.getTraitId().hashCode();
-        result = result * PRIME + this.getTraitCategory().hashCode();
-        result = result * PRIME + this.getTraitRegistry().hashCode();
-        final Object description = this.getDescription();
-        result = result * PRIME + (description == null ? 43 : description.hashCode());
-        final Object descriptionURI = this.getDescriptionURI();
-        result = result * PRIME + (descriptionURI == null ? 43 : descriptionURI.hashCode());
-        result = result * PRIME + this.getTraitValue().hashCode();
-        return result;
+        return Objects.hash(getClass(), getTraitId(), getTraitCategory(), getTraitRegistry(), getTraitValue());
     }
 
     public static abstract class TraitBuilder<TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>, C extends Trait<TraitValueType, TraitType>, B extends TraitBuilder<TraitValueType, TraitType, C, B>> {

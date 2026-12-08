@@ -1,22 +1,26 @@
 package paccor.cert;
 
-import paccor.crypto.AlgorithmSupport;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import lombok.Builder;
 import lombok.extern.java.Log;
+import paccor.crypto.HashAlgorithm;
 import paccor.model.ExtensionInfo;
 import paccor.model.PlatformCertificateInformationModel;
 import paccor.normalization.HexNormalizer;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.AttributeCertificateInfo;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.Extensions;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.KeyPurposeId;
+import org.bouncycastle.asn1.x509.TBSCertificate;
 import org.bouncycastle.util.encoders.Base64;
 import paccor.tcg.credential.TBBSecurityAssertions;
 import paccor.tcg.credential.TraitMap;
@@ -321,13 +325,10 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
         String tbsB64 = null;
         String shaHex = null;
         if (algId != null && platformInfo != null && platformInfo.getIssuer() != null) {
-            if (AlgorithmSupport.isSha1Signature(algId)) {
-                log.warning("WARNING: finalizing a certificate that uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
-            }
             var tbsBuilder = new TbsEncoder(platformInfo, profile);
             byte[] tbs = tbsBuilder.buildTbs(algId);
             tbsB64 = Base64.toBase64String(tbs);
-            shaHex = HexNormalizer.toHexString(AlgorithmSupport.sha256(tbs));
+            shaHex = HexNormalizer.toHexString(HashAlgorithm.SHA256.digest(tbs));
         }
         return new TbsFinalizer(tbsB64, shaHex);
     }
@@ -342,5 +343,29 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
             throw new IllegalStateException("Finalize failed: profile constraints not met.");
         }
         if (rr.tbsB64() == null) throw new IllegalStateException("--finalize could not rebuild TBS; check inputs and sig-profile");
+        List<String> missing = missingExtensions(profile.outputType(), Base64.decode(rr.tbsB64()), pi);
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Finalize failed: the built TBS is missing extensions " + missing);
+        }
+    }
+
+    /**
+     * Parses the built TBS again and lists the model's extensions that it does not contain.
+     *
+     * @param type output type of the TBS
+     * @param tbs DER of the TBSCertificate or AttributeCertificateInfo
+     * @param pi the model the TBS was built from
+     * @return names (or OIDs) of the missing extensions; empty if all are present
+     */
+    static List<String> missingExtensions(CertKind type, byte[] tbs, PlatformCertificateInformationModel pi) {
+        Extensions built = switch (type) {
+            case PKC -> TBSCertificate.getInstance(tbs).getExtensions();
+            case AC -> AttributeCertificateInfo.getInstance(tbs).getExtensions();
+        };
+        return Optional.ofNullable(pi.getExtensions()).map(Map::values).stream()
+                .flatMap(Collection::stream)
+                .filter(ext -> built == null || built.getExtension(new ASN1ObjectIdentifier(ext.oid())) == null)
+                .map(ext -> Optional.ofNullable(ext.name()).orElse(ext.oid()))
+                .toList();
     }
 }

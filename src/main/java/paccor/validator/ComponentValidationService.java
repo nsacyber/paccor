@@ -9,6 +9,7 @@ import java.util.Optional;
 import lombok.Builder;
 import lombok.extern.java.Log;
 import org.bouncycastle.cert.X509CertificateHolder;
+import paccor.crypto.AlgorithmPreferences;
 import paccor.cert.PlatformCertificate;
 import paccor.cert.SubjectAlternativeNameHelper;
 import paccor.json.HardwareManifestJsonHelper;
@@ -37,6 +38,7 @@ public final class ComponentValidationService {
     private final Clock clock = Clock.systemUTC();
     @Builder.Default
     private final ValidityPolicy validityPolicy = ValidityPolicy.INFORMATIONAL;
+    private final AlgorithmPreferences algorithmPreferences;
 
     public boolean validate(PlatformCertificate certificate, File jsonFile, String matcherName) {
         return validateDetailed(certificate, jsonFile, matcherName).ok();
@@ -82,6 +84,12 @@ public final class ComponentValidationService {
             return ComponentValidationResult.failed(issues.issues());
         }
 
+        boolean platformIdentifiersChecked = Optional.ofNullable(manifest.platformTraits())
+                .filter(traits -> !traits.isEmpty())
+                .isPresent();
+        if (!platformIdentifiersChecked) {
+            log.info("The platform reported no platform identifiers; the certificate's platform identifiers were not checked.");
+        }
         boolean platformIdentifiersOk = comparePlatformIdentifiers(
                 manifest.platformTraits(),
                 SubjectAlternativeNameHelper.extractPlatformTraits(
@@ -104,7 +112,8 @@ public final class ComponentValidationService {
             issues.addAll(report.issues());
         });
         boolean ok = platformIdentifiersOk && chainOk && comparison.map(ComponentValidationReport::ok).orElse(false);
-        return new ComponentValidationResult(ok, platformIdentifiersOk, issues.issues(), comparison, materialized.configuration());
+        return new ComponentValidationResult(ok, platformIdentifiersOk, platformIdentifiersChecked, issues.issues(), comparison,
+                materialized.configuration());
     }
 
     private ComponentMatcher matcher(String matcherName) {
@@ -189,6 +198,7 @@ public final class ComponentValidationService {
                 .trustAnchors(trustAnchors)
                 .clock(Clock.fixed(clock.instant(), ZoneOffset.UTC))
                 .validityPolicy(validityPolicy)
+                .algorithmPreferences(algorithmPreferences)
                 .matcher(matcher)
                 .build()
                 .materializeDetailed(certificate, current);

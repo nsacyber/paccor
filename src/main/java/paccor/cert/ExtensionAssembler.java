@@ -44,7 +44,8 @@ public class ExtensionAssembler {
      * Generate Authority Key Identifier extension from the issuer certificate.
      *
      * @param issuerCert Issuer certificate
-     * @return ExtensionInfo for AKI. Null if generation failed
+     * @return ExtensionInfo for AKI, or null if no issuer certificate was supplied
+     * @throws IllegalStateException if the issuer certificate was supplied but the AKI cannot be built from it
      */
     private static ExtensionInfo generateAkiExtension(X509CertificateHolder issuerCert) {
         if (issuerCert == null) {
@@ -63,7 +64,9 @@ public class ExtensionAssembler {
                     .name(ExtensionContext.authorityKeyIdentifier.getDisplayName())
                     .build();
         } catch (Exception e) {
-            return null;
+            throw new IllegalStateException("Could not build the "
+                    + ExtensionContext.authorityKeyIdentifier.getDisplayName() + " extension from the issuer certificate: "
+                    + e.getMessage(), e);
         }
     }
 
@@ -86,8 +89,9 @@ public class ExtensionAssembler {
                     .name(context.getDisplayName())
                     .build();
             platformInfo.putExtension(extInfo);
-        } catch (Exception ignored) {
-            // Skip malformed extension
+        } catch (Exception e) {
+            throw new IllegalStateException("Could not encode the " + context.getDisplayName()
+                    + " extension from the extensions JSON: " + e.getMessage(), e);
         }
     }
 }

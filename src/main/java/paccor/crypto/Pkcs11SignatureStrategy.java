@@ -32,7 +32,6 @@ public record Pkcs11SignatureStrategy(
         File pkcs11PinFile) implements SignatureStrategy {
     @Override
     public byte[] sign(byte[] content, AlgorithmIdentifier algId) throws PaccorException {
-        algId = AlgorithmSupport.ensureNullParamsForEcdsa(algId);
         String pin = null;
         try {
             pin = resolvePin();

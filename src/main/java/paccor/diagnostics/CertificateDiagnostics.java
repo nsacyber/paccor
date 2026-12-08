@@ -9,7 +9,12 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1Primitive;
+import org.bouncycastle.asn1.ASN1Set;
+import org.bouncycastle.asn1.ASN1String;
+import org.bouncycastle.asn1.DERIA5String;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
@@ -35,6 +40,7 @@ import paccor.cert.SubjectAlternativeNameHelper;
 import paccor.io.EncodedObjectReader;
 import paccor.io.DecodedBlock;
 import paccor.tcg.credential.ASN1Utils;
+import paccor.tcg.credential.Definitions;
 import paccor.tcg.credential.OidNames;
 import paccor.tcg.credential.PlatformConfiguration;
 import paccor.tcg.credential.PlatformConfigurationV2;
@@ -164,6 +170,8 @@ public final class CertificateDiagnostics {
      * @param subjectAlternativeNames subject alternative name entries of the selected certificate
      * @param platformTraits summary of the platform identifiers paccor extracts, or why extraction failed
      * @param specification specification check of the selected certificate
+     * @param stringBounds strings in TCG attributes and the subject alternative name outside the specification's
+     *                     SIZE (1..STRMAX) bound (SIZE (1..URIMAX) for IA5String); informational only
      */
     public record DiagnosticReport(
             List<DecodedBlock> blocks,
@@ -172,7 +180,8 @@ public final class CertificateDiagnostics {
             List<FieldDiagnostic> extensions,
             List<NameDiagnostic> subjectAlternativeNames,
             Optional<String> platformTraits,
-            Optional<SpecificationValidationReport> specification) {
+            Optional<SpecificationValidationReport> specification,
+            List<String> stringBounds) {
 
         /**
          * @return the report as indented text lines
@@ -195,7 +204,8 @@ public final class CertificateDiagnostics {
                             platformTraits.stream().map(summary -> "Platform identifiers: " + summary),
                             specification.stream().flatMap(report -> Stream.concat(
                                     Stream.of("Specification: " + (report.ok() ? "OK" : "FAILED")),
-                                    report.issues().stream().map(issue -> "  - " + issue))))
+                                    report.issues().stream().map(issue -> "  - " + issue))),
+                            section("String bounds (informational):", stringBounds.stream()))
                     .flatMap(lines -> lines)
                     .toList();
         }
@@ -219,7 +229,37 @@ public final class CertificateDiagnostics {
                 certificate.map(CertificateDiagnostics::extensions).orElse(List.of()),
                 certificate.map(CertificateDiagnostics::subjectAlternativeNames).orElse(List.of()),
                 certificate.map(CertificateDiagnostics::platformTraits),
-                certificate.map(SpecificationValidator::validate));
+                certificate.map(SpecificationValidator::validate),
+                certificate.map(CertificateDiagnostics::stringBounds).orElse(List.of()));
+    }
+
+    private static List<String> stringBounds(PlatformCertificate certificate) {
+        Stream<String> fromAttributes = attributeList(certificate).stream()
+                .flatMap(attribute -> outOfBounds(OidNames.describe(attribute.getAttrType()), attribute.getAttrValues()));
+        Stream<String> fromNames = Optional.ofNullable(certificate.getExtension(Extension.subjectAlternativeName)).stream()
+                .flatMap(extension -> {
+                    try {
+                        return outOfBounds("subjectAlternativeName", extension.getParsedValue());
+                    } catch (RuntimeException e) {
+                        return Stream.empty();
+                    }
+                });
+        return Stream.concat(fromAttributes, fromNames).toList();
+    }
+
+    private static Stream<String> outOfBounds(String where, ASN1Encodable value) {
+        ASN1Primitive primitive = value.toASN1Primitive();
+        return switch (primitive) {
+            case ASN1Sequence sequence -> Arrays.stream(sequence.toArray()).flatMap(element -> outOfBounds(where, element));
+            case ASN1Set set -> Arrays.stream(set.toArray()).flatMap(element -> outOfBounds(where, element));
+            case ASN1TaggedObject tagged -> outOfBounds(where, tagged.getBaseObject());
+            case ASN1String string -> {
+                int max = primitive instanceof DERIA5String ? Definitions.URIMAX : Definitions.STRMAX;
+                yield Definitions.testStringLength(string, max) ? Stream.empty()
+                        : Stream.of(where + ": a string of " + string.getString().length() + " characters is outside 1.." + max);
+            }
+            default -> Stream.empty();
+        };
     }
 
     private static List<FieldDiagnostic> attributes(PlatformCertificate certificate) {

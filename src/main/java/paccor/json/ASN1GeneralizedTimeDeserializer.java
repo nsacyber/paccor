@@ -19,7 +19,10 @@ public class ASN1GeneralizedTimeDeserializer extends ValueDeserializer<ASN1Gener
         JsonNode node = context.readTree(p);
         if (node.isString()) {
             String text = node.asString().trim();
-            return new ASN1GeneralizedTime(DateConverter.dateFromJsonSafe(text));
+            return DateConverter.dateFromJsonSafe(text)
+                    .map(ASN1GeneralizedTime::new)
+                    .orElseThrow(() -> JacksonIOException.construct(new IOException(
+                            "Not a valid " + DateConverter.DATE_FORMAT + " date for ASN1GeneralizedTime: " + text)));
         }
 
         // Handle other cases or throw an exception if the format is unexpected

@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.HardwareManifestPluginManager</PackageId>
-    <Description>Loads paccor hardware manifest plugins by name so a .NET program can collect component identifiers for TCG Platform Certificates.</Description>
+    <Description>Loads paccor hardware manifest plugins by name so a .NET program can collect component identifiers for TCG Platform Certificates. Plugins are bundles verified against a CycloneDX SBOM signed with a trusted OpenPGP key.</Description>
     <PackageVersion>2.1.1</PackageVersion>
     <PackageTags>paccor;platform;certificate;hardware;manifest;plugin;manager</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HardwareManifestPlugin\HardwareManifestPlugin.csproj" />
+    <ProjectReference Include="..\..\Sbom\DirectorySbom\DirectorySbom.csproj" />
   </ItemGroup>
 
   <ItemGroup>

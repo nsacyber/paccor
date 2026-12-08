@@ -34,7 +34,8 @@ public final class CertGenService {
                 CertificateResolver.resolveKind(request.certKind(), request.holderCert(), existing));
         applyRequest(pi, profile, request);
         CertTypeResolver.applyDefaults(pi, profile, request.certType());
-        AlgorithmIdentifier algId = SignatureProfiles.resolve(request.sigProfile(), request.issuerCertificate(), recordedAlgorithm(existing));
+        AlgorithmIdentifier algId = SignatureProfiles.choose(request.signatureAlgorithm(), request.hashAlgorithm(),
+                request.issuerCertificate(), recordedAlgorithm(existing), request.algorithmPreferences());
         return envelope(profile, pi, algId, request.finalizeTbs());
     }
 

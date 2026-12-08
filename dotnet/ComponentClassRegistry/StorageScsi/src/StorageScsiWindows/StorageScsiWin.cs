@@ -140,7 +140,8 @@ internal class StorageScsiWin : IStorageScsi {
                 endResult = false;
             } else {
                 passThrough = Marshal.PtrToStructure<StorageScsiWinStructs.ScsiPassThroughDirect>(passThroughPtr);
-                data = StorageCommonHelpers.ConvertIntPtrToByteArray(dataPtr, (int)passThrough.DataTransferLength);
+                // The driver updates DataTransferLength to the bytes transferred; never read past the allocated buffer.
+                data = StorageCommonHelpers.ConvertIntPtrToByteArray(dataPtr, (int)Math.Min(passThrough.DataTransferLength, (uint)data.Length));
                 endResult = true;
             }
         } finally {

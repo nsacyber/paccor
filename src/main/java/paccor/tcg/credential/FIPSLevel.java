@@ -85,7 +85,11 @@ public class FIPSLevel extends ASN1Object {
 				.version(ASN1IA5String.getInstance(untaggedElements.get(0)))
 				.level(SecurityLevel.getInstance(untaggedElements.get(1)));
 
-		builder.plus(ASN1Utils.safeGetDefaultElementFromSequence(seq, 2, ASN1Boolean.FALSE, ASN1Utils::getBoolean));
+		builder.plus(untaggedElements.stream()
+				.skip(2)
+				.findFirst()
+				.map(ASN1Utils::getBoolean)
+				.orElse(ASN1Boolean.FALSE));
 
 		return builder.build();
 	}

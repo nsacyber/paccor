@@ -16,7 +16,7 @@ jobs:
       - name: Install packages into runner
         run: |
           sudo apt-get update
-          sudo apt-get install -y debsigs rpm
+          sudo apt-get install -y debsigs rpm cpio
       - uses: actions/checkout@v6
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
@@ -64,6 +64,18 @@ jobs:
             DEBSIGS_GPG_PROGRAM="gpg --batch --pinentry-mode loopback --passphrase-file /dev/shm/gpg_pass.txt" \
             debsigs --sign=origin --default-key="$KEY_ID" "$deb"
           done
+      - name: Distribution SBOMs
+        env:
+          SBOM_DIR: build/distributions
+          SBOM_NAME: paccor
+          SBOM_VERSION: ${{ github.event.release.tag_name || github.ref_name }}
+          # paccor's own code; libraries, tools and plugins are described by the SBOMs packaged beside them.
+          SBOM_FIRST_PARTY: "**/bin/* **/lib/paccor-*.jar **/scripts/*.sh **/scripts/windows/*.ps1"
+        run: |
+          export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
+          export GPG_PASSPHRASE_FILE=/dev/shm/gpg_pass.txt
+          export GPG_TTY=/dev/null
+          .github/scripts/dist-sboms.sh "$SBOM_DIR" "$SBOM_NAME" "$SBOM_VERSION"
       - name: Erase GPG File
         if: always()
         run: | 
@@ -111,4 +123,4 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           files: |
-            build/distributions/*.{asc,deb,rpm,zip}
+            build/distributions/*.{asc,deb,rpm,zip,cdx.json}

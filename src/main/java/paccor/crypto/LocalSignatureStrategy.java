@@ -15,7 +15,6 @@ import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 public record LocalSignatureStrategy(File localKey, String localKeyPassword, File localKeyPasswordFile) implements SignatureStrategy {
     @Override
     public byte[] sign(byte[] content, AlgorithmIdentifier algId) throws PaccorException {
-        algId = AlgorithmSupport.ensureNullParamsForEcdsa(algId);
         if (looksLikePkcs12(localKey)) {
             return signPkcs12(content, algId);
         }

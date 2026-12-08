@@ -60,11 +60,11 @@ namespace Smbios {
             SmbiosData smbios = new() {
                 MajorVersion = majorVersion,
                 MinorVersion = minorVersion,
-                Structures = ParseSmbiosData(data)
+                Structures = ParseSmbiosData(data, out bool complete)
             };
 
-            // Verify all tables have expected ranges
-            smbios.Valid = VerifyStructures(smbios.Structures);
+            // Verify the data parsed to the end and every structure's strings were terminated
+            smbios.Valid = complete && VerifyStructures(smbios.Structures);
 
             return smbios;
         }
@@ -97,7 +97,19 @@ namespace Smbios {
         /// <param name="smbiosData">Byte array of SMBIOS table data.</param>
         /// <returns>SmbiosTable objects organized by structure type.</returns>
         public static Dictionary<int, IList<SmbiosTable>> ParseSmbiosData(byte[] smbiosData) {
+            return ParseSmbiosData(smbiosData, out _);
+        }
+
+        /// <summary>
+        /// Turns raw SMBIOS data into SmbiosTable objects. Organizes them by structure type.
+        /// Parsing stops at a structure whose formatted length is under 4 bytes or runs past the data.
+        /// </summary>
+        /// <param name="smbiosData">Byte array of SMBIOS table data.</param>
+        /// <param name="complete">False if parsing stopped at a malformed structure.</param>
+        /// <returns>SmbiosTable objects organized by structure type, up to any malformed structure.</returns>
+        public static Dictionary<int, IList<SmbiosTable>> ParseSmbiosData(byte[] smbiosData, out bool complete) {
             Dictionary<int, IList<SmbiosTable>> structs = new();
+            complete = true;
 
             if (smbiosData.Length == 0) {
                 return structs;
@@ -116,6 +128,10 @@ namespace Smbios {
             while (pos+1 < smbiosData.Length) {
                 int structureStart = pos;
                 int structureLength = smbiosData[structureStart + 1];
+                if (structureLength < 4 || structureStart + structureLength > smbiosData.Length) {
+                    complete = false;
+                    break;
+                }
                 pos += structureLength;
                 int structureEnd = pos - 1;
 

@@ -4,6 +4,7 @@
 [versions]
 bouncycastle = "1.86"
 commons_compress = "1.28.0"
+cyclonedx = "3.6.1"
 jackson = "3.3.0"
 jackson_annotations = "2.23"
 jakarta_validation = "3.1.1"
@@ -34,4 +35,5 @@ picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 redline = { module = "org.redline-rpm:redline", version.ref = "redline" }
 
 [plugins]
+cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
 ospackage = { id = "com.netflix.nebula.ospackage", version.ref = "ospackage" }

@@ -116,7 +116,11 @@ public class CommonCriteriaMeasures extends ASN1Object {
 				.assuranceLevel(EvaluationAssuranceLevel.getInstance(untaggedElements.get(1)))
 				.evaluationStatus(EvaluationStatus.getInstance(untaggedElements.get(2)));
 
-		builder.plus(ASN1Utils.safeGetDefaultElementFromSequence(seq, 3, ASN1Boolean.FALSE, ASN1Utils::getBoolean));
+		builder.plus(untaggedElements.stream()
+				.skip(3)
+				.findFirst()
+				.map(ASN1Utils::getBoolean)
+				.orElse(ASN1Boolean.FALSE));
 
 		ASN1Utils.parseTaggedElements(seq).forEach((key, value) -> {
 			switch (key) {

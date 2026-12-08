@@ -4,6 +4,7 @@ import java.io.File;
 import java.math.BigInteger;
 import java.nio.file.Paths;
 import java.util.Date;
+import java.util.List;
 import paccor.model.ExtensionInfo;
 import paccor.model.HolderInfo;
 import paccor.model.NameInfo;
@@ -268,12 +269,39 @@ public class TbsEncoderDerivedExtensionsTest {
                 .build();
     }
 
+    @Test
+    void buildTbs_malformedExtensionIsAnError() throws Exception {
+        PlatformCertificateInformationModel pi = samplePkcModel();
+        pi.putExtension(ExtensionInfo.builder()
+                .oid(Extension.authorityKeyIdentifier.getId())
+                .critical(false)
+                .name("Authority Key Identifier")
+                .valueDerB64("AA==")
+                .build());
+
+        TbsEncoder encoder = new TbsEncoder(pi, CertificateProfile.platformV2_0Pkc());
+        IllegalStateException e = Assertions.assertThrows(IllegalStateException.class, () -> encoder.buildTbs(SIG_ALG));
+        Assertions.assertTrue(e.getMessage().contains("Authority Key Identifier"), e.getMessage());
+    }
+
+    @Test
+    void finalizeCheck_findsEveryModelExtensionInTheBuiltTbs() throws Exception {
+        PlatformCertificateInformationModel pi = samplePkcModel();
+        byte[] tbs = new TbsEncoder(pi, CertificateProfile.platformV2_0Pkc()).buildTbs(SIG_ALG);
+
+        Assertions.assertEquals(List.of(), TbsFinalizer.missingExtensions(CertKind.PKC, tbs, pi));
+
+        pi.putExtension(dummyExtension(Extension.cRLDistributionPoints, "CRL Distribution Points"));
+        Assertions.assertEquals(List.of("CRL Distribution Points"),
+                TbsFinalizer.missingExtensions(CertKind.PKC, tbs, pi));
+    }
+
     static ExtensionInfo dummyExtension(ASN1ObjectIdentifier oid, String name) {
         return ExtensionInfo.builder()
                 .oid(oid.getId())
                 .critical(false)
                 .name(name)
-                .valueDerB64("AA==")
+                .valueDerB64("MAA=") // empty SEQUENCE: well-formed DER
                 .build();
     }
 

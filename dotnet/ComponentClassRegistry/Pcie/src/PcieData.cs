@@ -26,6 +26,8 @@ internal class PcieData {
             pcie.Valid = CollectPcieWindows(pcie.Devices);
         } else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) {
             pcie.Valid = CollectPcieLinux(pcie.Devices);
+        } else {
+            throw new PlatformNotSupportedException("PCIe collection supports Windows and Linux only.");
         }
 
         // Parse Data should be the same on Windows and Linux if I can get raw PCIe config data on Windows.
@@ -41,14 +43,17 @@ internal class PcieData {
         bool gotInstanceIds = PciWinCfgMgr.GetAllPciDeviceInstanceIds(out List<string> pciDeviceInstanceIds);
         
         if (!gotInstanceIds) {
-            return false;
+            throw new InvalidDataException("Could not list the PCI devices from the Configuration Manager.");
         }
 
         foreach (string pciDeviceInstanceId in pciDeviceInstanceIds) {
-            bool gotConfig = PciWinCfgMgr.CreateMockConfigBufferFromPciDeviceInstanceId(out byte[] config, out bool isLittleEndian, pciDeviceInstanceId);
+            bool gotConfig = PciWinCfgMgr.CreateMockConfigBufferFromPciDeviceInstanceId(out byte[] config, out bool isLittleEndian, out bool present, pciDeviceInstanceId);
 
             if (!gotConfig) {
-                continue;
+                if (!present) {
+                    continue; // Listed by the enumerator, but the hardware is not in the system.
+                }
+                throw new InvalidDataException("Could not read the configuration of PCI device " + pciDeviceInstanceId + ".");
             }
 
             PcieDevice device = new(config, Array.Empty<byte>(), isLittleEndian);
@@ -80,7 +85,7 @@ internal class PcieData {
         }
         // Is this program running with elevated privileges?
         if (LinuxImports.geteuid() != 0) {
-            return false;
+            throw new UnauthorizedAccessException("Reading PCI configuration space and VPD requires root.");
         }
 
         const string pciBusFolderRoot = "/sys/bus/pci/devices";
@@ -95,16 +100,20 @@ internal class PcieData {
             byte[] configBytes = [];
             byte[] vpdBytes = [];
 
-            // Read bytes from these files. If there's no config header, don't collect vpd.
-            if (File.Exists(configFile)) {
+            // The configuration space identifies the device; if it can't be read, the collection fails.
+            try {
                 configBytes = CatReadAllBytes(configFile);
-                if (File.Exists(vpdFile)) {
-                    vpdBytes = CatReadAllBytes(vpdFile);
-                }
+            } catch (IOException e) {
+                throw new InvalidDataException("Could not read the configuration space of PCI device " + folder + ": " + e.Message, e);
+            }
+            if (configBytes.Length <= 0) {
+                throw new InvalidDataException("The configuration space of PCI device " + folder + " is empty.");
             }
 
-            if (configBytes.Length <= 0) {
-                continue;
+            // VPD is optional. A read error keeps the bytes read before it, and malformed VPD keeps the keywords
+            // parsed before the malformed item.
+            if (File.Exists(vpdFile)) {
+                vpdBytes = CatReadAllBytes(vpdFile, keepPartialOnError: true);
             }
 
             PcieDevice device = new(configBytes, vpdBytes);
@@ -138,18 +147,30 @@ internal class PcieData {
     }
 
     public static byte[] CatReadAllBytes(string path) {
+        return CatReadAllBytes(path, false);
+    }
+
+    /// <summary>
+    /// Reads a file until end of file. sysfs returns at most one page per read, and may report a size of 0 or a size
+    /// larger than the data, so neither one read nor the reported length is relied on.
+    /// </summary>
+    /// <param name="path">File to read.</param>
+    /// <param name="keepPartialOnError">If true, an I/O error ends the read and the bytes read so far are returned.</param>
+    public static byte[] CatReadAllBytes(string path, bool keepPartialOnError) {
         // Standard ReadAllBytes uses FileShare.Read that can block access to the file during read
         // This can cause a race condition when the kernel attempts to update the system files I'm wanting to read.
         // FileShare.ReadWrite | FileShare.Delete should allow full concurrent access
         using FileStream fs = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        
-        byte[] buffer = new byte[fs.Length];
-        int bytesRead = fs.Read(buffer, 0, buffer.Length);
-
-        // If the file shrank during the read, resize the array
-        if (bytesRead < buffer.Length) {
-            Array.Resize(ref buffer, bytesRead);
+        using MemoryStream ms = new();
+        byte[] chunk = new byte[4096];
+        try {
+            int bytesRead;
+            while ((bytesRead = fs.Read(chunk, 0, chunk.Length)) > 0) {
+                ms.Write(chunk, 0, bytesRead);
+            }
+        } catch (IOException) when (keepPartialOnError) {
+            // Keep what was read before the error.
         }
-        return buffer;
+        return ms.ToArray();
     }
 }

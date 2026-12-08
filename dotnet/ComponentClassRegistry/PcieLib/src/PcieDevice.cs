@@ -48,6 +48,9 @@ internal class PcieDevice {
         private set;
     }
 
+    /// <summary>
+    /// False if the VPD was malformed. The VPD keywords read before the malformed item are still set.
+    /// </summary>
     public bool Valid {
         get;
         private set;
@@ -131,6 +134,10 @@ internal class PcieDevice {
         return dsn;
     }
 
+    /// <summary>
+    /// Reads the PN, MN and SN keywords from the VPD-R resource.
+    /// </summary>
+    /// <returns>False if the VPD is malformed. The keywords read before the malformed item are still returned.</returns>
     public static bool ParseVpd(byte[] inData, out string pn, out string mn, out string sn, bool littleEndian = true) {
         pn = "";
         mn = "";
@@ -143,13 +150,13 @@ internal class PcieDevice {
         // Search for VPD-R tag
         while (pos < inData.Length) {
             tagId = inData[pos];
+            bool largeTag = (tagId & 0x80) == 0x80;
 
-            if (tagId == 0x0F) { // End Tag; Stop
+            if (!largeTag && (tagId & 0x78) == 0x78) { // Small resource, item name 0xF: End Tag; Stop
                 return true;
             }
 
             tagDataLength = 0;
-            bool largeTag = (tagId & 0x80) == 0x80;
             if (largeTag) { // Large Tag
                 if (pos + 3 > inData.Length) {
                     return false;
@@ -160,7 +167,7 @@ internal class PcieDevice {
                 }
                 tagDataLength = BinaryPrimitives.ReadUInt16BigEndian(tagDataLengthBytes);
             } else {
-                tagDataLength = (ushort)(tagId & 0x3);
+                tagDataLength = (ushort)(tagId & 0x7); // Small resource: bits 2:0 are the length
             }
 
             if (tagId == 0x90) { // VPD-R Tag
@@ -196,7 +203,7 @@ internal class PcieDevice {
             int start = pos+3;
             int end = start + len; // C# byte range end is not inclusive
             
-            if (end > inData.Length) {
+            if (end > inData.Length || end > tagEnd) {
                 return false;
             }
 

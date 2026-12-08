@@ -4,7 +4,16 @@ plugins {
     id 'maven-publish'
     id 'signing'
     alias(libs.plugins.ospackage) // see gradle/libs.versions.toml
+    alias(libs.plugins.cyclonedx)
 }
+
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.cyclonedx.Version
+import org.cyclonedx.model.Component
+import org.cyclonedx.model.License
+import org.cyclonedx.model.LicenseChoice
+import org.cyclonedx.model.OrganizationalEntity
 
 version = "2.0r19"
 
@@ -20,6 +29,32 @@ apply from: "$rootDir/gradle/packaging.gradle"
 apply from: "$rootDir/gradle/distribution-verification.gradle"
 apply from: "$rootDir/gradle/publishing.gradle"
 
+
+// CycloneDX SBOM of paccor's runtime classpath: paccor itself, every library in lib/, and the dependency graph between
+// them, with each library's purl, hashes and declared licenses. Distributions carry it as lib/paccor.cdx.json, and each
+// release SBOM links to it (see docs/reference/release-sboms.md).
+tasks.named("cyclonedxDirectBom") {
+    includeConfigs = ["runtimeClasspath"]
+    componentGroup = mavenGroupId
+    projectType = Component.Type.APPLICATION
+    schemaVersion = Version.VERSION_16
+    jsonOutput = runtimeSbomFile
+    organizationalEntity = new OrganizationalEntity(name: sbomProducer)
+    licenseChoice = new LicenseChoice(licenses: [new License(id: "Apache-2.0")])
+    failOnUnresolvedDependencies = true
+
+    // The plugin records the license above as that of the SBOM document (metadata.licenses) and gives paccor's purl a
+    // project_path qualifier. Record paccor's own producer, license and the lifecycle phase on metadata.component, and
+    // use the purl paccor is published under.
+    doLast {
+        def sbomFile = runtimeSbomFile.get().asFile
+        def bom = new JsonSlurper().parseText(sbomFile.getText("UTF-8").replace("?project_path=%3A", ""))
+        bom.metadata.lifecycles = [[phase: "build"]]
+        bom.metadata.component.manufacturer = [name: sbomProducer]
+        bom.metadata.component.licenses = [[license: [id: "Apache-2.0"]]]
+        sbomFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(bom)) + "\n", "UTF-8")
+    }
+}
 
 // clean should reverse installToSource
 tasks.named("clean") {

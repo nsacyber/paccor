@@ -14,7 +14,8 @@ ext.packageContent = { os = "linux" ->
                     into: "lib",
                     from: [
                             jar.outputs.files,
-                            configurations.runtimeClasspath
+                            configurations.runtimeClasspath,
+                            runtimeSbom
                     ],
                     mode: linuxPackage ? 0644 : null
             ],
@@ -42,7 +43,17 @@ ext.packageContent = { os = "linux" ->
             dotnet: [
                     from: stagedDotnetDir(dotnetPlatform),
                     into: "scripts",
+                    exclude: { details -> details.file.name.endsWith(".cdx.json") },
                     mode: linuxPackage ? 0755 : null
+            ],
+
+            // The SBOM of each published tool, beside it.
+            dotnet_sbom: [
+                    from: fileTree(stagedDotnetDir(dotnetPlatform)) {
+                        include "**/*.cdx.json"
+                    },
+                    into: "scripts",
+                    mode: linuxPackage ? 0644 : null
             ],
 
             docs: [
@@ -98,6 +109,14 @@ ext.ccrCliPackageContent = { String tool, String os ->
                     into: ".",
                     exclude: null,
                     mode: linuxPackage ? 0755 : null
+            ],
+
+            // The tool's SBOM, beside it.
+            cli_sbom: [
+                    from: files(sbomFileFor(dotnetOutput(tool, runtime))).builtBy("dotnetSbom${linuxPackage ? 'Linux' : 'Win'}${tool}"),
+                    into: ".",
+                    exclude: null,
+                    mode: linuxPackage ? 0644 : null
             ]
     ]
 }

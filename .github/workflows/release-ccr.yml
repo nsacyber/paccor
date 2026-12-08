@@ -27,7 +27,7 @@ jobs:
       - name: Install packages into runner
         run: |
           sudo apt-get update
-          sudo apt-get install -y debsigs rpm
+          sudo apt-get install -y debsigs rpm cpio
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.ref }}
@@ -101,6 +101,18 @@ jobs:
             DEBSIGS_GPG_PROGRAM="gpg --batch --pinentry-mode loopback --passphrase-file /dev/shm/gpg_pass.txt" \
             debsigs --sign=origin --default-key="$KEY_ID" "$deb"
           done
+      - name: Distribution SBOMs
+        env:
+          SBOM_DIR: ${{ env.CCR_DIST_DIR }}
+          SBOM_NAME: paccor-ccr-cli
+          SBOM_VERSION: ${{ steps.release.outputs.tag }}
+          # Each archive is one CLI: NAME-VERSION-RUNTIME.zip.
+          SBOM_NAME_FROM_FILE: "true"
+        run: |
+          export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
+          export GPG_PASSPHRASE_FILE=/dev/shm/gpg_pass.txt
+          export GPG_TTY=/dev/null
+          .github/scripts/dist-sboms.sh "$SBOM_DIR" "$SBOM_NAME" "$SBOM_VERSION"
       - name: Erase GPG File
         if: always()
         run: |
@@ -149,4 +161,4 @@ jobs:
         with:
           tag_name: ${{ steps.release.outputs.tag }}
           files: |
-            ${{ env.CCR_DIST_DIR }}/*.{deb,rpm,zip}
+            ${{ env.CCR_DIST_DIR }}/*.{deb,rpm,zip,cdx.json,asc}

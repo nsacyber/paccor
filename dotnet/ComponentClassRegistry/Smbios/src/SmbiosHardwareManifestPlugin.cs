@@ -20,7 +20,10 @@ public sealed class SmbiosHardwareManifestPlugin : HardwareManifestPluginBase {
         SmbiosData smbios = SmbiosData.Collect();
 
         if (smbios.Structures.Count == 0) {
-            return false;
+            throw new InvalidDataException("No SMBIOS data could be read.");
+        }
+        if (!smbios.Valid) {
+            throw new InvalidDataException("The SMBIOS data is malformed or truncated.");
         }
 
         AddComponentsToManifestV2(smbios.Structures, ManifestV2);
@@ -134,8 +137,9 @@ public sealed class SmbiosHardwareManifestPlugin : HardwareManifestPluginBase {
         if (offset >= table.Data.Length) {
             return "";
         }
+        // String numbers start at 1; 0 means no string. A number past the string set has no value (dmidecode: BAD INDEX).
         int index = table.Data[offset];
-        return index > 0 ? table.Strings[table.Data[offset]-1] : "";
+        return index > 0 && index <= table.Strings.Length ? table.Strings[index - 1] : "";
     }
 
     internal static string Value(SmbiosTable table, int offset, int length = 1) {

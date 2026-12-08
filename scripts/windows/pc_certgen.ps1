@@ -111,9 +111,13 @@ if (!(Test-Path "$extsettings" -PathType Leaf)) {
 # Step 5 check for JSON errors
 Write-Progress -Activity "Checking JSON files" -CurrentOperation "components" -PercentComplete 25
 try {
-    [IO.File]::ReadAllText("$componentlist") | ConvertFrom-Json -ErrorAction Stop > $null
+    $componentJson = ([IO.File]::ReadAllText("$componentlist") | ConvertFrom-Json -ErrorAction Stop)
 } catch {
     echo "Component file has JSON errors, exiting"
+    exit 1
+}
+if (@($componentJson.COMPONENTS).Count -eq 0) {
+    echo "Component file lists no components, exiting"
     exit 1
 }
 Write-Progress -Activity "Checking JSON files" -CurrentOperation "policy" -PercentComplete 50

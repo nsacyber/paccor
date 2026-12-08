@@ -29,6 +29,7 @@ import lombok.extern.java.Log;
 import lombok.Getter;
 import lombok.NonNull;
 import paccor.crypto.AlgorithmSupport;
+import paccor.crypto.HashAlgorithm;
 import paccor.model.CertificateReference;
 import paccor.io.DecodedBlock;
 import paccor.io.EncodedObjectReader;
@@ -492,7 +493,7 @@ public final class PlatformCertificate {
     private boolean matches(HashedCertificateIdentifier identifier) {
         try {
             ASN1ObjectIdentifier hashAlgorithm = identifier.getHashAlgorithm().getAlgorithm();
-            if (AlgorithmSupport.isSha1Digest(hashAlgorithm)) {
+            if (HashAlgorithm.SHA1.getOid().equals(hashAlgorithm)) {
                 log.warning("WARNING: A certificate identifier uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
             }
             byte[] expected = identifier.getHashOverSignatureValue().getOctets();

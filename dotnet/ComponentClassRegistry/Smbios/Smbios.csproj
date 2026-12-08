@@ -38,4 +38,11 @@
     <None Include="..\..\..\images\paccorpluginslogoicon.png" Pack="true" PackagePath="icon.png" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <!-- Plugin bundle (signed SBOM) packaging; see dotnet/PluginBundle.targets. -->
+  <PropertyGroup>
+    <PluginBundleName>paccor.smbios</PluginBundleName>
+    <PluginEntryType>Smbios.SmbiosHardwareManifestPlugin</PluginEntryType>
+  </PropertyGroup>
+  <Import Project="..\..\PluginBundle.targets" />
 </Project>

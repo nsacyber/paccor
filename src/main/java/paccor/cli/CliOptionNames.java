@@ -30,7 +30,9 @@ public final class CliOptionNames {
     public static final String NOT_BEFORE_SHORT = "-b";
     public static final String NOT_AFTER_LONG = "--not-after";
     public static final String NOT_AFTER_SHORT = "-a";
+    public static final String SIG_ALG_LONG = "--sig-alg";
     public static final String SIG_PROFILE_LONG = "--sig-profile";
+    public static final String HASH_ALG_LONG = "--hash-alg";
     public static final String FILE_OUT_LONG = "--out";
     public static final String FILE_OUT_SHORT = "-f";
     public static final String FINALIZE_LONG = "--finalize";
@@ -63,6 +65,9 @@ public final class CliOptionNames {
     public static final String TRUST_ANCHOR_LONG = "--trust-anchor";
     public static final String CRL_LONG = "--crl";
     public static final String VALIDITY_POLICY_LONG = "--validity-policy";
+    public static final String ACCEPT_SIG_ALG_LONG = "--accept-sig-alg";
+    public static final String ACCEPT_HASH_ALG_LONG = "--accept-hash-alg";
+    public static final String ALGORITHM_POLICY_LONG = "--algorithm-policy";
     public static final String REFERENCE_TIME_LONG = "--reference-time";
     public static final String CERTIFICATE_LONG = "--certificate";
     public static final String DIAGNOSE_LONG = "--diagnose";

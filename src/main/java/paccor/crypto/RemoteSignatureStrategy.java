@@ -26,7 +26,6 @@ public record RemoteSignatureStrategy(
         int remoteTimeoutMs) implements SignatureStrategy {
     @Override
     public byte[] sign(byte[] tbs, AlgorithmIdentifier algId) throws PaccorException {
-        algId = AlgorithmSupport.ensureNullParamsForEcdsa(algId);
         return signRemote(tbs, algId, remoteUrl, remoteAuth, remoteTimeoutMs);
     }
 

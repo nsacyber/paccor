@@ -47,7 +47,16 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="paccor.HardwareManifestPlugin" Version="2.2.0" />
+    <!-- Initialize/IPluginContext come from this repository's contract. The host provides the contract at run time,
+         so it is not copied into the plugin bundle. Packing turns this into a dependency on paccor.HardwareManifestPlugin. -->
+    <ProjectReference Include="..\..\HardwareManifestPlugin\HardwareManifestPlugin\HardwareManifestPlugin.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="paccor_scriptsTests" />
   </ItemGroup>
   <ItemGroup>
     <!--Package resources -->
@@ -55,4 +64,11 @@
     <None Include="..\..\..\images\paccorpluginslogoicon.png" Pack="true" PackagePath="icon.png" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
+
+  <!-- Plugin bundle (signed SBOM) packaging; see dotnet/PluginBundle.targets. -->
+  <PropertyGroup>
+    <PluginBundleName>paccor_scripts</PluginBundleName>
+    <PluginEntryType>paccor_scripts.PaccorComponentScriptsPlugin</PluginEntryType>
+  </PropertyGroup>
+  <Import Project="..\..\PluginBundle.targets" />
 </Project>

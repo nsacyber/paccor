@@ -89,41 +89,32 @@ public final class HexNormalizer {
     }
 
     /**
-     * Normalize a MAC address to lowercase hexadecimal without delimiters.
+     * Normalize a MAC address to uppercase hexadecimal without delimiters.
      * Handles various MAC address formats:
      * - AA:BB:CC:DD:EE:FF
      * - AA-BB-CC-DD-EE-FF
      * - AABBCCDDEEFF
      * - aa:bb:cc:dd:ee:ff
+     * Input with fewer than 12 hex digits is left-padded with zeros.
      *
      * @param mac MAC address string
-     * @return Normalized MAC address (12 hex characters, lowercase, no delimiters)
+     * @return Normalized MAC address (12 hex characters, uppercase, no delimiters)
+     * @throws IllegalArgumentException if the input is null, empty, contains non-hex characters, or has more than
+     *         12 hex digits. Invalid input is never mapped to a placeholder value, because two different invalid
+     *         addresses must not compare equal.
      */
     public static String normalizeMac(String mac) {
-        if (mac == null || mac.isEmpty()) {
-            return "000000000000";
+        String cleaned = Optional.ofNullable(mac)
+                .map(String::trim)
+                .map(str -> str.toUpperCase(Locale.ROOT))
+                .map(str -> str.replaceAll("[:\\s.-]", ""))
+                .orElse("");
+
+        if (cleaned.isEmpty() || !cleaned.matches("[0-9A-F]+") || cleaned.length() > 12) {
+            throw new IllegalArgumentException("Not a valid MAC address: \"" + mac + "\"");
         }
 
-        // Strip whitespace and convert case
-        String cleaned = mac.trim().toUpperCase(Locale.ROOT);
-
-        // Remove common delimiters (colons, hyphens, periods, spaces)
-        cleaned = cleaned.replaceAll("[:\\s.-]", "");
-
-        // Validate hex characters
-        if (!cleaned.matches("[0-9A-F]*")) {
-            return "000000000000";
-        }
-
-        // MAC addresses should be 12 hex characters (6 bytes)
-        if (cleaned.length() < 12) {
-            cleaned = "0".repeat(12 - cleaned.length()) + cleaned;
-        } else if (cleaned.length() > 12) {
-            // Truncate to 12 characters
-            cleaned = cleaned.substring(0, 12);
-        }
-
-        return cleaned;
+        return "0".repeat(12 - cleaned.length()) + cleaned;
     }
 
     /**
@@ -150,7 +141,7 @@ public final class HexNormalizer {
     /**
      * Convert a hexadecimal string to a byte array.
      * @param hex Hexadecimal string
-     * @return Optional containing byte array or empty if input is invalid
+     * @return Optional containing byte array, or empty if the input is empty, has an odd number of digits, or is not hex
      */
     public static Optional<byte[]> hexToBytes(String hex) {
         if (hex == null || hex.isEmpty()) {
@@ -160,6 +151,9 @@ public final class HexNormalizer {
         String cleaned = normalize(hex);
 
         int len = cleaned.length();
+        if (len % 2 != 0 || !cleaned.matches("[0-9A-Fa-f]*")) {
+            return Optional.empty();
+        }
         byte[] out = new byte[len / 2];
         for (int i = 0; i < len; i += 2) {
             out[i / 2] = (byte) Integer.parseInt(cleaned.substring(i, i + 2), 16);
@@ -252,6 +246,27 @@ public final class HexNormalizer {
                         : isInteger(t) // The text was not hex, check if it is an integer
                             ? Optional.of(Integer.parseInt(t)) // Parse the integer
                             : Optional.empty()); // Else, return Optional.empty
+    }
+
+    /**
+     * Parses a signed decimal integer, or a hexadecimal one marked with a 0x prefix. Unlike {@link #parseHexOrInt(String)},
+     * digits alone are read as decimal, as registry values such as COSE algorithm identifiers are written.
+     *
+     * @param text The input string to parse (e.g., "-35", "24", "0x000C").
+     * @return Optional containing an integer, or empty if the text is neither form.
+     */
+    public static Optional<Integer> parseIntOrPrefixedHex(String text) {
+        return Optional.ofNullable(text)
+                .map(String::trim)
+                .flatMap(t -> t.toLowerCase(Locale.ROOT).startsWith("0x") ? parseHex(t) : parseSignedInt(t));
+    }
+
+    private static Optional<Integer> parseSignedInt(String text) {
+        try {
+            return Optional.of(Integer.parseInt(text));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 
     /**

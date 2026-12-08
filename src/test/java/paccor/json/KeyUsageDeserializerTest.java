@@ -44,4 +44,16 @@ public class KeyUsageDeserializerTest {
     void testUnexpectedFormatThrows() {
         Assertions.assertThrows(JsonException.class, () -> ObjectMapperFactory.fromJson("{}", KeyUsage.class));
     }
+
+    @Test
+    void testRepeatedAndAliasedNamesSetTheBitOnce() throws JsonException {
+        KeyUsage ku = ObjectMapperFactory.fromJson("[\"nonRepudiation\", \"contentCommitment\", \"digitalSignature\"]", KeyUsage.class);
+        Assertions.assertEquals(new KeyUsage(KeyUsage.nonRepudiation | KeyUsage.digitalSignature), ku);
+    }
+
+    @Test
+    void testUnknownNameInArrayThrows() {
+        Assertions.assertThrows(JsonException.class,
+                () -> ObjectMapperFactory.fromJson("[\"digitalSignature\", \"notAKeyUsage\"]", KeyUsage.class));
+    }
 }

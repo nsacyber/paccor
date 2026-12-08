@@ -7,7 +7,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --*|-*)
-      echo "tcg_ccr.sh: Unknown option $1"
+      echo "tcg_ccr.sh: Unknown option $1" >&2
       exit 1
       ;;
     *)
@@ -26,6 +26,31 @@ JSON_SCRIPT="$APP_HOME""/json.sh" # Defines JSON structure and provides methods 
 SMBIOS_SCRIPT="$APP_HOME""/smbios.sh"
 HW_SCRIPT="$APP_HOME""/hw.sh" # For some components not covered by SMBIOS
 NVME_SCRIPT="$APP_HOME""/nvme.sh" # For nvme components
+
+## A collector command that fails must fail the run; otherwise the output would be partial evidence that looks
+## complete. Collector functions often run inside $(...), where a variable cannot carry the failure back, so failures
+## are recorded in a file and checked before any output is written.
+TCG_FAILURES=$(mktemp "${TMPDIR:-/tmp}/tcg_ccr.XXXXXX") || exit 1
+trap 'rm -f "$TCG_FAILURES"' EXIT
+
+## Run a collector command, passing its output through. If it fails, record that and return its status.
+tcgRun () {
+    "$@"
+    local status=$?
+    if [ "$status" -ne 0 ]; then
+        printf "%s\n" "tcg_ccr.sh: '$*' failed with exit status $status" >> "$TCG_FAILURES"
+    fi
+    return "$status"
+}
+
+## Return 1, printing the recorded failures, if any collector command failed.
+tcgCheckFailures () {
+    if [ -s "$TCG_FAILURES" ]; then
+        cat "$TCG_FAILURES" >&2
+        printf "%s\n" "tcg_ccr.sh: collection is incomplete; no output was written" >&2
+        return 1
+    fi
+}
 
 ### SMBIOS Type Constants
 # shellcheck source=./smbios.sh
@@ -63,12 +88,42 @@ source "$JSON_SCRIPT"
 
 ## Some of the commands below require root.
 if [ "$EUID" -ne 0 ]
-    then echo "Please run as root"
-    exit
+    then echo "tcg_ccr.sh: Please run as root" >&2
+    exit 1
 fi
+
+## Diagnostics go to stderr; stdout and the output file carry only JSON.
+tcgError () {
+    printf "%s\n" "tcg_ccr.sh: $*" >&2
+}
+
+## Return 1, naming the missing commands, unless every command given is installed.
+tcgRequireTools () {
+    local missing=()
+    local tool
+    for tool in "$@"; do
+        command -v "$tool" > /dev/null 2>&1 || missing+=("$tool")
+    done
+    if [ ${#missing[@]} -gt 0 ]; then
+        tcgError "required tool(s) not found: ${missing[*]}"
+        return 1
+    fi
+}
+
+## Commands needed to collect the TCG registry components. nvme-cli is needed only if NVMe controllers exist.
+tcgComponentTools () {
+    printf "%s\n" lshw ethtool
+    if compgen -G "/sys/class/nvme/nvme*" > /dev/null; then
+        printf "%s\n" nvme
+    fi
+}
 
 parseSystemData () {
     IFS=' ' read -r -a tableHandles <<< "$(dmidecodeHandles "$SMBIOS_TYPE_PLATFORM")"
+    if [ -z "${tableHandles[0]}" ]; then
+        tcgError "SMBIOS type $SMBIOS_TYPE_PLATFORM (System Information) was not found; check that dmidecode works on this system"
+        return 1
+    fi
     # AssumeOneHandle
     IFS=' ' read -r -a tableData <<< "$(dmidecodeData "${tableHandles[0]}")"
     mapfile -t tableStrings <<< "$(dmidecodeStrings "${tableHandles[0]}")"
@@ -623,11 +678,19 @@ function collectProperties () {
 }
 
 if [ -n "$printOutFile" ]; then
-    componentList=$(collectOldTcgRegistryComponents)
+    tcgRequireTools dmidecode jq || exit 1
+    # shellcheck disable=SC2046
+    tcgRequireTools $(tcgComponentTools) || exit 1
+
+    componentList=$(collectOldTcgRegistryComponents) || exit 1
+    if [ -z "$componentList" ]; then
+        tcgError "no components were collected"
+        exit 1
+    fi
 
     output="$componentList"
     if [ -z "$componentsOnly" ]; then
-        platformList=$(parseSystemData)
+        platformList=$(parseSystemData) || exit 1
         propertyList=$(collectProperties);
 
         platformObject=$(jsonPlatformObject "$platformList")
@@ -639,5 +702,9 @@ if [ -n "$printOutFile" ]; then
         output=$(jsonIntermediateFile "$platformObject" "$componentArray" "$componentsUri" "$propertyArray" "$propertiesUri")
     fi
 
-    printf "%s\n\n" "$output" > "$printOutFile"
+    tcgCheckFailures || exit 1
+    if ! printf "%s\n\n" "$output" > "$printOutFile"; then
+        tcgError "could not write $printOutFile"
+        exit 1
+    fi
 fi
