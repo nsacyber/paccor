@@ -150,7 +150,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         }
 
         byte[] outDer = CliHelper.assembleDer(tbs, algId, sig);
-        byte[] out = maybeToPem(outDer, env.getType());
+        byte[] out = maybeToPem(outDer, env.getKind());
         writeBytes(outFile, out);
         common.printInfo("Wrote assembled credential" + (local ? " (locally signed)" : "") + " to " + outFile.getAbsolutePath());
         return ClientExitCodes.SUCCESS.code();
@@ -183,7 +183,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         }
 
         CertSpecVersion certSpec = env.getCertSpecVersion();
-        CertKind type = env.getType();
+        CertKind type = env.getKind();
 
         // Validate that the output type is supported by the cert spec version
         if (!certSpec.supportsOutputType(type)) {
@@ -282,9 +282,12 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         if (!env.tbsDigestMatches(tbs)) {
             return "The envelope's sha256OfTbs does not match its TBS data.";
         }
+        if (env.getKind() == null) {
+            return "The envelope does not give its kind (AC or PKC); make it with paccor certgen.";
+        }
         Optional<AlgorithmIdentifier> inner = env.decodeInnerSignatureAlgId(tbs);
         if (inner.isEmpty()) {
-            return "The TBS data does not parse as a " + env.getType() + " to-be-signed structure.";
+            return "The TBS data does not parse as a " + env.getKind() + " to-be-signed structure.";
         }
         return inner.filter(algId::equals).isPresent() ? null
                 : "The signature algorithm inside the TBS (" + inner.get().getAlgorithm().getId()
@@ -303,7 +306,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
     }
     private void writeStub(TbsEnvelope env) throws PaccorException {
         try {
-            Files.write(outFile.toPath(), (env.getType().name() + "\n").getBytes());
+            Files.write(outFile.toPath(), (env.getKind().name() + "\n").getBytes());
         } catch (IOException e) {
             throw new PaccorException(ClientExitCodes.RUNTIME_ERROR, "An error was encountered while attempting to write to file (" + outFile.getAbsolutePath() + ")", e);
         }

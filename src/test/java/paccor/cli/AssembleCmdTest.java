@@ -32,7 +32,7 @@ public class AssembleCmdTest extends TestSupport {
         byte[] sig = SignatureService.sign(tbs, algId, key);
 
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -58,7 +58,7 @@ public class AssembleCmdTest extends TestSupport {
         File cert = new File("src/test/resources/TestCA.cert.example.pem");
 
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -83,7 +83,7 @@ public class AssembleCmdTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -107,7 +107,7 @@ public class AssembleCmdTest extends TestSupport {
     @Test
     public void testAssembleStubFallback_whenMissingInputs() throws Exception {
         // Envelope with only type; missing tbs/algId should trigger stub write
-        TbsEnvelope env = TbsEnvelope.builder().type(CertKind.PKC).build();
+        TbsEnvelope env = TbsEnvelope.builder().kind(CertKind.PKC).build();
         File envJson = tempFile("tbs-", ".json");
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(envJson, env);
         File out = tempFile("assembled-", ".txt");
@@ -126,7 +126,7 @@ public class AssembleCmdTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(NISTObjectIdentifiers.id_ml_dsa_65);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -163,7 +163,7 @@ public class AssembleCmdTest extends TestSupport {
     @Test
     public void testSigningModeWithoutTbsIsAnError() throws Exception {
         File out = tempFile("assembled-", ".der");
-        int code = assembleWithLocalKey(TbsEnvelope.builder().type(CertKind.PKC).build(), out);
+        int code = assembleWithLocalKey(TbsEnvelope.builder().kind(CertKind.PKC).build(), out);
         Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), code);
         Assertions.assertEquals(0, out.length(), "no stub may be written when a signing mode was selected");
     }
@@ -173,7 +173,7 @@ public class AssembleCmdTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .sha256OfTbs("00".repeat(32))
@@ -185,11 +185,24 @@ public class AssembleCmdTest extends TestSupport {
     }
 
     @Test
+    public void testEnvelopeWithoutKindIsRejected() throws Exception {
+        // An envelope that does not say whether it holds an AC or a PKC, with an empty SEQUENCE as the TBS.
+        AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        TbsEnvelope env = TbsEnvelope.builder()
+                .tbsDerB64("MAA=")
+                .sigAlgDerB64(b64(algId.getEncoded()))
+                .build();
+        File out = tempFile("assembled-", ".der");
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), assembleWithLocalKey(env, out));
+        Assertions.assertEquals(0, out.length());
+    }
+
+    @Test
     public void testInnerAlgorithmMismatchIsRejected() throws Exception {
         AlgorithmIdentifier inner = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha384WithRSAEncryption, DERNull.INSTANCE);
         AlgorithmIdentifier outer = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(AlgorithmCmdTbsTestData.pkcTbs(inner)))
                 .sigAlgDerB64(b64(outer.getEncoded()))
                 .build();
@@ -200,7 +213,7 @@ public class AssembleCmdTest extends TestSupport {
     public void testTbsOfTheWrongTypeIsRejected() throws Exception {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.AC)
+                .kind(CertKind.AC)
                 .tbsDerB64(b64(AlgorithmCmdTbsTestData.pkcTbs(algId)))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();

@@ -34,7 +34,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         byte[] tbs = new byte[]{0x30, 0x00}; // empty sequence DER
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -60,7 +60,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -83,7 +83,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -114,7 +114,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -147,7 +147,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -177,7 +177,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -213,7 +213,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -240,7 +240,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();

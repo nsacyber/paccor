@@ -31,7 +31,13 @@ namespace HardwareManifestPluginTests {
         [TearDown]
         public void TearDown() {
             Environment.SetEnvironmentVariable("PACCOR_FIXTURE_MARKER", null);
-            Directory.Delete(root, recursive: true);
+            try {
+                Directory.Delete(root, recursive: true);
+            } catch (Exception e) when (OperatingSystem.IsWindows() && e is UnauthorizedAccessException or IOException) {
+                // A plugin loaded from its path (the unverified fallback) stays mapped, and on Windows locked, until the
+                // test process exits. The directory is under the system temp directory.
+                TestContext.Progress.WriteLine("Left " + root + ": " + e.Message);
+            }
         }
 
         /// <summary>Copy the fixture plugin into plugins/<paramref name="directory"/>, write its SBOM and sign it.</summary>

@@ -114,7 +114,7 @@ public final class CertGenService {
         TbsFinalizer rebuild = TbsFinalizer.rebuildTbsIfPossible(profile, pi, algId);
         TbsFinalizer.maybeFinalize(finalizeTbs, profile, pi, rebuild);
         return TbsEnvelope.builder()
-                .type(profile.outputType())
+                .kind(profile.outputType())
                 .certSpecVersion(profile.specVersion())
                 .tbsDerB64(rebuild.tbsB64())
                 .sha256OfTbs(rebuild.shaHex())

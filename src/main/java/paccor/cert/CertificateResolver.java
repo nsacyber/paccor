@@ -73,7 +73,7 @@ public class CertificateResolver {
         CertKind resolved = Optional.ofNullable(certKind)
                 .orElseGet(() -> inferKind(holderCertFile));
         if (resolved == null) {
-            resolved = Optional.ofNullable(env != null ? env.getType() : null).orElse(CertKind.AC);
+            resolved = Optional.ofNullable(env != null ? env.getKind() : null).orElse(CertKind.AC);
         }
         return resolved;
     }

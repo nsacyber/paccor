@@ -24,7 +24,7 @@ Representative envelope:
 
 ```json
 {
-  "type": "AC",
+  "kind": "AC",
   "certSpecVersion": "V2_0",
   "tbsDerB64": "MIIB...",
   "sigAlgDerB64": "MA0GCSqGSIb3DQEBCwUA",
@@ -35,7 +35,7 @@ Representative envelope:
 
 Read it like this:
 
-- `type`: `AC` or `PKC`
+- `kind`: `AC` or `PKC` (envelopes written before this name used `type`, which is still read)
 - `certSpecVersion`: the resolved profile family
 - `sigAlgDerB64`: the encoded signature `AlgorithmIdentifier`
 - `sha256OfTbs`: a stable checksum for the exact TBS payload
@@ -44,7 +44,7 @@ Read it like this:
 
 | Field | AC example | PKC example | Why it matters |
 | --- | --- | --- | --- |
-| `type` | `AC` | `PKC` | Tells `assemble`, `validate`, and `view` which certificate family is being handled. |
+| `kind` | `AC` | `PKC` | Tells `assemble`, `validate`, and `view` which certificate family is being handled. |
 | `certSpecVersion` | `V2_0` | `V2_0` | Identifies the resolved spec family. |
 | `sigAlgDerB64` | present | present | Carries the algorithm that the signer must satisfy. |
 | `platformInfoJson` | present | present | Holds the serialized certificate model that becomes the final credential content. |

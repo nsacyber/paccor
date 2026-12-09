@@ -58,7 +58,7 @@ public class CertificateResolverTest {
             CertificateResolver.resolveKind(null, new File(RES_HOLDER_CERT), null));
         
         // Envelope
-        TbsEnvelope env = TbsEnvelope.builder().type(CertKind.PKC).build();
+        TbsEnvelope env = TbsEnvelope.builder().kind(CertKind.PKC).build();
         Assertions.assertEquals(CertKind.PKC,
             CertificateResolver.resolveKind(null, null, env));
             

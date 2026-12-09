@@ -1,6 +1,7 @@
 package paccor.cert;
 
 import paccor.cli.ClientExitCodes;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -33,10 +34,12 @@ import org.bouncycastle.util.encoders.Hex;
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class TbsEnvelope {
-    private CertKind type; // AC or PKC
+    // Written as "kind", like CertKind and --cert-kind; "type", the name before, is still read.
+    @JsonAlias("type")
+    private CertKind kind; // AC or PKC
     /**
      * Creates a new TbsEnvelope.
-     * @param type AC or PKC
+     * @param kind AC or PKC
      * @param certSpecVersion V1_0, V1_1, or V2_0 (defaults to V2_0)
      * @param tbsDerB64 Base64 DER of ACINFO or TBSCertificate
      * @param sigAlgDerB64 Base64 DER AlgorithmIdentifier
@@ -44,13 +47,13 @@ public class TbsEnvelope {
      * @param platformInfoJson JSON(PlatformCertificateInformationModel)
      */
     public TbsEnvelope(
-            CertKind type,
+            CertKind kind,
             CertSpecVersion certSpecVersion,
             String tbsDerB64,
             String sigAlgDerB64,
             String sha256OfTbs,
             String platformInfoJson) {
-        this.type = type;
+        this.kind = kind;
         this.certSpecVersion = certSpecVersion;
         this.tbsDerB64 = tbsDerB64;
         this.sigAlgDerB64 = sigAlgDerB64;
@@ -131,14 +134,14 @@ public class TbsEnvelope {
     }
 
     /**
-     * Reads the signature AlgorithmIdentifier inside the TBS structure for this envelope's type.
+     * Reads the signature AlgorithmIdentifier inside the TBS structure for this envelope's kind.
      *
      * @param tbs the decoded TBS bytes
-     * @return the inner signature algorithm, or empty if the TBS does not parse as the envelope's type
+     * @return the inner signature algorithm, or empty if the TBS does not parse as the envelope's kind
      */
     public Optional<AlgorithmIdentifier> decodeInnerSignatureAlgId(byte[] tbs) {
         try {
-            return Optional.ofNullable(switch (this.getType()) {
+            return Optional.ofNullable(switch (this.getKind()) {
                 case PKC -> TBSCertificate.getInstance(ASN1Primitive.fromByteArray(tbs)).getSignature();
                 case AC -> AttributeCertificateInfo.getInstance(ASN1Primitive.fromByteArray(tbs)).getSignature();
                 case null -> null;
