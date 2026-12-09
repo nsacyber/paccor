@@ -22,6 +22,13 @@ import paccor.tcg.credential.PlatformPropertiesV2;
 import paccor.tcg.credential.TraitMap;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * The components JSON file (hardware manifest), read as whichever platform configuration version it holds.
+ * @param pcV1 the version 1 platform configuration
+ * @param pcV2 the version 2 platform configuration
+ * @param pcV3 the version 3 platform configuration
+ * @param platformTraits the platform identifiers
+ */
 @Builder(toBuilder = true)
 @Jacksonized
 @JsonClassDescription("Top-level JSON input for hardware manifest content, including v2 and v3 platform configuration forms.")
@@ -58,6 +65,11 @@ public record HardwareManifestJsonHelper(
         }
     }
 
+    /**
+     * Reads a hardware manifest, trying each platform configuration version.
+     * @param node the JSON, possibly null
+     * @return the manifest; null for null
+     */
     public static HardwareManifestJsonHelper fromJsonNode(JsonNode node) {
         if (node == null || node.isNull()) return null;
         String jsonString = node.toString();

@@ -10,7 +10,18 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the cryptographicAnchors attribute from attributes JSON: certificate identifier traits, each given directly or
+ * as a certificate file to identify.
+ */
 public class CryptographicAnchorsDeserializer extends CertificateBackedTraitMapDeserializer {
+
+    /**
+     * Creates the deserializer.
+     */
+    public CryptographicAnchorsDeserializer() {
+    }
+
     @Override
     protected TraitMap buildResolvedCollection(
             TraitMap.TraitMapBuilder builder,

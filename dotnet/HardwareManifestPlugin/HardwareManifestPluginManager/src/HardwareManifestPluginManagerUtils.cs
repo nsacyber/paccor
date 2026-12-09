@@ -192,6 +192,12 @@ namespace HardwareManifestPluginManager {
                     VerifiedBundleLoadContext loadContext = new(entryPath, verification.Files, context);
                     assembly = loadContext.LoadVerified(entryRelative);
                 } else {
+                    // The unverified path loads from disk. Check the file first: the dependency resolver throws for a
+                    // missing assembly (for example a name that differs only in case on a case-sensitive file system).
+                    if (!File.Exists(entryPath)) {
+                        reasons.Add("The entry assembly " + entryRelative + " was not found in " + candidate.Directory + ".");
+                        return;
+                    }
                     context = PluginContext.ForUnverified(candidate.Directory);
                     assembly = new PluginLoadContext(entryPath).LoadFromAssemblyPath(entryPath);
                 }
@@ -219,7 +225,9 @@ namespace HardwareManifestPluginManager {
                     Log.Warning("Plugin {Name} loaded although SBOM verification would reject it: {Finding}", name, finding);
                 }
             } catch (Exception e) when (e is IOException or BadImageFormatException or TypeLoadException
-                                            or MissingMethodException or TargetInvocationException or InvalidDataException) {
+                                            or MissingMethodException or TargetInvocationException or InvalidDataException
+                                            // AssemblyDependencyResolver: the plugin's .deps.json cannot be resolved.
+                                            or InvalidOperationException) {
                 reasons.Add("The plugin in " + candidate.Directory + " could not be loaded: " + e.Message);
             }
         }
@@ -242,7 +250,7 @@ namespace HardwareManifestPluginManager {
                 try {
                     Assembly assembly = new PluginLoadContext(fullPath).LoadFromAssemblyPath(fullPath);
                     types = GetLoadableTypes(assembly);
-                } catch (Exception e) when (e is IOException or BadImageFormatException) {
+                } catch (Exception e) when (e is IOException or BadImageFormatException or InvalidOperationException) {
                     findings.Add("Could not load " + fullPath + ": " + e.Message);
                     continue;
                 }

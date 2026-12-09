@@ -40,6 +40,47 @@ public final class ComponentValidationService {
     private final ValidityPolicy validityPolicy = ValidityPolicy.INFORMATIONAL;
     private final AlgorithmPreferences algorithmPreferences;
 
+    /**
+     * Creates a new ComponentValidationService.
+     * @param previousPlatformCertificates the previous platform certificates
+     * @param previousCertificates the previous certificates
+     * @param issuerCertificate the issuer certificate
+     * @param issuerCandidates the issuer candidates
+     * @param trustAnchors the trust anchors
+     * @param componentMatcher the component matcher
+     * @param clock source of the current time
+     * @param validityPolicy the validity policy
+     * @param algorithmPreferences the algorithm preferences
+     */
+    ComponentValidationService(
+            List<File> previousPlatformCertificates,
+            List<PlatformCertificate> previousCertificates,
+            X509CertificateHolder issuerCertificate,
+            List<X509CertificateHolder> issuerCandidates,
+            List<X509CertificateHolder> trustAnchors,
+            ComponentMatcher componentMatcher,
+            Clock clock,
+            ValidityPolicy validityPolicy,
+            AlgorithmPreferences algorithmPreferences) {
+        this.previousPlatformCertificates = previousPlatformCertificates;
+        this.previousCertificates = previousCertificates;
+        this.issuerCertificate = issuerCertificate;
+        this.issuerCandidates = issuerCandidates;
+        this.trustAnchors = trustAnchors;
+        this.componentMatcher = componentMatcher;
+        this.clock = clock;
+        this.validityPolicy = validityPolicy;
+        this.algorithmPreferences = algorithmPreferences;
+    }
+
+    /**
+     * Validates the certificate's components against a components JSON file.
+     * @param certificate the certificate
+     * @param jsonFile the components JSON file
+     * @param matcherName the comparison to use, such as {@code normalized}
+     * @return true if the components match
+     * @see #validateDetailed
+     */
     public boolean validate(PlatformCertificate certificate, File jsonFile, String matcherName) {
         return validateDetailed(certificate, jsonFile, matcherName).ok();
     }

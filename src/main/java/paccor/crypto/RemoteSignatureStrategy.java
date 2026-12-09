@@ -20,6 +20,12 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+/**
+ * Signs through a remote signing service over HTTP.
+ * @param remoteUrl the service's URL
+ * @param remoteAuth the Authorization header value, if any
+ * @param remoteTimeoutMs the timeout for connecting and for the response, in milliseconds
+ */
 public record RemoteSignatureStrategy(
         String remoteUrl,
         String remoteAuth,
@@ -34,6 +40,17 @@ public record RemoteSignatureStrategy(
     }
 
     // Remote signing: POST JSON { algOid, payloadB64 } and expect { signatureB64, encoding }
+    /**
+     * Asks a remote service to sign. The request is JSON {@code {"algOid", "payloadB64"}}; the response is JSON
+     * {@code {"signatureB64", "encoding"}}.
+     * @param tbs the bytes to sign
+     * @param algId the signature algorithm
+     * @param url the service's URL
+     * @param auth the Authorization header value, or null
+     * @param timeoutMs the timeout, in milliseconds
+     * @return the signature
+     * @throws PaccorException if the request fails or the response is not a signature
+     */
     public static byte[] signRemote(byte[] tbs, AlgorithmIdentifier algId, String url, String auth, int timeoutMs) throws PaccorException {
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofMillis(timeoutMs))

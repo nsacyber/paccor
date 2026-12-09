@@ -23,6 +23,9 @@ public record ComponentValidationResult(
         List<String> issues,
         Optional<ComponentValidationReport> comparison,
         Optional<PlatformConfigurationV3> materialized) {
+    /**
+     * Copies the issues and flattens nested optionals, so the result cannot change after it is made.
+     */
     public ComponentValidationResult {
         issues = List.copyOf(Optional.ofNullable(issues).orElse(List.of()));
         comparison = Optional.ofNullable(comparison).flatMap(value -> value);

@@ -10,7 +10,17 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
 
+/**
+ * Reads the tcgCredentialType attribute from JSON: its DER encoding as hex or Base64 text.
+ */
 public class TCGCredentialTypeDeserializer extends ValueDeserializer<TCGCredentialType> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public TCGCredentialTypeDeserializer() {
+    }
+
     @Override
     public TCGCredentialType deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -16,9 +15,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class FIPSLevelTrait extends Trait<FIPSLevel, FIPSLevelTrait> {
+    /**
+     * Creates a new FIPSLevelTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public FIPSLevelTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -72,5 +76,11 @@ public class FIPSLevelTrait extends Trait<FIPSLevel, FIPSLevelTrait> {
      * @param <B> Builder type
      */
     public static abstract class FIPSLevelTraitBuilder<C extends FIPSLevelTrait, B extends FIPSLevelTrait.FIPSLevelTraitBuilder<C, B>> extends TraitBuilder<FIPSLevel, FIPSLevelTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected FIPSLevelTraitBuilder() {
+        }
     }
 }

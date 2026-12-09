@@ -31,6 +31,7 @@ public abstract class ASN1BitStringEnumBase<T extends Enum<T> & EnumWithIntegerV
      * Conversion between int value and ASN1BitString.
      * @param enumType Java enum type that implements EnumWithValue.
      * @param method constructor
+     * @param jsonAliases JSON property names the value may be given under in an object
      * @return Factory
      * @param <T> Java enum type that implements EnumWithValue.
      * @param <U> Subclass

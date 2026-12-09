@@ -20,6 +20,13 @@ import tools.jackson.databind.ValueDeserializer;
  * </ul>
  */
 public class SubjectPublicKeyInfoDeserializer extends ValueDeserializer<SubjectPublicKeyInfo> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public SubjectPublicKeyInfoDeserializer() {
+    }
+
     static final String ALGORITHM_FIELD = "algorithm";
     static final String SUBJECT_PUBLIC_KEY_FIELD = "subjectPublicKey";
 

@@ -39,6 +39,40 @@ public final class PreviousPlatformCertificateValidator {
     private final AlgorithmPreferences algorithmPreferences;
 
     /**
+     * Creates a new PreviousPlatformCertificateValidator.
+     * @param previousPlatformCertificates the previous platform certificates
+     * @param previousCertificates the previous certificates
+     * @param issuerCertificate the issuer certificate
+     * @param issuerCandidates the issuer candidates
+     * @param trustAnchors the trust anchors
+     * @param matcher the matcher
+     * @param clock source of the current time
+     * @param validityPolicy the validity policy
+     * @param algorithmPreferences the algorithm preferences
+     */
+    PreviousPlatformCertificateValidator(
+            List<File> previousPlatformCertificates,
+            List<PlatformCertificate> previousCertificates,
+            X509CertificateHolder issuerCertificate,
+            List<X509CertificateHolder> issuerCandidates,
+            List<X509CertificateHolder> trustAnchors,
+            ComponentMatcher matcher,
+            Clock clock,
+            ValidityPolicy validityPolicy,
+            AlgorithmPreferences algorithmPreferences) {
+        this.previousPlatformCertificates = previousPlatformCertificates;
+        this.previousCertificates = previousCertificates;
+        this.issuerCertificate = issuerCertificate;
+        this.issuerCandidates = issuerCandidates;
+        this.trustAnchors = trustAnchors;
+        this.matcher = matcher;
+        this.clock = clock;
+        this.validityPolicy = validityPolicy;
+        this.algorithmPreferences = algorithmPreferences;
+    }
+
+    /**
+     * Applies the chain of previous platform certificates to the current configuration.
      * @param certificate the certificate being validated
      * @param current its canonical platform configuration
      * @return the materialized configuration, or null if the chain could not be applied

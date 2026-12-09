@@ -30,9 +30,18 @@ import paccor.tcg.credential.TraitMap;
  * normalization and the {@link ComponentReferenceCheck} accepts their certificate references.
  */
 public final class ComponentMatcher {
+    /**
+     * The PCI component class registry (tcg-registry-componentClass-pcie).
+     */
     public static final ASN1ObjectIdentifier PCI_REGISTRY_OID = TCGObjectIdentifier.tcgRegistryComponentClassPcie.intern();
 
+    /**
+     * Compares trait values exactly as the certificate and the platform give them.
+     */
     public static final ComponentMatcher RAW = new ComponentMatcher(ComponentCanonicalizer.RAW, ComponentReferenceCheck.REPORTED_MUST_MATCH);
+    /**
+     * Compares trait values after normalization: synonyms, case and whitespace, and PCI IDs translated to names.
+     */
     public static final ComponentMatcher NORMALIZED = new ComponentMatcher(ComponentCanonicalizer.NORMALIZED, ComponentReferenceCheck.REPORTED_MUST_MATCH);
 
     private final ComponentCanonicalizer canonicalizer;
@@ -49,14 +58,27 @@ public final class ComponentMatcher {
             Set.of(TCGObjectIdentifier.tcgTrCatComponentClass,
                     TCGObjectIdentifier.tcgTrCatComponentSerial));
 
+    /**
+     * Creates a matcher that applies the given value translators.
+     * @param translators value translators, applied in order
+     */
     public ComponentMatcher(List<TraitValueTranslator> translators) {
         this(new ComponentCanonicalizer(translators), ComponentReferenceCheck.REPORTED_MUST_MATCH);
     }
 
+    /**
+     * Creates a matcher that compares with the given canonicalizer.
+     * @param canonicalizer how traits are translated before comparison
+     */
     public ComponentMatcher(ComponentCanonicalizer canonicalizer) {
         this(canonicalizer, ComponentReferenceCheck.REPORTED_MUST_MATCH);
     }
 
+    /**
+     * Creates a matcher.
+     * @param canonicalizer how traits are translated before comparison
+     * @param referenceCheck how reference traits (such as certificate and URI references) of paired components are checked
+     */
     public ComponentMatcher(ComponentCanonicalizer canonicalizer, ComponentReferenceCheck referenceCheck) {
         this.canonicalizer = canonicalizer;
         this.referenceCheck = referenceCheck;
@@ -92,12 +114,19 @@ public final class ComponentMatcher {
     }
 
     /**
+     * How this matcher translates traits.
      * @return the canonicalizer this matcher compares with
      */
     public ComponentCanonicalizer canonicalizer() {
         return canonicalizer;
     }
 
+    /**
+     * Checks version 2 components (ComponentIdentifierV2) the same way as {@link #matchV3}.
+     * @param expected expected components
+     * @param actual actual components
+     * @return true if every expected component pairs with an actual component
+     */
     public boolean matchV2(List<ComponentIdentifierV2> expected, List<ComponentIdentifierV2> actual) {
         return matchV3(componentsOf(expected), componentsOf(actual));
     }
@@ -141,6 +170,7 @@ public final class ComponentMatcher {
     }
 
     /**
+     * Whether a component can be identified.
      * @param component Component traits.
      * @return true if the component has the class, manufacturer, and model needed to identify it.
      */
@@ -149,6 +179,7 @@ public final class ComponentMatcher {
     }
 
     /**
+     * Whether two components are the same component.
      * @param left Component traits.
      * @param right Component traits.
      * @return true if both components can be identified and their class, manufacturer, model, and
@@ -249,11 +280,18 @@ public final class ComponentMatcher {
      * @param unmatchedActual Actual components not paired with any expected component.
      */
     public record MatchResult(List<TraitMap> unmatchedExpected, List<TraitMap> unmatchedActual) {
+        /**
+         * Copies the lists, so the result cannot change after it is made.
+         */
         public MatchResult {
             unmatchedExpected = List.copyOf(unmatchedExpected);
             unmatchedActual = List.copyOf(unmatchedActual);
         }
 
+        /**
+         * Whether every component was paired.
+         * @return true if no component is left unmatched on either side
+         */
         public boolean complete() {
             return unmatchedExpected.isEmpty() && unmatchedActual.isEmpty();
         }

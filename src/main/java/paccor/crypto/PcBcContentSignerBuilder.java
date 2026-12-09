@@ -9,6 +9,11 @@ import org.bouncycastle.operator.bc.BcContentSignerBuilder;
  * Chooses the signing algorithm from the parameters given and the set of supported algorithms
  */
 public class PcBcContentSignerBuilder extends BcContentSignerBuilder {
+    /**
+     * Creates the builder.
+     * @param sigAlgId the signature algorithm
+     * @param digAlgId the digest algorithm it uses
+     */
     public PcBcContentSignerBuilder(AlgorithmIdentifier sigAlgId, AlgorithmIdentifier digAlgId) {
         super(sigAlgId, digAlgId);
     }

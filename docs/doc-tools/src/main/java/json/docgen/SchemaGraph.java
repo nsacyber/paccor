@@ -12,6 +12,10 @@ import java.util.Objects;
  * @param edges directed edges
  */
 public record SchemaGraph(String title, List<Node> nodes, List<Edge> edges) {
+    /**
+     * The graph as a Mermaid flowchart, each node listed once.
+     * @return the Mermaid text
+     */
     public String toMermaid() {
         StringBuilder builder = new StringBuilder("graph TD\n");
         Map<String, Node> uniqueNodes = new LinkedHashMap<>();
@@ -58,12 +62,29 @@ public record SchemaGraph(String title, List<Node> nodes, List<Edge> edges) {
         return value == null ? "" : value.replace("\"", "\\\"");
     }
 
+    /**
+     * A node of the graph.
+     * @param id the node's ID
+     * @param label the node's label
+     * @param cssClass the Mermaid class to style the node with, or null
+     */
     public record Node(String id, String label, String cssClass) {
+        /**
+         * A node without a style class.
+         * @param id the node's ID
+         * @param label the node's label
+         */
         public Node(String id, String label) {
             this(id, label, null);
         }
     }
 
+    /**
+     * A directed edge.
+     * @param from the source node's ID
+     * @param to the target node's ID
+     * @param label the edge's label
+     */
     public record Edge(String from, String to, String label) {
     }
 }

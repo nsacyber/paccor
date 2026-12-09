@@ -10,6 +10,13 @@ import paccor.normalization.HexNormalizer;
  * Utility methods for resolving key aliases within a KeyStore when working with PKCS#11 tokens.
  */
 public class Pkcs11AliasResolver {
+
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private Pkcs11AliasResolver() {
+    }
+
     /**
      * Selects a key alias from the provided KeyStore based on the given parameters.
      * First checks for a specified alias.

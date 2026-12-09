@@ -12,10 +12,8 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Optional;
 import paccor.json.ObjectMapperFactory;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1Primitive;
@@ -25,8 +23,10 @@ import org.bouncycastle.asn1.x509.TBSCertificate;
 import org.bouncycastle.util.encoders.Base64;
 import org.bouncycastle.util.encoders.Hex;
 
-@AllArgsConstructor
-@NoArgsConstructor
+/**
+ * The to-be-signed form of a platform certificate, as JSON: the DER of the TBSCertificate or AttributeCertificateInfo,
+ * the signature algorithm, and the information model it was built from. {@code assemble} signs it.
+ */
 @Builder(toBuilder = true)
 @Data
 @Jacksonized
@@ -34,6 +34,36 @@ import org.bouncycastle.util.encoders.Hex;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class TbsEnvelope {
     private CertKind type; // AC or PKC
+    /**
+     * Creates a new TbsEnvelope.
+     * @param type AC or PKC
+     * @param certSpecVersion V1_0, V1_1, or V2_0 (defaults to V2_0)
+     * @param tbsDerB64 Base64 DER of ACINFO or TBSCertificate
+     * @param sigAlgDerB64 Base64 DER AlgorithmIdentifier
+     * @param sha256OfTbs the SHA-256 of tbs; optional
+     * @param platformInfoJson JSON(PlatformCertificateInformationModel)
+     */
+    public TbsEnvelope(
+            CertKind type,
+            CertSpecVersion certSpecVersion,
+            String tbsDerB64,
+            String sigAlgDerB64,
+            String sha256OfTbs,
+            String platformInfoJson) {
+        this.type = type;
+        this.certSpecVersion = certSpecVersion;
+        this.tbsDerB64 = tbsDerB64;
+        this.sigAlgDerB64 = sigAlgDerB64;
+        this.sha256OfTbs = sha256OfTbs;
+        this.platformInfoJson = platformInfoJson;
+    }
+
+    /**
+     * Creates a new TbsEnvelope with no fields set. Use {@code builder()} to make one with values.
+     */
+    public TbsEnvelope() {
+    }
+
     private CertSpecVersion certSpecVersion; // V1_0, V1_1, or V2_0 (defaults to V2_0)
     private String tbsDerB64;            // Base64 DER of ACINFO or TBSCertificate
     private String sigAlgDerB64;         // Base64 DER AlgorithmIdentifier
@@ -43,14 +73,31 @@ public class TbsEnvelope {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private String platformInfoJson;     // JSON(PlatformCertificateInformationModel)
 
+    /**
+     * Reads an envelope from a JSON file.
+     * @param filename the file
+     * @return the envelope
+     * @throws JsonException if the file is not a valid envelope
+     */
     public static final TbsEnvelope read(@NonNull final String filename) throws JsonException {
         return read(Path.of(filename).toFile());
     }
 
+    /**
+     * Reads an envelope from a JSON file.
+     * @param jsonFile the file
+     * @return the envelope
+     * @throws JsonException if the file is not a valid envelope
+     */
     public static final TbsEnvelope read(@NonNull final File jsonFile) throws JsonException {
         return ObjectMapperFactory.fromJson(jsonFile, TbsEnvelope.class);
     }
 
+    /**
+     * The signature algorithm the envelope records.
+     * @return the algorithm, or null if none is recorded
+     * @throws PaccorException if the recorded value is not a DER AlgorithmIdentifier
+     */
     public AlgorithmIdentifier decodeAlgId() throws PaccorException {
         if (this.getSigAlgDerB64() == null) {
             return null;
@@ -101,6 +148,10 @@ public class TbsEnvelope {
         }
     }
 
+    /**
+     * The to-be-signed bytes.
+     * @return the DER of the TBS structure; empty if none is recorded
+     */
     public byte[] decode() {
         return Optional.ofNullable(this.getTbsDerB64())
                 .map(Base64::decode)

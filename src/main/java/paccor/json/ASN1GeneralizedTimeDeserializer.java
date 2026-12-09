@@ -14,6 +14,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom deserializer for the {@code ASN1GeneralizedTime} class.
  */
 public class ASN1GeneralizedTimeDeserializer extends ValueDeserializer<ASN1GeneralizedTime> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public ASN1GeneralizedTimeDeserializer() {
+    }
+
     @Override
     public ASN1GeneralizedTime deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

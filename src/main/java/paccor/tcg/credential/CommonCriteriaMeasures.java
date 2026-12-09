@@ -7,11 +7,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -40,7 +38,6 @@ import org.bouncycastle.asn1.DERTaggedObject;
  *      targetUri [4] IMPLICIT URIReference OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -48,7 +45,6 @@ import org.bouncycastle.asn1.DERTaggedObject;
 @JsonClassDescription("Common Criteria evaluation details, including assurance level, evaluation status, and optional profile or target references.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class CommonCriteriaMeasures extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 3;
@@ -81,6 +77,54 @@ public class CommonCriteriaMeasures extends ASN1Object {
 	private final ASN1ObjectIdentifier targetOid; // optional, tagged 3
 	@JsonPropertyDescription("Optional URI for the evaluation target.")
 	private final URIReference targetUri; // optional, tagged 4
+
+	/**
+	 * Creates a new CommonCriteriaMeasures.
+	 * @param version Common Criteria version string, for example 2.2 or 3.1
+	 * @param assuranceLevel Evaluation assurance level
+	 * @param evaluationStatus Overall evaluation status
+	 * @param plus Whether the assurance level includes a '+' augmentation
+	 * @param strengthOfFunction the strength of function; Optional strength of function statement
+	 * @param profileOid the profile OID; Optional protection profile OID
+	 * @param profileUri the profile URI; Optional URI for the protection profile
+	 * @param targetOid the target OID; Optional target OID
+	 * @param targetUri the target URI; Optional URI for the evaluation target
+	 */
+	public CommonCriteriaMeasures(
+			@NonNull ASN1IA5String version,
+			@NonNull EvaluationAssuranceLevel assuranceLevel,
+			@NonNull EvaluationStatus evaluationStatus,
+			@NonNull ASN1Boolean plus,
+			StrengthOfFunction strengthOfFunction,
+			ASN1ObjectIdentifier profileOid,
+			URIReference profileUri,
+			ASN1ObjectIdentifier targetOid,
+			URIReference targetUri) {
+		this.version = version;
+		this.assuranceLevel = assuranceLevel;
+		this.evaluationStatus = evaluationStatus;
+		this.plus = plus;
+		this.strengthOfFunction = strengthOfFunction;
+		this.profileOid = profileOid;
+		this.profileUri = profileUri;
+		this.targetOid = targetOid;
+		this.targetUri = targetUri;
+	}
+
+	/**
+	 * Creates a new CommonCriteriaMeasures with only its defaults set. Use {@code builder()} to make one with values.
+	 */
+	public CommonCriteriaMeasures() {
+		this.version = null;
+		this.assuranceLevel = null;
+		this.evaluationStatus = null;
+		this.strengthOfFunction = null;
+		this.profileOid = null;
+		this.profileUri = null;
+		this.targetOid = null;
+		this.targetUri = null;
+		this.plus = ASN1Boolean.FALSE;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

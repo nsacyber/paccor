@@ -24,6 +24,9 @@ import paccor.tcg.credential.TraitMap;
  */
 public final class GlobalAsn1DocsRegistry {
 
+    /**
+     * The documentation of each ASN.1 type used in JSON, by Java class.
+     */
     public static final Map<Class<?>, GlobalAsn1Docs> ENTRIES;
 
     static {
@@ -103,6 +106,8 @@ public final class GlobalAsn1DocsRegistry {
 
     /**
      * Convenience: legacy callers that just want the description string keyed by class.
+     * @param type the Java class
+     * @return the description, or null if the class has no entry
      */
     public static String descriptionFor(Class<?> type) {
         GlobalAsn1Docs docs = ENTRIES.get(type);

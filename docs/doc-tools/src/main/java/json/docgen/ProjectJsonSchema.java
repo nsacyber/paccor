@@ -17,6 +17,9 @@ import paccor.json.schema.TargetingInformationSchema;
 public final class ProjectJsonSchema {
     private ProjectJsonSchema() {}
 
+    /**
+     * The field sets the docs describe: the fields of each JSON object, with their descriptions.
+     */
     public static final List<JsonSchemaFieldSet> FIELD_SETS = List.of(
             new JsonSchemaFieldSet(
                     "attributes-fields",
@@ -127,6 +130,9 @@ public final class ProjectJsonSchema {
                     "Fields used to derive targeting information entries from certificate files.",
                     List.of(TargetingInformationSchema.Field.values())));
 
+    /**
+     * The value vocabularies the docs describe: the symbolic values a field accepts.
+     */
     public static final List<JsonSchemaVocabulary> VOCABULARIES = List.of(
             new JsonSchemaVocabulary(
                     "authority-information-access-methods",

@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1UTF8String;
@@ -17,9 +16,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class PEMCertStringTrait extends Trait<ASN1UTF8String, PEMCertStringTrait> {
+    /**
+     * Creates a new PEMCertStringTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public PEMCertStringTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -72,5 +76,11 @@ public class PEMCertStringTrait extends Trait<ASN1UTF8String, PEMCertStringTrait
      * @param <B> Builder type
      */
     public static abstract class PEMCertStringTraitBuilder<C extends PEMCertStringTrait, B extends PEMCertStringTraitBuilder<C, B>> extends TraitBuilder<ASN1UTF8String, PEMCertStringTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected PEMCertStringTraitBuilder() {
+        }
     }
 }

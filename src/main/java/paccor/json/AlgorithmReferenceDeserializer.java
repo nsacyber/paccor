@@ -16,6 +16,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Reads an algorithm entry: a name string, or an AlgorithmId object {@code {"registry": "COSE", "value": -35}}.
  */
 public class AlgorithmReferenceDeserializer extends ValueDeserializer<AlgorithmReference> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public AlgorithmReferenceDeserializer() {
+    }
+
     @Override
     public AlgorithmReference deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         return read(context.readTree(p));
@@ -47,7 +54,9 @@ public class AlgorithmReferenceDeserializer extends ValueDeserializer<AlgorithmR
         return new AlgorithmReference.Registered(registry, value);
     }
 
-    /** A string or integer field as text; protobuf JSON allows a number in either form. */
+    /**
+     * A string or integer field as text; protobuf JSON allows a number in either form.
+     */
     private static Optional<String> scalar(JsonNode node, String field) {
         return Optional.ofNullable(node.get(field))
                 .filter(value -> value.isString() || value.isIntegralNumber())

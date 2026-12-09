@@ -1,11 +1,9 @@
 package paccor.tcg.credential;
 
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Integer;
@@ -28,11 +26,9 @@ import org.bouncycastle.asn1.DERUTF8String;
  *    statement UTF8String }
  *}</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
-@NoArgsConstructor(force = true)
 public class SecurityQualities extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 2;
 
@@ -42,6 +38,24 @@ public class SecurityQualities extends ASN1Object {
 	@NonNull
 	@NotNull
 	private final ASN1UTF8String statement;
+
+	/**
+	 * Creates a new SecurityQualities.
+	 * @param version the version
+	 * @param statement the statement
+	 */
+	public SecurityQualities(@NonNull ASN1Integer version, @NonNull ASN1UTF8String statement) {
+		this.version = version;
+		this.statement = statement;
+	}
+
+	/**
+	 * Creates a new SecurityQualities with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public SecurityQualities() {
+		this.version = null;
+		this.statement = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

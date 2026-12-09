@@ -12,6 +12,9 @@ import java.util.Optional;
  * @param differences unpaired components that describe the same part, with the trait categories that differ
  */
 public record ComponentValidationReport(boolean ok, List<String> issues, ComponentMatcher.MatchResult match, List<ComponentDifference> differences) {
+    /**
+     * Copies the lists and fills in an empty match for null, so the report cannot change after it is made.
+     */
     public ComponentValidationReport {
         issues = List.copyOf(
                         Optional.ofNullable(issues)
@@ -25,6 +28,8 @@ public record ComponentValidationReport(boolean ok, List<String> issues, Compone
 
     /**
      * Constructor with null match and differences parameters.
+     * @param ok whether the components match
+     * @param issues the problems found
      */
     public ComponentValidationReport(boolean ok, List<String> issues) {
         this(ok, issues, null, null);

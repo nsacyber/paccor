@@ -24,8 +24,19 @@ import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.URIReference;
 
+/**
+ * The {@code view} command: shows a platform certificate's contents, or with {@code --diagnose}, how each field
+ * decodes.
+ */
 @Command(name = "view", mixinStandardHelpOptions = true, description = "Display a summary of a platform certificate")
 public class ViewCmd implements Callable<Integer>, HasCommonOptions {
+
+    /**
+     * Creates the command; picocli sets its options from the command line.
+     */
+    public ViewCmd() {
+    }
+
     @Mixin private CommonOptions common;
 
     @Option(

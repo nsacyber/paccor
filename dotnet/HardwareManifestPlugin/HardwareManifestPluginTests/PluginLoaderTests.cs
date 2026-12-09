@@ -130,8 +130,22 @@ namespace HardwareManifestPluginTests {
             Assert.That(enforced.Loaded, Is.Empty);
             Assert.That(Reasons(enforced), Does.Contain("is not one of the verified files"));
 
+            // A case-sensitive file system has no such file; a case-insensitive one loads it, but never as verified.
             PluginLoadResult informational = Load(SbomPolicy.INFORMATIONAL);
             Assert.That(informational.Loaded.All(plugin => !plugin.Verified), Is.True);
+        }
+
+        [Test]
+        public void MissingEntryAssemblyIsAReasonNotAnException() {
+            // Under INFORMATIONAL the loader falls back to loading from the path; the dependency resolver throws for a
+            // file that does not exist, which must not escape LoadPlugins.
+            Bundle(TrustedKeys(), entryAssembly: "Missing.dll");
+            PluginLoadResult result = null!;
+            Assert.DoesNotThrow(() => result = Load(SbomPolicy.INFORMATIONAL));
+            Assert.Multiple(() => {
+                Assert.That(result.Loaded, Is.Empty);
+                Assert.That(Reasons(result), Does.Contain("Missing.dll was not found"));
+            });
         }
 
         [Test]

@@ -82,6 +82,11 @@ public final class HexNormalizer {
         return cleaned;
     }
 
+    /**
+     * Removes the separators commonly written between hex digits: colons, underscores, periods, hyphens and whitespace.
+     * @param text the text, possibly null
+     * @return the text without separators; empty for null
+     */
     public static final String removeSeparators(String text) {
         return Optional.ofNullable(text)
                 .map(str -> str.replaceAll("[:_.\\-\\s]", ""))

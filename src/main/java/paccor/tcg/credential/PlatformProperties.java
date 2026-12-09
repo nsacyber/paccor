@@ -2,11 +2,9 @@ package paccor.tcg.credential;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -27,12 +25,10 @@ import org.bouncycastle.asn1.DERSequence;
  *      propertyValue UTF8String (SIZE (1..STRMAX)) }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
-@NoArgsConstructor(force = true)
 public class PlatformProperties extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 2;
 
@@ -42,6 +38,24 @@ public class PlatformProperties extends ASN1Object {
 	@NonNull
 	@NotNull
 	private final ASN1UTF8String propertyValue;
+
+	/**
+	 * Creates a new PlatformProperties.
+	 * @param propertyName the property name
+	 * @param propertyValue the property value
+	 */
+	public PlatformProperties(@NonNull ASN1UTF8String propertyName, @NonNull ASN1UTF8String propertyValue) {
+		this.propertyName = propertyName;
+		this.propertyValue = propertyValue;
+	}
+
+	/**
+	 * Creates a new PlatformProperties with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public PlatformProperties() {
+		this.propertyName = null;
+		this.propertyValue = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

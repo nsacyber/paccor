@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
-import lombok.experimental.UtilityClass;
 import lombok.extern.java.Log;
 import org.bouncycastle.asn1.DERNull;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
@@ -19,8 +18,13 @@ import org.bouncycastle.cert.X509CertificateHolder;
  * {@link SignatureAlgorithm} entries offered for new certificates).
  */
 @Log
-@UtilityClass
-public class SignatureProfiles {
+public final class SignatureProfiles {
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private SignatureProfiles() {
+    }
+
     private static final Map<String, AlgorithmIdentifier> PROFILES = SignatureAlgorithm.stream()
             .filter(SignatureAlgorithm::isProfile)
             .collect(Collectors.collectingAndThen(
@@ -29,18 +33,20 @@ public class SignatureProfiles {
                     Collections::unmodifiableMap));
 
     /**
+     * The signature algorithms offered as profiles for new certificates.
      * @return profile ID to identifier
      */
-    public Map<String, AlgorithmIdentifier> profiles() {
+    public static Map<String, AlgorithmIdentifier> profiles() {
         return PROFILES;
     }
 
     /**
+     * The algorithm of a profile.
      * @param profile a profile ID, ignoring case
      * @return its identifier
      * @throws IllegalArgumentException if it is not a profile ID
      */
-    public AlgorithmIdentifier algIdFor(String profile) {
+    public static AlgorithmIdentifier algIdFor(String profile) {
         return PROFILES.entrySet().stream()
                 .filter(entry -> entry.getKey().equalsIgnoreCase(profile))
                 .map(Map.Entry::getValue)
@@ -51,16 +57,23 @@ public class SignatureProfiles {
     /**
      * {@link #choose} without a hash choice and without consulting an algorithm list ({@link AlgorithmPolicy#IGNORED}).
      * @param signature a signature algorithm reference in text form, or null
+     * @param issuer issuer certificate, or null
+     * @param recorded algorithm from an existing envelope, or null
+     * @return the algorithm, or null if none is available
      */
-    public AlgorithmIdentifier resolve(String signature, X509CertificateHolder issuer, AlgorithmIdentifier recorded) {
+    public static AlgorithmIdentifier resolve(String signature, X509CertificateHolder issuer, AlgorithmIdentifier recorded) {
         return resolve(signature, issuer, recorded, AlgorithmPreferences.defaults(AlgorithmPolicy.IGNORED));
     }
 
     /**
      * {@link #choose} without a hash choice.
      * @param signature a signature algorithm reference in text form, or null
+     * @param issuer issuer certificate, or null
+     * @param recorded algorithm from an existing envelope, or null
+     * @param preferences accepted algorithm lists, which also decide among several candidates
+     * @return the algorithm, or null if none is available
      */
-    public AlgorithmIdentifier resolve(String signature, X509CertificateHolder issuer, AlgorithmIdentifier recorded,
+    public static AlgorithmIdentifier resolve(String signature, X509CertificateHolder issuer, AlgorithmIdentifier recorded,
                                        AlgorithmPreferences preferences) {
         return choose(Optional.ofNullable(signature).filter(text -> !text.isBlank()).map(AlgorithmReference::parse).orElse(null),
                 null, issuer, recorded, preferences);
@@ -91,7 +104,7 @@ public class SignatureProfiles {
      * @throws IllegalArgumentException if a reference is unknown, the choice is impossible or ambiguous, does not suit
      *                                  the issuer key, or is rejected by the preferences
      */
-    public AlgorithmIdentifier choose(AlgorithmReference signature, AlgorithmReference hash, X509CertificateHolder issuer,
+    public static AlgorithmIdentifier choose(AlgorithmReference signature, AlgorithmReference hash, X509CertificateHolder issuer,
                                       AlgorithmIdentifier recorded, AlgorithmPreferences preferences) {
         AlgorithmPreferences prefs = Optional.ofNullable(preferences).orElseGet(() -> AlgorithmPreferences.defaults(AlgorithmPolicy.ENFORCED));
         Optional<SubjectPublicKeyInfo> key = Optional.ofNullable(issuer).map(X509CertificateHolder::getSubjectPublicKeyInfo);
@@ -115,7 +128,7 @@ public class SignatureProfiles {
                 .orElse(null);
     }
 
-    private AlgorithmIdentifier fromSignature(AlgorithmReference signature, Optional<HashAlgorithm> hash,
+    private static AlgorithmIdentifier fromSignature(AlgorithmReference signature, Optional<HashAlgorithm> hash,
                                               Optional<SubjectPublicKeyInfo> key, AlgorithmPreferences prefs) {
         AlgorithmResolver.SignatureMatch match = AlgorithmResolver.signature(signature);
         if (match.isEmpty()) {
@@ -161,8 +174,10 @@ public class SignatureProfiles {
                 + "); name one, or give an issuer certificate whose key decides it."));
     }
 
-    /** The issuer key's default scheme with the given hash. */
-    private AlgorithmIdentifier fromHash(HashAlgorithm hash, SubjectPublicKeyInfo key) {
+    /**
+     * The issuer key's default scheme with the given hash.
+     */
+    private static AlgorithmIdentifier fromHash(HashAlgorithm hash, SubjectPublicKeyInfo key) {
         SignatureFamily family = SignatureAlgorithm.defaultFor(key)
                 .flatMap(algId -> SignatureFamily.of(algId.getAlgorithm()))
                 .orElseThrow(() -> noDefault(key));
@@ -172,7 +187,7 @@ public class SignatureProfiles {
                         + hash.getJcaName() + "; for ECDSA the hash follows the curve, and ML-DSA uses no separate hash."));
     }
 
-    private AlgorithmIdentifier fromIssuer(SubjectPublicKeyInfo key, AlgorithmPreferences prefs) {
+    private static AlgorithmIdentifier fromIssuer(SubjectPublicKeyInfo key, AlgorithmPreferences prefs) {
         Optional<AlgorithmIdentifier> inferred = SignatureAlgorithm.defaultFor(key);
         if (prefs.policy() == AlgorithmPolicy.IGNORED || inferred.filter(prefs::listed).isPresent()) {
             return inferred.orElseThrow(() -> noDefault(key));
@@ -187,7 +202,7 @@ public class SignatureProfiles {
         throw new IllegalArgumentException(noDefault(key).getMessage() + "; no accepted algorithm fits the issuer key either");
     }
 
-    private AlgorithmIdentifier requireAccepted(AlgorithmIdentifier algId, String subject, AlgorithmPreferences prefs) {
+    private static AlgorithmIdentifier requireAccepted(AlgorithmIdentifier algId, String subject, AlgorithmPreferences prefs) {
         prefs.check(algId, subject).ifPresent(finding -> {
             if (!prefs.accepts(algId)) {
                 throw new IllegalArgumentException(finding + " Choose another algorithm or change the accepted algorithm lists.");
@@ -202,7 +217,7 @@ public class SignatureProfiles {
      * (RFC 4055); ECDSA, EdDSA and ML-DSA identifiers must omit them (RFC 5758, RFC 8410, RFC 9881) and are left as
      * they are.
      */
-    private AlgorithmIdentifier withRequiredNullParameters(AlgorithmIdentifier algId) {
+    private static AlgorithmIdentifier withRequiredNullParameters(AlgorithmIdentifier algId) {
         return algId.getParameters() == null && algId.getAlgorithm().on(PKCSObjectIdentifiers.pkcs_1)
                 ? new AlgorithmIdentifier(algId.getAlgorithm(), DERNull.INSTANCE)
                 : algId;
@@ -216,18 +231,18 @@ public class SignatureProfiles {
      * @return the default algorithm for the issuer's key, or null if no issuer was given
      * @throws IllegalArgumentException if the key algorithm or curve has no default; choose a signature algorithm
      */
-    public AlgorithmIdentifier inferAlgIdFromIssuer(X509CertificateHolder issuer) {
+    public static AlgorithmIdentifier inferAlgIdFromIssuer(X509CertificateHolder issuer) {
         if (issuer == null) return null;
         SubjectPublicKeyInfo key = issuer.getSubjectPublicKeyInfo();
         return SignatureAlgorithm.defaultFor(key).orElseThrow(() -> noDefault(key));
     }
 
-    private IllegalArgumentException noDefault(SubjectPublicKeyInfo key) {
+    private static IllegalArgumentException noDefault(SubjectPublicKeyInfo key) {
         return new IllegalArgumentException("Cannot infer a signature algorithm for the issuer key (" + describe(key)
                 + "); choose a signature algorithm");
     }
 
-    private String describe(SubjectPublicKeyInfo key) {
+    private static String describe(SubjectPublicKeyInfo key) {
         AlgorithmIdentifier keyAlg = key.getAlgorithm();
         return keyAlg.getAlgorithm().getId() + Optional.ofNullable(keyAlg.getParameters()).map(p -> ", " + p).orElse("");
     }

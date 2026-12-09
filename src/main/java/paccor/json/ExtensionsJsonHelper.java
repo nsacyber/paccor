@@ -22,6 +22,14 @@ import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.asn1.x509.TargetInformation;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
+/**
+ * The extensions JSON file of {@code certgen}.
+ * @param certificatePolicies Certificate Policies
+ * @param authorityInformationAccess Authority Information Access
+ * @param crlDistPoint CRL Distribution Points
+ * @param keyUsage Key Usage
+ * @param targetingInformation Targeting Information
+ */
 @Builder(toBuilder = true)
 @Jacksonized
 @JsonClassDescription("Top-level JSON input for X.509 extension values accepted by this project.")
@@ -51,10 +59,22 @@ public record ExtensionsJsonHelper(
         @JsonPropertyDescription("Target Information extension.")
         @JsonDeserialize(using = TargetingInformationDeserializer.class)
         TargetInformation targetingInformation) {
+    /**
+     * Reads an extensions JSON file.
+     * @param jsonFile the file
+     * @return the extensions
+     * @throws JsonException if the file is not valid extensions JSON
+     */
     public static final ExtensionsJsonHelper read(@NonNull final File jsonFile) throws JsonException {
         return ObjectMapperFactory.fromJson(jsonFile, ExtensionsJsonHelper.class);
     }
 
+    /**
+     * Reads extensions JSON text.
+     * @param json the text
+     * @return the extensions
+     * @throws JsonException if the text is not valid extensions JSON
+     */
     public static final ExtensionsJsonHelper read(@NonNull final String json) throws JsonException {
         return ObjectMapperFactory.fromJson(json, ExtensionsJsonHelper.class);
     }

@@ -26,12 +26,16 @@ public final class PciFieldTranslator implements TraitValueTranslator {
 
     private final PciIdsRegistry registry;
 
+    /**
+     * Creates a translator that uses the shared PCI ID registry.
+     */
     public PciFieldTranslator() {
         this.registry = PciIdsRegistry.get();
     }
 
     /**
      * Constructor for testing with a custom registry.
+     * @param registry the registry to look names up in; the shared registry when null
      */
     public PciFieldTranslator(PciIdsRegistry registry) {
         this.registry = registry != null ? registry : PciIdsRegistry.get();

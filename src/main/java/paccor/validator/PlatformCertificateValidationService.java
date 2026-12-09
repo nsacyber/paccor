@@ -265,6 +265,9 @@ public final class PlatformCertificateValidationService {
             Optional<ComponentValidationResult> components,
             List<String> algorithmFindings,
             List<String> issues) {
+        /**
+         * Copies the lists, so the result cannot change after it is made.
+         */
         public Result {
             algorithmFindings = List.copyOf(Optional.ofNullable(algorithmFindings).orElse(List.of()));
             issues = List.copyOf(Optional.ofNullable(issues).orElse(List.of()));

@@ -24,6 +24,7 @@ public enum ValidityPolicy {
     IGNORED;
 
     /**
+     * Whether certificates paccor validates directly must be within their validity windows.
      * @return whether the platform certificate, its signer, and previous platform certificates must be within their
      *         validity windows
      */
@@ -32,6 +33,7 @@ public enum ValidityPolicy {
     }
 
     /**
+     * Whether certificates in a trust path must be within their validity windows.
      * @return whether certificates in a trust path must be within their validity windows
      */
     public boolean enforcesTrustPaths() {
@@ -39,6 +41,7 @@ public enum ValidityPolicy {
     }
 
     /**
+     * The policy to use.
      * @param policy a configured policy, possibly null
      * @return the policy, or {@link #INFORMATIONAL} when none was configured
      */

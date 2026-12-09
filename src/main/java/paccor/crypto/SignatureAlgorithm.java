@@ -24,23 +24,77 @@ import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 @Getter
 public enum SignatureAlgorithm {
     //                  profile ID              family                         OID                                                  hash                  JCA name                 key default  curve                          key (ML-DSA)                         JOSE/COSE names                COSE values
+    /**
+     * ECDSA on P-256 with SHA-256 (JOSE and COSE ES256, COSE ESP256).
+     */
     ECDSA_P256_SHA256(  "ecdsa-p256-sha256",    SignatureFamily.ECDSA,        X9ObjectIdentifiers.ecdsa_with_SHA256,              HashAlgorithm.SHA256, "SHA256withECDSA",       true,  SECObjectIdentifiers.secp256r1, null,                                List.of("ES256", "ESP256"),   List.of(-7, -9)),
+    /**
+     * ECDSA on P-384 with SHA-384 (ES384, ESP384).
+     */
     ECDSA_P384_SHA384(  "ecdsa-p384-sha384",    SignatureFamily.ECDSA,        X9ObjectIdentifiers.ecdsa_with_SHA384,              HashAlgorithm.SHA384, "SHA384withECDSA",       true,  SECObjectIdentifiers.secp384r1, null,                                List.of("ES384", "ESP384"),   List.of(-35, -51)),
+    /**
+     * ECDSA on P-521 with SHA-512 (ES512, ESP512).
+     */
     ECDSA_P521_SHA512(  "ecdsa-p521-sha512",    SignatureFamily.ECDSA,        X9ObjectIdentifiers.ecdsa_with_SHA512,              HashAlgorithm.SHA512, "SHA512withECDSA",       true,  SECObjectIdentifiers.secp521r1, null,                                List.of("ES512", "ESP512"),   List.of(-36, -52)),
+    /**
+     * EdDSA with Ed25519 (RFC 8410; COSE Ed25519 and EdDSA).
+     */
     ED25519(            "ed25519",              SignatureFamily.ED25519,      EdECObjectIdentifiers.id_Ed25519,                   null,                 "Ed25519",               true,  null,                           null,                                List.of("Ed25519"),           List.of(-8, -19)),
+    /**
+     * RSASSA-PSS with SHA-256, MGF1 with SHA-256 and a 32-byte salt (PS256).
+     */
     RSA_PSS_SHA256(     "rsa-pss-sha256-32",    SignatureFamily.RSA_PSS,      PKCSObjectIdentifiers.id_RSASSA_PSS,                HashAlgorithm.SHA256, "RSASSA-PSS",            false, null,                           null,                                List.of("PS256"),             List.of(-37)),
+    /**
+     * RSASSA-PSS with SHA-384, MGF1 with SHA-384 and a 48-byte salt (PS384).
+     */
     RSA_PSS_SHA384(     "rsa-pss-sha384-48",    SignatureFamily.RSA_PSS,      PKCSObjectIdentifiers.id_RSASSA_PSS,                HashAlgorithm.SHA384, "RSASSA-PSS",            false, null,                           null,                                List.of("PS384"),             List.of(-38)),
+    /**
+     * RSASSA-PSS with SHA-512, MGF1 with SHA-512 and a 64-byte salt (PS512).
+     */
     RSA_PSS_SHA512(     "rsa-pss-sha512-64",    SignatureFamily.RSA_PSS,      PKCSObjectIdentifiers.id_RSASSA_PSS,                HashAlgorithm.SHA512, "RSASSA-PSS",            false, null,                           null,                                List.of("PS512"),             List.of(-39)),
+    /**
+     * RSASSA-PKCS1-v1_5 with SHA-256 (RS256).
+     */
     RSA_SHA256(         "rsa-sha256",           SignatureFamily.RSA_PKCS1,    PKCSObjectIdentifiers.sha256WithRSAEncryption,      HashAlgorithm.SHA256, "SHA256withRSA",         true,  null,                           null,                                List.of("RS256"),             List.of(-257)),
+    /**
+     * RSASSA-PKCS1-v1_5 with SHA-384 (RS384).
+     */
     RSA_SHA384(         "rsa-sha384",           SignatureFamily.RSA_PKCS1,    PKCSObjectIdentifiers.sha384WithRSAEncryption,      HashAlgorithm.SHA384, "SHA384withRSA",         false, null,                           null,                                List.of("RS384"),             List.of(-258)),
+    /**
+     * RSASSA-PKCS1-v1_5 with SHA-512 (RS512).
+     */
     RSA_SHA512(         "rsa-sha512",           SignatureFamily.RSA_PKCS1,    PKCSObjectIdentifiers.sha512WithRSAEncryption,      HashAlgorithm.SHA512, "SHA512withRSA",         false, null,                           null,                                List.of("RS512"),             List.of(-259)),
+    /**
+     * ML-DSA-44 (FIPS 204).
+     */
     ML_DSA_44(          "ml-dsa-44",            SignatureFamily.ML_DSA,       NISTObjectIdentifiers.id_ml_dsa_44,                 null,                 "ML-DSA-44",             true,  null,                           NISTObjectIdentifiers.id_ml_dsa_44,  List.of("ML-DSA-44"),         List.of(-48)),
+    /**
+     * ML-DSA-65 (FIPS 204).
+     */
     ML_DSA_65(          "ml-dsa-65",            SignatureFamily.ML_DSA,       NISTObjectIdentifiers.id_ml_dsa_65,                 null,                 "ML-DSA-65",             true,  null,                           NISTObjectIdentifiers.id_ml_dsa_65,  List.of("ML-DSA-65"),         List.of(-49)),
+    /**
+     * ML-DSA-87 (FIPS 204).
+     */
     ML_DSA_87(          "ml-dsa-87",            SignatureFamily.ML_DSA,       NISTObjectIdentifiers.id_ml_dsa_87,                 null,                 "ML-DSA-87",             true,  null,                           NISTObjectIdentifiers.id_ml_dsa_87,  List.of("ML-DSA-87"),         List.of(-50)),
+    /**
+     * HashML-DSA-44 with SHA-512 (FIPS 204). Verified, not offered as a profile.
+     */
     HASH_ML_DSA_44(     null,                   SignatureFamily.HASH_ML_DSA,  NISTObjectIdentifiers.id_hash_ml_dsa_44_with_sha512, HashAlgorithm.SHA512, "ML-DSA-44-with-SHA512", false, null,                          NISTObjectIdentifiers.id_ml_dsa_44,  List.of(),                    List.of()),
+    /**
+     * HashML-DSA-65 with SHA-512 (FIPS 204). Verified, not offered as a profile.
+     */
     HASH_ML_DSA_65(     null,                   SignatureFamily.HASH_ML_DSA,  NISTObjectIdentifiers.id_hash_ml_dsa_65_with_sha512, HashAlgorithm.SHA512, "ML-DSA-65-with-SHA512", false, null,                          NISTObjectIdentifiers.id_ml_dsa_65,  List.of(),                    List.of()),
+    /**
+     * HashML-DSA-87 with SHA-512 (FIPS 204). Verified, not offered as a profile.
+     */
     HASH_ML_DSA_87(     null,                   SignatureFamily.HASH_ML_DSA,  NISTObjectIdentifiers.id_hash_ml_dsa_87_with_sha512, HashAlgorithm.SHA512, "ML-DSA-87-with-SHA512", false, null,                          NISTObjectIdentifiers.id_ml_dsa_87,  List.of(),                    List.of()),
+    /**
+     * ECDSA with SHA-1, for older certificates. Not in the default lists.
+     */
     ECDSA_SHA1(         null,                   SignatureFamily.ECDSA,        X9ObjectIdentifiers.ecdsa_with_SHA1,                HashAlgorithm.SHA1,   "SHA1withECDSA",         false, null,                           null,                                List.of(),                    List.of()),
+    /**
+     * RSASSA-PKCS1-v1_5 with SHA-1 (RS1), for older certificates. Not in the default lists.
+     */
     RSA_SHA1(           null,                   SignatureFamily.RSA_PKCS1,    PKCSObjectIdentifiers.sha1WithRSAEncryption,        HashAlgorithm.SHA1,   "SHA1withRSA",           false, null,                           null,                                List.of("RS1"),               List.of(-65535));
 
     /**
@@ -96,11 +150,16 @@ public enum SignatureAlgorithm {
         };
     }
 
+    /**
+     * Whether this entry is offered as a profile for new certificates.
+     * @return true if it has a profile ID
+     */
     public boolean isProfile() {
         return profileId.isPresent();
     }
 
     /**
+     * The names this entry is found by.
      * @return every name the entry answers to: profile ID, registered names, JCA name
      */
     public Stream<String> names() {
@@ -108,6 +167,7 @@ public enum SignatureAlgorithm {
     }
 
     /**
+     * The name used in messages.
      * @return the name used in messages: the first registered name, else the JCA name
      */
     public String displayName() {
@@ -131,6 +191,7 @@ public enum SignatureAlgorithm {
      * parameter set, an ECDSA entry's curve must be the key's curve, and an RSASSA-PSS key that restricts its
      * parameters (RFC 4055) must allow this entry's.
      * @param key a public key
+     * @return true if this algorithm can be used with the key
      */
     public boolean canSignWith(SubjectPublicKeyInfo key) {
         return keyTypeFits(key)
@@ -167,12 +228,18 @@ public enum SignatureAlgorithm {
         }
     }
 
+    /**
+     * Every entry, in catalog order.
+     * @return the entries
+     */
     public static Stream<SignatureAlgorithm> stream() {
         return Arrays.stream(values());
     }
 
     /**
      * By profile ID, registered name or JCA name, ignoring case. RSASSA-PSS's JCA name names the scheme, not an entry.
+     * @param name the name
+     * @return the entry, if one has that name
      */
     public static Optional<SignatureAlgorithm> fromName(String name) {
         return stream()
@@ -184,6 +251,8 @@ public enum SignatureAlgorithm {
 
     /**
      * The entry whose identifier this is (RSA-PSS parameters must match; RSA NULL parameters may be absent).
+     * @param algId the algorithm identifier
+     * @return the entry, if one matches
      */
     public static Optional<SignatureAlgorithm> fromIdentifier(AlgorithmIdentifier algId) {
         return Optional.ofNullable(algId)
@@ -192,21 +261,36 @@ public enum SignatureAlgorithm {
 
     /**
      * The first entry with this OID; family, JCA name and key type are the same for every entry with one OID.
+     * @param oid a signature algorithm OID
+     * @return the entry, if one has that OID
      */
     public static Optional<SignatureAlgorithm> firstWithOid(ASN1ObjectIdentifier oid) {
         return stream().filter(algorithm -> algorithm.oid.equals(oid)).findFirst();
     }
 
+    /**
+     * The entries of a family, in catalog order.
+     * @param family the family
+     * @return its entries
+     */
     public static Stream<SignatureAlgorithm> ofFamily(SignatureFamily family) {
         return stream().filter(algorithm -> algorithm.family == family);
     }
 
+    /**
+     * The entries with a COSE algorithm value.
+     * @param value the COSE value, such as -7 for ES256
+     * @return the entries; two COSE values can name one entry (ES256 and ESP256)
+     */
     public static Stream<SignatureAlgorithm> fromCoseId(int value) {
         return stream().filter(algorithm -> algorithm.coseIds.contains(value));
     }
 
     /**
      * The identifier for a scheme and a hash: RSASSA-PSS with that hash, or the catalog entry of the family that uses it.
+     * @param family the signature scheme
+     * @param hash the hash algorithm
+     * @return the identifier, if paccor supports the combination
      */
     public static Optional<AlgorithmIdentifier> withHash(SignatureFamily family, HashAlgorithm hash) {
         return family == SignatureFamily.RSA_PSS
@@ -216,6 +300,7 @@ public enum SignatureAlgorithm {
     }
 
     /**
+     * The default algorithm for an issuer's key.
      * @param key an issuer's public key
      * @return the algorithm paccor uses for that key when none is given: ECDSA keys get the hash that matches their
      *         curve, and an RSASSA-PSS key with parameters gets exactly those parameters
@@ -235,6 +320,7 @@ public enum SignatureAlgorithm {
     }
 
     /**
+     * Whether an algorithm identifier can be used with a key.
      * @param algId a signature algorithm, possibly with parameters paccor has no entry for (e.g. another PSS salt)
      * @param key a public key
      * @return true if signatures of that algorithm can be made with the key, under the same rules as

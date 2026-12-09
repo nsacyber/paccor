@@ -3,11 +3,9 @@ package paccor.tcg.credential;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Optional;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1IA5String;
@@ -26,11 +24,9 @@ import org.bouncycastle.asn1.DERSequence;
  *      documentHashInfo HashAlgAndValue OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
-@NoArgsConstructor(force = true)
 public class HashedSubjectInfoURI extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 1;
 	private static final int MAX_SEQUENCE_SIZE = 3;
@@ -40,6 +36,30 @@ public class HashedSubjectInfoURI extends ASN1Object {
 	private final ASN1IA5String documentURI;
 	private final ASN1ObjectIdentifier documentAccessInfo; // optional
 	private final HashAlgAndValue documentHashInfo; // optional
+
+	/**
+	 * Creates a new HashedSubjectInfoURI.
+	 * @param documentURI the document URI
+	 * @param documentAccessInfo the document access info; optional
+	 * @param documentHashInfo the document hash info; optional
+	 */
+	public HashedSubjectInfoURI(
+			@NonNull ASN1IA5String documentURI,
+			ASN1ObjectIdentifier documentAccessInfo,
+			HashAlgAndValue documentHashInfo) {
+		this.documentURI = documentURI;
+		this.documentAccessInfo = documentAccessInfo;
+		this.documentHashInfo = documentHashInfo;
+	}
+
+	/**
+	 * Creates a new HashedSubjectInfoURI with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public HashedSubjectInfoURI() {
+		this.documentURI = null;
+		this.documentAccessInfo = null;
+		this.documentHashInfo = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

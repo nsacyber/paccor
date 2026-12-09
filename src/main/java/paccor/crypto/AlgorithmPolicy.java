@@ -20,6 +20,7 @@ public enum AlgorithmPolicy {
     IGNORED;
 
     /**
+     * The policy to use.
      * @param policy a configured policy, possibly null
      * @param fallback the policy to use when none was configured
      * @return the policy, or the fallback

@@ -24,6 +24,7 @@ public final class OidNames {
     private OidNames() {}
 
     /**
+     * The readable name of an OID: paccor's name for a TCG OID, else BouncyCastle's for a directory attribute.
      * @param oid ASN1ObjectIdentifier object identifier
      * @return the readable name, if one is known
      */
@@ -34,6 +35,7 @@ public final class OidNames {
     }
 
     /**
+     * An OID with its readable name, for messages.
      * @param oid ASN1ObjectIdentifier object identifier
      * @return String of the format "name (dotted.oid)" when a name is known.
      * Otherwise, the dotted OID, or "?" for null.

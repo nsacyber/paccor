@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
@@ -17,9 +16,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class PublicKeyTrait extends Trait<SubjectPublicKeyInfo, PublicKeyTrait> {
+    /**
+     * Creates a new PublicKeyTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public PublicKeyTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -72,5 +76,11 @@ public class PublicKeyTrait extends Trait<SubjectPublicKeyInfo, PublicKeyTrait> 
      * @param <B> Builder type
      */
     public static abstract class PublicKeyTraitBuilder<C extends PublicKeyTrait, B extends PublicKeyTrait.PublicKeyTraitBuilder<C, B>> extends TraitBuilder<SubjectPublicKeyInfo, PublicKeyTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected PublicKeyTraitBuilder() {
+        }
     }
 }

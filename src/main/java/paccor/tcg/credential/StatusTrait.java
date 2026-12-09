@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -14,9 +13,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class StatusTrait extends Trait<AttributeStatus, StatusTrait> {
+    /**
+     * Creates a new StatusTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public StatusTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -69,5 +73,11 @@ public class StatusTrait extends Trait<AttributeStatus, StatusTrait> {
      * @param <B> Builder type
      */
     public static abstract class StatusTraitBuilder<C extends StatusTrait, B extends StatusTrait.StatusTraitBuilder<C, B>> extends TraitBuilder<AttributeStatus, StatusTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected StatusTraitBuilder() {
+        }
     }
 }

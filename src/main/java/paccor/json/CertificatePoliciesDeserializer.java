@@ -11,6 +11,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom deserializer for the {@code CertificatePolicies} class.
  */
 public class CertificatePoliciesDeserializer extends ValueDeserializer<CertificatePolicies> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public CertificatePoliciesDeserializer() {
+    }
+
     @Override
     public CertificatePolicies deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

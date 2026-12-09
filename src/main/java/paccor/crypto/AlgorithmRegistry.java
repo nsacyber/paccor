@@ -28,6 +28,7 @@ public enum AlgorithmRegistry {
     private final int number;
 
     /**
+     * Finds a registry by name or number.
      * @param text registry name (case ignored) or its number
      * @return the registry, if the text names one
      */

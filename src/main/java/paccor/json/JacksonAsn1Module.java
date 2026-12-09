@@ -27,7 +27,13 @@ import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 import tools.jackson.databind.module.SimpleModule;
 
+/**
+ * Jackson serializers and deserializers for the ASN.1 types paccor's JSON uses.
+ */
 public class JacksonAsn1Module extends SimpleModule {
+    /**
+     * Creates the module with paccor's serializers and deserializers.
+     */
     public JacksonAsn1Module() {
         addSerializer(ASN1Object.class, new ASN1ObjectSerializer());
         addSerializer(TCGPlatformSpecification.class, new ASN1ObjectSerializer());

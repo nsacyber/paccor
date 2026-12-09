@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -16,9 +15,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class PlatformHardwareCapabilitiesTrait extends Trait<PlatformHardwareCapabilities, PlatformHardwareCapabilitiesTrait> {
+    /**
+     * Creates a new PlatformHardwareCapabilitiesTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public PlatformHardwareCapabilitiesTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -72,5 +76,11 @@ public class PlatformHardwareCapabilitiesTrait extends Trait<PlatformHardwareCap
      * @param <B> Builder type
      */
     public static abstract class PlatformHardwareCapabilitiesTraitBuilder<C extends PlatformHardwareCapabilitiesTrait, B extends PlatformHardwareCapabilitiesTrait.PlatformHardwareCapabilitiesTraitBuilder<C, B>> extends TraitBuilder<PlatformHardwareCapabilities, PlatformHardwareCapabilitiesTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected PlatformHardwareCapabilitiesTraitBuilder() {
+        }
     }
 }

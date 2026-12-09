@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -16,9 +15,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class RTMTrait extends Trait<RTMTypes, RTMTrait> {
+    /**
+     * Creates a new RTMTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public RTMTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -71,5 +75,11 @@ public class RTMTrait extends Trait<RTMTypes, RTMTrait> {
      * @param <B> Builder type
      */
     public static abstract class RTMTraitBuilder<C extends RTMTrait, B extends RTMTrait.RTMTraitBuilder<C, B>> extends TraitBuilder<RTMTypes, RTMTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected RTMTraitBuilder() {
+        }
     }
 }

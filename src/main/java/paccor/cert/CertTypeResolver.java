@@ -8,9 +8,20 @@ import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import paccor.tcg.credential.TCGCredentialType;
 import paccor.tcg.credential.TCGObjectIdentifier;
 
+/**
+ * Maps between certificate types (base, delta, rebase) and the TCG key purpose and trait category OIDs that
+ * identify them.
+ */
 public final class CertTypeResolver {
     private CertTypeResolver() {}
 
+    /**
+     * The tcgCredentialType value for a certificate: the tcg-kp key purpose of a platform attribute certificate or a
+     * platform key certificate of that type.
+     * @param kind attribute certificate or public key certificate
+     * @param type base, delta or rebase
+     * @return the key purpose OID, or null if either argument is null
+     */
     public static ASN1ObjectIdentifier toOid(CertKind kind, CertType type) {
         if (kind == null || type == null) return null;
         return switch (kind) {
@@ -27,6 +38,11 @@ public final class CertTypeResolver {
         };
     }
 
+    /**
+     * The certificate type a tcg-kp key purpose identifies.
+     * @param oid the key purpose, possibly null
+     * @return the type, or null if the OID is not a platform certificate key purpose
+     */
     public static CertType fromOid(ASN1ObjectIdentifier oid) {
         if (oid == null) return null;
         if (TCGObjectIdentifier.tcgKpDeltaPlatformAttributeCertificate.equals(oid)
@@ -44,21 +60,42 @@ public final class CertTypeResolver {
         return null;
     }
 
+    /**
+     * Whether a key purpose identifies a base platform certificate.
+     * @param oid the key purpose
+     * @return true for a base platform attribute or key certificate
+     */
     public static boolean isBaseOid(ASN1ObjectIdentifier oid) {
         CertType type = fromOid(oid);
         return type == CertType.BASE;
     }
 
+    /**
+     * Whether a key purpose identifies a delta platform certificate.
+     * @param oid the key purpose
+     * @return true for a delta platform attribute or key certificate
+     */
     public static boolean isDeltaOid(ASN1ObjectIdentifier oid) {
         CertType type = fromOid(oid);
         return type == CertType.DELTA;
     }
 
+    /**
+     * Whether a key purpose identifies a rebase platform certificate.
+     * @param oid the key purpose
+     * @return true for a rebase platform attribute or key certificate
+     */
     public static boolean isRebaseOid(ASN1ObjectIdentifier oid) {
         CertType type = fromOid(oid);
         return type == CertType.REBASE;
     }
 
+    /**
+     * Infers the type of the certificate a model describes: from its tcgCredentialType, else delta if it is marked as a
+     * delta or has component status traits, else rebase if it lists previous platform certificates, else base.
+     * @param pi the model, possibly null
+     * @return the type; null for null
+     */
     public static CertType inferCertType(PlatformCertificateInformationModel pi) {
         if (pi == null) return null;
         if (pi.getTcgCredentialType() != null) {
@@ -77,6 +114,14 @@ public final class CertTypeResolver {
         return CertType.BASE;
     }
 
+    /**
+     * The tcgCredentialType attribute for a new certificate. Version 1.0 certificates do not carry one.
+     * @param pi the model, used to infer the type when there is no override
+     * @param outputType attribute certificate or public key certificate
+     * @param override the type requested on the command line, or null
+     * @param specVersion the specification version of the certificate
+     * @return the attribute, or null for version 1.0
+     */
     public static TCGCredentialType resolveTcgCredentialType(
             PlatformCertificateInformationModel pi,
             CertKind outputType,
@@ -121,6 +166,12 @@ public final class CertTypeResolver {
                 .orElseGet(() -> isDeltaCredential(pi, profile.outputType(), override));
     }
 
+    /**
+     * Whether a specification version supports a certificate type. Version 1.0 has only base certificates.
+     * @param specVersion the specification version
+     * @param certType the certificate type, possibly null
+     * @return true if the type can be generated for the version
+     */
     public static boolean supportsCertType(CertSpecVersion specVersion, CertType certType) {
         if (specVersion != CertSpecVersion.V1_0 || certType == null) {
             return true;
@@ -128,6 +179,13 @@ public final class CertTypeResolver {
         return certType == CertType.BASE;
     }
 
+    /**
+     * Whether the certificate a model describes is a delta platform certificate.
+     * @param pi the model, possibly null
+     * @param outputType attribute certificate or public key certificate
+     * @param override the type requested on the command line, or null
+     * @return true for a delta certificate
+     */
     public static boolean isDeltaCredential(PlatformCertificateInformationModel pi, CertKind outputType, CertType override) {
         ASN1ObjectIdentifier oid = null;
         if (pi != null && pi.getTcgCredentialType() != null) {
@@ -140,6 +198,12 @@ public final class CertTypeResolver {
         return isDeltaOid(oid);
     }
 
+    /**
+     * The trait category that identifies a certificate of this type among previous platform certificates.
+     * @param type the certificate type, possibly null
+     * @return tcg-tr-cat-PlatformCertificate, tcg-tr-cat-DeltaPlatformCertificate or
+     *         tcg-tr-cat-RebasePlatformCertificate; null for null
+     */
     public static ASN1ObjectIdentifier toTraitCategory(CertType type) {
         if (type == null) return null;
         return switch (type) {
@@ -149,6 +213,11 @@ public final class CertTypeResolver {
         };
     }
 
+    /**
+     * The trait category that identifies a certificate among previous platform certificates.
+     * @param certificate the certificate, possibly null
+     * @return the category, or null if it is not known
+     */
     public static ASN1ObjectIdentifier toTraitCategory(PlatformCertificate certificate) {
         if (certificate == null) {
             return null;
@@ -156,6 +225,11 @@ public final class CertTypeResolver {
         return toTraitCategory(certificate.getCertType());
     }
 
+    /**
+     * A reference to a certificate, with the trait category of its type.
+     * @param certificate the certificate, possibly null
+     * @return the reference; null for null
+     */
     public static CertificateReference toReference(PlatformCertificate certificate) {
         if (certificate == null) {
             return null;

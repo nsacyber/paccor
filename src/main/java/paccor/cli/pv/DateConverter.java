@@ -10,7 +10,20 @@ import java.util.Date;
 import java.util.Optional;
 import picocli.CommandLine;
 
+/**
+ * Reads a date in {@value #DATE_FORMAT} form, such as {@code 20250228}.
+ */
 public class DateConverter implements CommandLine.ITypeConverter<Date> {
+
+    /**
+     * Creates the converter.
+     */
+    public DateConverter() {
+    }
+
+    /**
+     * The date format the converter reads.
+     */
     public static final String DATE_FORMAT = "yyyyMMdd";
     private static final DateTimeFormatter FORMATTER =
             DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
@@ -42,6 +55,7 @@ public class DateConverter implements CommandLine.ITypeConverter<Date> {
     }
 
     /**
+     * Reads a date without throwing.
      * @param value date text
      * @return the date, or empty if the value is not a valid date in {@link #DATE_FORMAT}
      */

@@ -14,12 +14,16 @@ import paccor.tcg.credential.TraitMap;
  * @param differences the trait categories whose values differ
  */
 public record ComponentDifference(TraitMap expected, TraitMap actual, List<TraitDifference> differences) {
+    /**
+     * Copies the differences, so the record cannot change after it is made.
+     */
     public ComponentDifference {
         differences = List.copyOf(Optional.ofNullable(differences)
                                             .orElse(List.of()));
     }
 
     /**
+     * The differences as one line.
      * @return the differences joined with "; "
      */
     public String detail() {

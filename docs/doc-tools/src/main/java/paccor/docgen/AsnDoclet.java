@@ -51,6 +51,12 @@ import jdk.javadoc.doclet.Reporter;
  */
 public class AsnDoclet implements Doclet {
 
+    /**
+     * Creates the doclet; the javadoc tool runs it.
+     */
+    public AsnDoclet() {
+    }
+
     private static final Pattern PRE_CODE_BLOCK = Pattern.compile(
             "<pre>\\s*\\{@code\\s+(.+?)\\}\\s*</pre>",
             Pattern.DOTALL);
@@ -59,6 +65,11 @@ public class AsnDoclet implements Doclet {
     private String packageFilter = "paccor.tcg.credential";
     private Reporter reporter;
 
+    /**
+     * Runs the extraction outside the javadoc tool, over {@code src/main/java}.
+     * @param args the doclet options, such as {@code --asn1-output PATH}
+     * @throws Exception if the sources cannot be read or the output cannot be written
+     */
     public static void main(String[] args) throws Exception {
         AsnDoclet extractor = new AsnDoclet();
         Path sourceRoot = Paths.get("src/main/java");

@@ -18,6 +18,18 @@ import paccor.exception.PaccorException;
  * Helpers for the command line. Files are read with {@link paccor.io.EncodedObjectReader}.
  */
 public class CliHelper {
+
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private CliHelper() {
+    }
+
+    /**
+     * Whether Base64 text is a DER TBSCertificate.
+     * @param b64 the text
+     * @return true if it decodes and parses as a TBSCertificate
+     */
     public static final boolean parsesAsPkc(final String b64) {
         try {
             ASN1Primitive obj = ASN1Primitive.fromByteArray(Base64.decode(b64));
@@ -29,6 +41,11 @@ public class CliHelper {
         return false;
     }
 
+    /**
+     * Whether Base64 text is a DER AttributeCertificateInfo.
+     * @param b64 the text
+     * @return true if it decodes and parses as an AttributeCertificateInfo
+     */
     public static final boolean parsesAsAc(final String b64) {
         try {
             ASN1Primitive obj = ASN1Primitive.fromByteArray(Base64.decode(b64));
@@ -40,11 +57,21 @@ public class CliHelper {
         return false;
     }
 
+    /**
+     * Asks for a password on the console.
+     * @param prompt the prompt
+     * @return the password
+     */
     public static final KeyStore.PasswordProtection getPassword(String prompt) {
         Console c = System.console();
         return new KeyStore.PasswordProtection(c.readPassword(prompt));
     }
 
+    /**
+     * Wraps a password given on the command line or in a file.
+     * @param password the password
+     * @return the password protection
+     */
     public static final KeyStore.PasswordProtection passwordProtection(char[] password) {
         return new KeyStore.PasswordProtection(password);
     }

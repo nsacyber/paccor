@@ -21,6 +21,7 @@ public final class CertGenService {
     private CertGenService() {}
 
     /**
+     * Builds the to-be-signed envelope.
      * @param request generation inputs
      * @return the envelope to write
      * @throws IllegalArgumentException if the inputs cannot produce a certificate

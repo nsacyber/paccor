@@ -38,6 +38,7 @@ public record DecodedBlock(int index, String label, Object value, boolean relabe
     /**
      * The value as the requested class. A key pair is offered as its private key or its public key.
      * @param type requested class, such as {@link X509CertificateHolder} or {@link PrivateKeyInfo}
+     * @param <T> the requested class
      * @return the value, if it is of that class
      */
     public <T> Optional<T> as(Class<T> type) {
@@ -51,19 +52,32 @@ public record DecodedBlock(int index, String label, Object value, boolean relabe
                 .map(type::cast);
     }
 
+    /**
+     * The value as an attribute certificate (a platform certificate).
+     * @return the attribute certificate, if the block holds one
+     */
     public Optional<X509AttributeCertificateHolder> attributeCertificate() {
         return as(X509AttributeCertificateHolder.class);
     }
 
+    /**
+     * The value as a public key certificate.
+     * @return the certificate, if the block holds one
+     */
     public Optional<X509CertificateHolder> publicKeyCertificate() {
         return as(X509CertificateHolder.class);
     }
 
+    /**
+     * Why the block could not be decoded.
+     * @return the problem, if there was one
+     */
     public Optional<String> problemDetail() {
         return Optional.ofNullable(problem);
     }
 
     /**
+     * Describes the block for diagnostics: its position, its PEM label and what it decoded to.
      * @return a one-line description of the block
      */
     public String describe() {

@@ -22,6 +22,16 @@ import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 
+/**
+ * Signs with a key on a PKCS #11 token, through the SunPKCS11 provider.
+ * @param pkcs11Module the PKCS #11 module (shared library)
+ * @param pkcs11Slot the slot index, if given
+ * @param pkcs11TokenLabel the token label, if given
+ * @param pkcs11KeyAlias the key's alias, if given
+ * @param pkcs11KeyIdHex the key's CKA_ID in hex, if given
+ * @param pkcs11Pin the PIN, if given on the command line
+ * @param pkcs11PinFile a file holding the PIN
+ */
 public record Pkcs11SignatureStrategy(
         File pkcs11Module,
         Integer pkcs11Slot,
@@ -58,6 +68,20 @@ public record Pkcs11SignatureStrategy(
     }
 
     // Sign using a PKCS#11 provider (SunPKCS11). Minimal implementation; real HSM support depends on the environment.
+    /**
+     * Signs with a key on a PKCS #11 token.
+     * @param tbs the bytes to sign
+     * @param algId the signature algorithm
+     * @param module the PKCS #11 module
+     * @param slot the slot index, or null
+     * @param tokenLabel the token label, or null
+     * @param keyAlias the key's alias, or null
+     * @param keyIdHex the key's CKA_ID in hex, or null
+     * @param pin the PIN
+     * @return the signature
+     * @throws Pkcs11Exception if the token or key cannot be used, or signing fails
+     * @throws UnsupportedAlgorithmException if paccor does not support the algorithm
+     */
     public static final byte[] signWithPkcs11(byte[] tbs, AlgorithmIdentifier algId,
                                               File module, Integer slot, String tokenLabel,
                                               String keyAlias, String keyIdHex, String pin) throws Pkcs11Exception, UnsupportedAlgorithmException {
@@ -87,6 +111,14 @@ public record Pkcs11SignatureStrategy(
         }
     }
 
+    /**
+     * Configures a SunPKCS11 provider for a module.
+     * @param module the PKCS #11 module
+     * @param slot the slot index, or null
+     * @param tokenLabel the token label, or null
+     * @return the provider
+     * @throws Pkcs11Exception if the provider cannot be configured
+     */
     public static Provider buildSunPkcs11Provider(File module, Integer slot, String tokenLabel) throws Pkcs11Exception {
         StringBuilder cfg = new StringBuilder();
         cfg.append("--name=paccor-pkcs11\n");

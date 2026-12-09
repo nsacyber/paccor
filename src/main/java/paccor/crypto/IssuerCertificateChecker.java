@@ -42,16 +42,23 @@ public final class IssuerCertificateChecker {
     private final boolean enforcePathValidity;
     private final AlgorithmPreferences algorithmPreferences;
 
+    /**
+     * Creates a checker that evaluates validity windows at the current time.
+     */
     public IssuerCertificateChecker() {
         this(Clock.systemUTC());
     }
 
-    /** Uses the supplied clock for issuer, intermediate, and trust-anchor validity windows. */
+    /**
+     * Uses the supplied clock for issuer, intermediate, and trust-anchor validity windows.
+     * @param clock source of the evaluation instant for validity windows
+     */
     public IssuerCertificateChecker(Clock clock) {
         this(clock, true);
     }
 
     /**
+     * Creates a checker with the default algorithm lists, under the INFORMATIONAL policy.
      * @param clock source of the evaluation instant for validity windows
      * @param enforcePathValidity if false, certificates in the path are accepted outside their validity windows
      */
@@ -60,6 +67,7 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Creates a checker.
      * @param clock source of the evaluation instant for validity windows
      * @param enforcePathValidity if false, certificates in the path are accepted outside their validity windows
      * @param algorithmPreferences accepted signature algorithms for checked certificates and path links (not for a
@@ -80,6 +88,13 @@ public final class IssuerCertificateChecker {
         return algorithmPreferences.accepts(algId);
     }
 
+    /**
+     * Verifies a platform certificate's signature with an issuer's key, after checking the signature algorithm against
+     * the algorithm lists.
+     * @param platform the platform certificate
+     * @param issuer the issuer's certificate
+     * @return true if the algorithm is accepted and the issuer's key verifies the signature
+     */
     public boolean validateSignature(PlatformCertificate platform, X509CertificateHolder issuer) {
         try {
             if (platform == null || !algorithmAccepted(platform.extractSignatureAlgorithm(), "The platform certificate signature")) {
@@ -94,6 +109,7 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Verifies a certificate's signature with an issuer's key, after checking the signature algorithm.
      * @param subject any X.509 certificate
      * @param issuer candidate issuer
      * @return true if the issuer's key verifies the subject's signature
@@ -110,6 +126,7 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Finds the certificate that signed a platform certificate.
      * @param platform platform certificate
      * @param candidates possible issuers, in order of preference
      * @return the first candidate whose key verifies the platform certificate's signature
@@ -122,6 +139,7 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Finds the certificate that signed a certificate.
      * @param subject any X.509 certificate
      * @param candidates possible issuers, in order of preference
      * @return the first candidate named as the subject's issuer whose key verifies the subject's signature
@@ -134,6 +152,13 @@ public final class IssuerCertificateChecker {
                 .findFirst());
     }
 
+    /**
+     * Builds and validates a path from the issuer to a trust anchor.
+     * @param issuer the platform certificate's issuer
+     * @param trustStoreCertificates trust anchors and intermediate certificates
+     * @return true if a valid path was found
+     * @see #validateTrustPathDetailed
+     */
     public boolean validateTrustPath(X509CertificateHolder issuer, List<X509CertificateHolder> trustStoreCertificates) {
         return validateTrustPathDetailed(issuer, trustStoreCertificates).ok();
     }

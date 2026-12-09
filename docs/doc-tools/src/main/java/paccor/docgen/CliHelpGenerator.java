@@ -12,11 +12,20 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import picocli.CommandLine;
 
+/**
+ * Writes the help text of each paccor command for the docs, to the directory the {@code cli.help.output.dir} system
+ * property names ({@code build/schema/docs/cli-help} by default).
+ */
 public final class CliHelpGenerator {
 
     private CliHelpGenerator() {
     }
 
+    /**
+     * Writes the help text of each command.
+     * @param args not used
+     * @throws IOException if a file cannot be written
+     */
     public static void main(String[] args) throws IOException {
         Path outputDir = Paths.get(System.getProperty("cli.help.output.dir", "build/schema/docs/cli-help"));
         Files.createDirectories(outputDir);

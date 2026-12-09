@@ -12,7 +12,7 @@ import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 
 /**
  * Accepted signature and hash algorithms, each an ordered list, and how they are applied.
- * <p/>
+ * <p>
  * Entries paccor cannot resolve are skipped with a warning. A list that resolves to nothing is an error.
  *
  * @param signatureAlgorithms accepted signature algorithms in priority order
@@ -50,6 +50,9 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
      */
     public static final List<String> DEFAULT_HASH_NAMES = DEFAULT_HASHES.stream().map(HashAlgorithm::getJcaName).toList();
 
+    /**
+     * Copies the lists and fills in the default policy. Unless the policy is IGNORED, neither list may be empty.
+     */
     public AlgorithmPreferences {
         signatureAlgorithms = List.copyOf(Objects.requireNonNull(signatureAlgorithms, "signatureAlgorithms"));
         hashAlgorithms = List.copyOf(Objects.requireNonNull(hashAlgorithms, "hashAlgorithms"));
@@ -60,6 +63,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * paccor's default lists: no SHA-1, and no algorithm weaker than the hashes listed.
      * @param policy how the default lists are applied
      * @return the defaults
      */
@@ -68,6 +72,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * Resolves references into the accepted lists. Entries paccor cannot resolve are skipped with a warning.
      * @param signatures accepted signature algorithms in priority order; null or empty for the default list
      * @param hashes accepted hash algorithms in priority order; null or empty for the default list
      * @param policy how the lists are applied
@@ -84,6 +89,10 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
 
     /**
      * The command-line form of {@link #of}: each entry is a name, a dotted OID, or an AlgorithmId JSON object.
+     * @param signatures accepted signature algorithms in priority order; null or empty for the default list
+     * @param hashes accepted hash algorithms in priority order; null or empty for the default list
+     * @param policy how the lists are applied
+     * @return the resolved preferences
      */
     public static AlgorithmPreferences parse(List<String> signatures, List<String> hashes, AlgorithmPolicy policy) {
         return of(references(signatures), references(hashes), policy);
@@ -134,6 +143,8 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * The same lists with another policy.
+     * @param other the policy
      * @return the same lists under another policy
      */
     public AlgorithmPreferences withPolicy(AlgorithmPolicy other) {
@@ -141,6 +152,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * Whether the lists accept an algorithm.
      * @param algId a signature or hash algorithm
      * @return true if it is accepted by the lists, whatever the policy: a hash must be in the hash list; a signature
      *         algorithm must be in the signature list and its hash, if any, in the hash list.
@@ -164,6 +176,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * Whether an algorithm is acceptable under the policy.
      * @param algId an algorithm
      * @return false only when the policy is ENFORCED and the algorithm is not accepted by the lists
      */
@@ -172,6 +185,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * Checks an algorithm and describes the problem, if there is one.
      * @param algId the algorithm to check
      * @param subject what uses it, for the message (e.g. "The platform certificate signature")
      * @return a finding when the algorithm is not accepted by the lists and the policy is not IGNORED
@@ -185,6 +199,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * The algorithm to sign with when a key is given and no algorithm is.
      * @param key a public key
      * @return the highest-priority accepted signature algorithm the key can produce, under the same key rules as
      *         {@link SignatureAlgorithm#canSignWith(SubjectPublicKeyInfo)}
@@ -197,6 +212,7 @@ public record AlgorithmPreferences(List<AlgorithmIdentifier> signatureAlgorithms
     }
 
     /**
+     * A readable name for an algorithm.
      * @param algId an algorithm
      * @return its registered name (JOSE/COSE or JCA) when paccor knows it, otherwise its OID
      */

@@ -27,6 +27,9 @@ public record CanonicalComponent(
             TCGObjectIdentifier.tcgTrCatComponentSerial
     );
 
+    /**
+     * Copies the trait maps, so the component cannot change after it is made.
+     */
     public CanonicalComponent {
         hardware = Map.copyOf(hardware);
         references = Map.copyOf(references);
@@ -42,6 +45,7 @@ public record CanonicalComponent(
     }
 
     /**
+     * Whether one set of trait counts includes another.
      * @param superset trait counts that should include the other
      * @param subset trait counts that should be included
      * @return true if every trait in {@code subset} occurs at least as often in {@code superset}
@@ -52,6 +56,7 @@ public record CanonicalComponent(
     }
 
     /**
+     * Whether the component can be identified.
      * @return true if the component has the class, manufacturer, and model needed to identify it
      */
     public boolean hasIdentity() {
@@ -62,6 +67,7 @@ public record CanonicalComponent(
     }
 
     /**
+     * The traits that identify the component.
      * @return the class, manufacturer, model, and serial traits that identify the component
      */
     public Map<CanonicalTrait, Long> identity() {
@@ -71,6 +77,7 @@ public record CanonicalComponent(
     }
 
     /**
+     * Whether two components describe the same hardware: equal hardware traits, references aside.
      * @param other another component
      * @return true if both components describe the same hardware
      */
@@ -79,6 +86,7 @@ public record CanonicalComponent(
     }
 
     /**
+     * Whether two components are the same component, by their identifying traits.
      * @param other another component
      * @return true if both components can be identified and their identities are equal
      */

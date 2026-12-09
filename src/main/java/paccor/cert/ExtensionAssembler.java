@@ -15,6 +15,12 @@ import org.bouncycastle.util.encoders.Base64;
 public class ExtensionAssembler {
 
     /**
+     * Not instantiated: the class has only static members.
+     */
+    private ExtensionAssembler() {
+    }
+
+    /**
      * Apply extensions to PlatformCertificateInformationModel from JSON and issuer certificate.
      *
      * @param platformInfo Platform certificate information model to receive extensions

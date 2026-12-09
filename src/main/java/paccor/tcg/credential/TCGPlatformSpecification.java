@@ -9,7 +9,6 @@ import java.util.List;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -39,7 +38,6 @@ import org.bouncycastle.asn1.DERSequence;
 @JsonClassDescription("TCG platform specification identifier with version and four-octet platform class.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class TCGPlatformSpecification extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 2;
@@ -53,6 +51,14 @@ public class TCGPlatformSpecification extends ASN1Object {
 	@NonNull
 	@NotNull
 	private final ASN1OctetString platformClass;
+
+	/**
+	 * Creates a new TCGPlatformSpecification with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public TCGPlatformSpecification() {
+		this.version = null;
+		this.platformClass = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

@@ -16,13 +16,17 @@ final class IssueLog {
         this.logger = logger;
     }
 
-    /** Record the problem and log it as a warning. */
+    /**
+     * Record the problem and log it as a warning.
+     */
     void warn(String message) {
         logger.warning(message);
         issues.add(message);
     }
 
-    /** Record problems that were already logged elsewhere. */
+    /**
+     * Record problems that were already logged elsewhere.
+     */
     void addAll(Collection<String> messages) {
         issues.addAll(messages);
     }

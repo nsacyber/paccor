@@ -12,6 +12,13 @@ import org.bouncycastle.asn1.ASN1String;
  */
 @Log
 public class Definitions {
+
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private Definitions() {
+    }
+
 	/**
 	 * URIMAX is a constant used to provide an upper bound on the length of a URI included in the platform certificate.
 	 */
@@ -106,6 +113,11 @@ public class Definitions {
 		return (str.getString().length() >= 1 && str.getString().length() <= max);
 	}
 
+	/**
+	 * Checks that a sequence has no more elements than paccor reads ({@link #MAX_COLLECTION_ELEMENTS}).
+	 * @param seq the sequence
+	 * @throws IllegalArgumentException if it has more
+	 */
 	public static void checkCollectionSize(@NonNull ASN1Sequence seq) {
 		if (!Definitions.checkMAX_COLLECTION_ELEMENTS().test(seq)) {
 			throw new IllegalArgumentException("Too many collection elements: " + seq.size()

@@ -32,9 +32,20 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+/**
+ * A to-be-signed structure built from the information model.
+ * @param tbsB64 the DER of the TBS structure, Base64-encoded
+ * @param shaHex its SHA-256 as hex
+ */
 @Builder
 @Log
 public record TbsFinalizer(String tbsB64, String shaHex) {
+    /**
+     * Checks that a model can produce a valid platform attribute certificate for the profile.
+     * @param profile the specification version and output kind
+     * @param pi the model
+     * @return the problems found; empty if there are none
+     */
     public static List<String> validateAc(CertificateProfile profile, PlatformCertificateInformationModel pi) {
         List<String> issues = checkCommonFields(pi);
         issues.addAll(checkSpecification(profile, pi));
@@ -46,6 +57,12 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
         return issues;
     }
 
+    /**
+     * Checks that a model can produce a valid platform key certificate for the profile.
+     * @param profile the specification version and output kind
+     * @param pi the model
+     * @return the problems found; empty if there are none
+     */
     public static List<String> validatePkc(CertificateProfile profile, PlatformCertificateInformationModel pi) {
         List<String> issues = checkCommonFields(pi);
         issues.addAll(checkSpecification(profile, pi));
@@ -317,6 +334,10 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
 
     /**
      * Build TBS directly from the model and profile.
+     * @param profile the specification version and output kind
+     * @param platformInfo the model
+     * @param algId the signature algorithm
+     * @return the TBS, with nulls if the model has no issuer or no algorithm was given
      */
     public static TbsFinalizer rebuildTbsIfPossible(
             CertificateProfile profile,
@@ -333,6 +354,15 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
         return new TbsFinalizer(tbsB64, shaHex);
     }
 
+    /**
+     * With {@code --finalize}, checks the model and the built TBS and stops if either is incomplete.
+     * @param finalizeFlag whether {@code --finalize} was given
+     * @param profile the specification version and output kind
+     * @param pi the model
+     * @param rr the TBS built from the model
+     * @throws IllegalStateException if the model does not meet the profile, no TBS was built, or the TBS lacks an
+     *         extension the model has
+     */
     public static void maybeFinalize(boolean finalizeFlag, CertificateProfile profile, PlatformCertificateInformationModel pi, TbsFinalizer rr) {
         if (!finalizeFlag) return;
         List<String> issues = profile.outputType() == CertKind.AC

@@ -28,6 +28,10 @@ import paccor.validator.SpecificationValidationReport;
 import paccor.validator.ValidationReport;
 import paccor.validator.ValidityPolicy;
 
+/**
+ * The {@code validate} command: checks a platform certificate's signature, trust path, revocation, specification,
+ * validity, algorithms and components.
+ */
 @Log
 @Command(name = "validate", mixinStandardHelpOptions = true, description = {
         "Validate a platform certificate.",
@@ -36,6 +40,13 @@ import paccor.validator.ValidityPolicy;
         "Signature algorithms outside the accepted lists are reported unless " + CliOptionNames.ALGORITHM_POLICY_LONG + " ENFORCED is given.",
         "Use " + CliOptionNames.SKIP_COMPONENT_VALIDATION_LONG + " to validate without a components file."})
 public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
+
+    /**
+     * Creates the command; picocli sets its options from the command line.
+     */
+    public ValidateCmd() {
+    }
+
     @Mixin private CommonOptions common;
     @Mixin private AlgorithmOptions algorithmOptions;
 
@@ -207,10 +218,19 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
                 .build());
     }
 
+    /**
+     * The default component matcher.
+     * @return the NORMALIZED matcher
+     */
     public static ComponentMatcher resolveMatcher() {
         return resolveMatcher("NORMALIZED");
     }
 
+    /**
+     * The component matcher with a name, ignoring case: NORMALIZED (also DEFAULT and PCI_AWARE) or RAW (also STRICT).
+     * @param componentMatcherName the name; null for the default
+     * @return the matcher; NORMALIZED, with a warning, for an unknown name
+     */
     public static ComponentMatcher resolveMatcher(String componentMatcherName) {
         String name = Optional.ofNullable(componentMatcherName).orElse("NORMALIZED");
         return switch (name.toUpperCase(Locale.ROOT)) {

@@ -4,11 +4,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -29,14 +27,12 @@ import org.bouncycastle.asn1.DERSequence;
  *      plus BOOLEAN DEFAULT FALSE }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class FIPSLevel extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 2;
@@ -51,6 +47,27 @@ public class FIPSLevel extends ASN1Object {
 	@Builder.Default
 	@NonNull
 	private final ASN1Boolean plus = ASN1Boolean.FALSE; // default false
+
+	/**
+	 * Creates a new FIPSLevel.
+	 * @param version the version
+	 * @param level the level
+	 * @param plus the plus; default false
+	 */
+	public FIPSLevel(@NonNull ASN1IA5String version, @NonNull SecurityLevel level, @NonNull ASN1Boolean plus) {
+		this.version = version;
+		this.level = level;
+		this.plus = plus;
+	}
+
+	/**
+	 * Creates a new FIPSLevel with only its defaults set. Use {@code builder()} to make one with values.
+	 */
+	public FIPSLevel() {
+		this.version = null;
+		this.level = null;
+		this.plus = ASN1Boolean.FALSE;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

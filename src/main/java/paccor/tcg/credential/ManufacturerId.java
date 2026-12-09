@@ -2,11 +2,9 @@ package paccor.tcg.credential;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Object;
@@ -30,17 +28,30 @@ import org.bouncycastle.asn1.DERSequence;
  * PrivateEnterpriseNumber OBJECT IDENTIFIER :: = { enterprise private-enterprise-number }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
-@NoArgsConstructor(force = true)
 public class ManufacturerId extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 1;
 
 	@NonNull
 	@NotNull
 	private final ASN1ObjectIdentifier manufacturerIdentifier;
+
+	/**
+	 * Creates a new ManufacturerId.
+	 * @param manufacturerIdentifier the manufacturer identifier
+	 */
+	public ManufacturerId(@NonNull ASN1ObjectIdentifier manufacturerIdentifier) {
+		this.manufacturerIdentifier = manufacturerIdentifier;
+	}
+
+	/**
+	 * Creates a new ManufacturerId with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public ManufacturerId() {
+		this.manufacturerIdentifier = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

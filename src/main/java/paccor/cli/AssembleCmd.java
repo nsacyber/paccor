@@ -34,6 +34,13 @@ import picocli.CommandLine.Option;
  */
 @Command(name = "assemble", mixinStandardHelpOptions = true, description = "Assemble the Platform Certificate")
 public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
+
+    /**
+     * Creates the command; picocli sets its options from the command line.
+     */
+    public AssembleCmd() {
+    }
+
     @Mixin
     private CommonOptions common;
     @Mixin

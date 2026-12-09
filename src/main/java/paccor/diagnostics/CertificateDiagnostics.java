@@ -122,13 +122,21 @@ public final class CertificateDiagnostics {
 
     private CertificateDiagnostics() {}
 
-    /** How far paccor got with one field. */
+    /**
+     * How far paccor got with one field.
+     */
     public enum Status {
-        /** paccor decoded the value. */
+        /**
+         * paccor decoded the value.
+         */
         DECODED,
-        /** paccor knows the field but could not decode the value. */
+        /**
+         * paccor knows the field but could not decode the value.
+         */
         FAILED,
-        /** paccor does not interpret this field. */
+        /**
+         * paccor does not interpret this field.
+         */
         NOT_INTERPRETED
     }
 
@@ -140,6 +148,10 @@ public final class CertificateDiagnostics {
      * @param detail summary of the decoded value, or the decoding error
      */
     public record FieldDiagnostic(ASN1ObjectIdentifier oid, boolean critical, Status status, String detail) {
+        /**
+         * The entry as one line of the report.
+         * @return the line, without indentation
+         */
         public String line() {
             return OidNames.describe(oid) + (critical ? " critical" : "") + ": " + statusText(status)
                     + Optional.ofNullable(detail).filter(text -> !text.isBlank()).map(text -> " " + text).orElse("");
@@ -155,6 +167,10 @@ public final class CertificateDiagnostics {
      * @param detail explanation
      */
     public record NameDiagnostic(String form, ASN1ObjectIdentifier type, String value, Status status, String detail) {
+        /**
+         * The entry as one line of the report.
+         * @return the line, without indentation
+         */
         public String line() {
             return form + Optional.ofNullable(type).map(oid -> " " + OidNames.describe(oid)).orElse("")
                     + Optional.ofNullable(value).map(text -> " = \"" + text + "\"").orElse("")
@@ -163,6 +179,7 @@ public final class CertificateDiagnostics {
     }
 
     /**
+     * Everything the diagnostics found in one input.
      * @param blocks DER object or PEM blocks found in the input
      * @param certificate the platform certificate paccor selected, if any
      * @param attributes attributes of the selected certificate
@@ -184,6 +201,7 @@ public final class CertificateDiagnostics {
             List<String> stringBounds) {
 
         /**
+         * Formats the report for display.
          * @return the report as indented text lines
          */
         public List<String> lines() {
@@ -217,6 +235,7 @@ public final class CertificateDiagnostics {
     }
 
     /**
+     * Decodes the input and reports what was found, without stopping at the first problem.
      * @param bytes DER or PEM input
      * @return the diagnostic report; never throws for malformed input
      */

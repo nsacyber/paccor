@@ -7,7 +7,6 @@ import tools.jackson.databind.JsonNode;
 //import json.ComponentClassTraitDeserializer;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
@@ -27,10 +26,15 @@ import org.bouncycastle.asn1.DEROctetString;
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 @ToString
 public class ComponentClassTrait extends Trait<ASN1OctetString, ComponentClassTrait> {
+    /**
+     * Creates a new ComponentClassTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public ComponentClassTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -84,5 +88,11 @@ public class ComponentClassTrait extends Trait<ASN1OctetString, ComponentClassTr
      * @param <B> Builder type
      */
     public static abstract class ComponentClassTraitBuilder<C extends ComponentClassTrait, B extends ComponentClassTraitBuilder<C, B>> extends TraitBuilder<ASN1OctetString, ComponentClassTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected ComponentClassTraitBuilder() {
+        }
     }
 }

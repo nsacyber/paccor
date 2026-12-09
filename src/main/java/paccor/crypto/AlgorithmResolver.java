@@ -3,7 +3,6 @@ package paccor.crypto;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
-import lombok.experimental.UtilityClass;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 
@@ -12,8 +11,13 @@ import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
  * which hold every name, OID and registry value. A signature reference resolves to concrete algorithms, or to a
  * scheme whose hash is chosen separately.
  */
-@UtilityClass
-public class AlgorithmResolver {
+public final class AlgorithmResolver {
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private AlgorithmResolver() {
+    }
+
 
     /**
      * What a signature reference names.
@@ -23,11 +27,16 @@ public class AlgorithmResolver {
     public record SignatureMatch(List<AlgorithmIdentifier> algorithms, Optional<SignatureFamily> schemeNeedingHash) {
         static final SignatureMatch NONE = new SignatureMatch(List.of(), Optional.empty());
 
+        /**
+         * Whether the reference named nothing paccor knows.
+         * @return true if there is neither an algorithm nor a scheme
+         */
         public boolean isEmpty() {
             return algorithms.isEmpty() && schemeNeedingHash.isEmpty();
         }
 
         /**
+         * The algorithms named, with a scheme combined with each hash.
          * @param hashes hashes to combine with a scheme, in priority order
          * @return the concrete algorithms, then the scheme with each hash
          */
@@ -50,10 +59,11 @@ public class AlgorithmResolver {
     }
 
     /**
+     * Resolves a signature algorithm reference.
      * @param reference a signature algorithm reference
      * @return what it names; empty if paccor cannot resolve it
      */
-    public SignatureMatch signature(AlgorithmReference reference) {
+    public static SignatureMatch signature(AlgorithmReference reference) {
         return switch (reference) {
             case AlgorithmReference.Named named -> SignatureAlgorithm.fromName(named.name()).map(algorithm -> SignatureMatch.of(Stream.of(algorithm)))
                     .or(() -> SignatureFamily.fromSchemeName(named.name()).map(SignatureMatch::scheme))
@@ -68,10 +78,11 @@ public class AlgorithmResolver {
     }
 
     /**
+     * Resolves a hash algorithm reference.
      * @param reference a hash algorithm reference
      * @return the hash it names, if paccor knows it
      */
-    public Optional<HashAlgorithm> hash(AlgorithmReference reference) {
+    public static Optional<HashAlgorithm> hash(AlgorithmReference reference) {
         return switch (reference) {
             case AlgorithmReference.Named named -> HashAlgorithm.fromName(named.name())
                     .or(() -> oid(named.name()).flatMap(HashAlgorithm::fromOid));
@@ -83,21 +94,24 @@ public class AlgorithmResolver {
         };
     }
 
-    /** The RSASSA-PSS OID alone names the scheme; its parameters (the hash) come from the hash choice. */
-    private Optional<SignatureMatch> signatureByOid(ASN1ObjectIdentifier oid) {
+    /**
+     * The RSASSA-PSS OID alone names the scheme; its parameters (the hash) come from the hash choice.
+     */
+    private static Optional<SignatureMatch> signatureByOid(ASN1ObjectIdentifier oid) {
         return SignatureAlgorithm.firstWithOid(oid).map(algorithm -> algorithm.getFamily() == SignatureFamily.RSA_PSS
                 ? SignatureMatch.scheme(SignatureFamily.RSA_PSS)
                 : SignatureMatch.of(Stream.of(algorithm)));
     }
 
-    private Optional<ASN1ObjectIdentifier> oid(String text) {
+    private static Optional<ASN1ObjectIdentifier> oid(String text) {
         return Optional.ofNullable(ASN1ObjectIdentifier.tryFromID(text));
     }
 
     /**
+     * The names the catalogs know, for documentation and tests.
      * @return every name the catalogs recognizes.
      */
-    public Stream<String> names() {
+    public static Stream<String> names() {
         return Stream.of(
                 SignatureAlgorithm.stream().flatMap(SignatureAlgorithm::names),
                 Stream.of(SignatureFamily.values()).flatMap(family -> family.getSchemeName().stream()),

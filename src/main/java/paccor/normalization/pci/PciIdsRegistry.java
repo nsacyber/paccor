@@ -39,6 +39,11 @@ public final class PciIdsRegistry {
         private boolean inClasses;
     }
 
+    /**
+     * The shared registry, loaded on first use from the file named by the {@code PCI_IDS_PATH} system property or from
+     * the copy bundled with paccor.
+     * @return the registry
+     */
     public static PciIdsRegistry get() {
         PciIdsRegistry inst = INSTANCE;
         if (inst == null) {
@@ -50,6 +55,10 @@ public final class PciIdsRegistry {
         return inst;
     }
 
+    /**
+     * Replaces the shared registry. For tests only.
+     * @param custom the registry {@link #get()} returns from now on; null loads the default again on next use
+     */
     public static void installForTests(PciIdsRegistry custom) {
         INSTANCE = custom;
     }
@@ -72,6 +81,12 @@ public final class PciIdsRegistry {
         return new PciIdsRegistry();
     }
 
+    /**
+     * Parses a pci.ids file: vendors, their devices, and the devices' subsystems.
+     * @param in the file's content, read as UTF-8
+     * @return the registry
+     * @throws IOException if the content cannot be read
+     */
     public static PciIdsRegistry parse(InputStream in) throws IOException {
         PciIdsRegistry db = new PciIdsRegistry();
         ParseState state = new ParseState();
@@ -181,6 +196,11 @@ public final class PciIdsRegistry {
         return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
     }
 
+    /**
+     * The key names are compared by: lowercase, with everything but letters and digits removed.
+     * @param s a vendor or device name, possibly null
+     * @return the key; empty for null
+     */
     public static String normalizeNameKey(String s) {
         String t = s == null ? "" : s.toLowerCase(Locale.ROOT).trim();
         t = t.replaceAll("[^a-z0-9]+", "");
@@ -193,12 +213,22 @@ public final class PciIdsRegistry {
         return vendorId + "\u0000" + deviceId + "\u0000" + subsysVendorId + "\u0000" + subsysDeviceId;
     }
 
+    /**
+     * Looks up a vendor ID by name.
+     * @param name vendor name, compared by {@link #normalizeNameKey(String)}
+     * @return the vendor ID in lowercase hex, if the name is known
+     */
     public Optional<String> vendorIdFromName(String name) {
         String key = normalizeNameKey(name);
         String id = vendorIdByNameKey.get(key);
         return Optional.ofNullable(id);
     }
 
+    /**
+     * Reads a vendor given either as an ID or as a name.
+     * @param token a four-digit hex vendor ID or a vendor name
+     * @return the vendor ID in lowercase hex, if the token is an ID or a known name
+     */
     public Optional<String> canonicalVendorId(String token) {
         if (token == null || token.isBlank()) {
             return Optional.empty();
@@ -210,22 +240,47 @@ public final class PciIdsRegistry {
         return vendorIdFromName(trimmed).map(id -> HexNormalizer.normalize(id, 2));
     }
 
+    /**
+     * Looks up a device ID by its vendor and name.
+     * @param vendorId the vendor ID in hex
+     * @param name the device name, compared by {@link #normalizeNameKey(String)}
+     * @return the device ID in lowercase hex, if the name is known for the vendor
+     */
     public Optional<String> deviceIdFromVendorAndName(String vendorId, String name) {
         if (vendorId == null) return Optional.empty();
         String id = deviceIdByVendorAndNameKey.get(key(vendorId.toLowerCase(Locale.ROOT), normalizeNameKey(name)));
         return Optional.ofNullable(id);
     }
 
+    /**
+     * Looks up a vendor's name.
+     * @param id the vendor ID in hex
+     * @return the vendor's name, if the ID is known
+     */
     public Optional<String> vendorName(String id) {
         return Optional.ofNullable(vendorNameById.get(id == null ? null : id.toLowerCase(Locale.ROOT)));
     }
 
+    /**
+     * Looks up a device's name.
+     * @param vendorId the vendor ID in hex
+     * @param deviceId the device ID in hex
+     * @return the device's name, if the IDs are known
+     */
     public Optional<String> deviceName(String vendorId, String deviceId) {
         if (vendorId == null || deviceId == null) return Optional.empty();
         String deviceKey = key(vendorId.toLowerCase(Locale.ROOT), deviceId.toLowerCase(Locale.ROOT));
         return Optional.ofNullable(deviceNameById.get(deviceKey));
     }
 
+    /**
+     * Looks up a subsystem's name.
+     * @param vendorId the vendor ID in hex
+     * @param deviceId the device ID in hex
+     * @param subsysVendorId the subsystem vendor ID in hex
+     * @param subsysDeviceId the subsystem device ID in hex
+     * @return the subsystem's name, if the IDs are known
+     */
     public Optional<String> subsystemName(String vendorId, String deviceId, String subsysVendorId, String subsysDeviceId) {
         if (vendorId == null || deviceId == null || subsysVendorId == null || subsysDeviceId == null) {
             return Optional.empty();

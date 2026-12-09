@@ -37,6 +37,13 @@ import picocli.CommandLine.Option;
  */
 @Command(name = "certgen", mixinStandardHelpOptions = true, description = "Generate Platform Certificate data")
 public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
+
+    /**
+     * Creates the command; picocli sets its options from the command line.
+     */
+    public CertGenCmd() {
+    }
+
     @Mixin
     private CommonOptions common;
     @Mixin

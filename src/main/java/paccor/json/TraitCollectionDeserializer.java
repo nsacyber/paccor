@@ -13,7 +13,17 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
 
+/**
+ * Reads a list of traits.
+ */
 public class TraitCollectionDeserializer extends ValueDeserializer<TraitCollection> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public TraitCollectionDeserializer() {
+    }
+
     @Override
     public TraitCollection deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         return Optional.ofNullable(context.readTree(p))

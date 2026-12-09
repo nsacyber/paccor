@@ -4,11 +4,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -28,14 +26,12 @@ import org.bouncycastle.asn1.DERTaggedObject;
  *      hasComponents [0] BOOLEAN DEFAULT TRUE OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class OriginComposition extends ASN1Object {
     private static final int MIN_SEQUENCE_SIZE = 1;
@@ -48,6 +44,24 @@ public class OriginComposition extends ASN1Object {
     @NonNull
     @NotNull
     private final ASN1Boolean hasComponents = ASN1Boolean.TRUE; // default = true, optional, tagged 0
+
+    /**
+     * Creates a new OriginComposition.
+     * @param location the location
+     * @param hasComponents default = true, optional, tagged 0
+     */
+    public OriginComposition(@NonNull EntityGeoLocation location, @NonNull ASN1Boolean hasComponents) {
+        this.location = location;
+        this.hasComponents = hasComponents;
+    }
+
+    /**
+     * Creates a new OriginComposition with only its defaults set. Use {@code builder()} to make one with values.
+     */
+    public OriginComposition() {
+        this.location = null;
+        this.hasComponents = ASN1Boolean.TRUE;
+    }
 
     /**
      * Attempts to cast the provided object.

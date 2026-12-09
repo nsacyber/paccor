@@ -43,6 +43,13 @@ import org.bouncycastle.asn1.DERUTF8String;
  */
 @Log
 public final class ASN1Utils {
+
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private ASN1Utils() {
+    }
+
     /**
      * Given a list of ASN1Objects, put all elements into an ASN1 vector.
      * @param list List of ASN1Encodable objects, usually ASN1Objects

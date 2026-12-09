@@ -56,31 +56,62 @@ public final class AlgorithmSupport {
         return SignatureFamily.of(oid).filter(family::equals).isPresent();
     }
 
+    /**
+     * Whether an OID is an ECDSA signature algorithm.
+     * @param oid a signature algorithm OID
+     * @return true for ECDSA
+     */
     public static boolean isEcdsa(ASN1ObjectIdentifier oid) {
         return inFamily(oid, SignatureFamily.ECDSA);
     }
 
+    /**
+     * Whether an OID is an ML-DSA signature algorithm (FIPS 204).
+     * @param oid a signature algorithm OID
+     * @return true for ML-DSA-44, ML-DSA-65 and ML-DSA-87
+     */
     public static boolean isMlDsa(ASN1ObjectIdentifier oid) {
         return inFamily(oid, SignatureFamily.ML_DSA);
     }
 
+    /**
+     * Whether an OID is a HashML-DSA signature algorithm (FIPS 204).
+     * @param oid a signature algorithm OID
+     * @return true for HashML-DSA
+     */
     public static boolean isHashMlDsa(ASN1ObjectIdentifier oid) {
         return inFamily(oid, SignatureFamily.HASH_ML_DSA);
     }
 
+    /**
+     * Whether an OID is an RSASSA-PKCS1-v1_5 signature algorithm.
+     * @param oid a signature algorithm OID
+     * @return true for RSASSA-PKCS1-v1_5
+     */
     public static boolean isRsaPkcs1(ASN1ObjectIdentifier oid) {
         return inFamily(oid, SignatureFamily.RSA_PKCS1);
     }
 
+    /**
+     * Whether an OID is RSASSA-PSS (id-RSASSA-PSS, RFC 4055).
+     * @param oid a signature algorithm OID
+     * @return true for RSASSA-PSS
+     */
     public static boolean isRsaPss(ASN1ObjectIdentifier oid) {
         return inFamily(oid, SignatureFamily.RSA_PSS);
     }
 
+    /**
+     * Whether an OID is Ed25519 (id-Ed25519, RFC 8410).
+     * @param oid a signature algorithm OID
+     * @return true for Ed25519
+     */
     public static boolean isEd25519(ASN1ObjectIdentifier oid) {
         return inFamily(oid, SignatureFamily.ED25519);
     }
 
     /**
+     * Whether an OID is a hash algorithm paccor knows.
      * @param oid an algorithm OID
      * @return true if paccor knows it as a hash algorithm
      */
@@ -89,6 +120,7 @@ public final class AlgorithmSupport {
     }
 
     /**
+     * Whether two algorithm identifiers are the same algorithm.
      * @param a an algorithm
      * @param b another algorithm
      * @return true if both have the same OID and the same parameters, treating absent and NULL parameters alike
@@ -188,6 +220,7 @@ public final class AlgorithmSupport {
     }
 
     /**
+     * The JCA name of a signature algorithm.
      * @param algId The algorithm identifier
      * @return The JCA signature algorithm name
      * @throws UnsupportedAlgorithmException If the algorithm is not supported
@@ -199,6 +232,7 @@ public final class AlgorithmSupport {
     }
 
     /**
+     * A signature algorithm's name for messages.
      * @param algId a signature algorithm, or null
      * @return its JCA name, its OID when paccor does not know it, or null
      */
@@ -211,8 +245,10 @@ public final class AlgorithmSupport {
     }
 
     /**
+     * The JCA name of a hash algorithm.
      * @param oid The hash algorithm OID
      * @return The JCA hash algorithm name
+     * @throws InvalidAlgorithmParameterException if paccor does not support the hash
      */
     public static String jcaHashName(ASN1ObjectIdentifier oid) throws InvalidAlgorithmParameterException {
         return HashAlgorithm.fromOid(oid)
@@ -221,6 +257,7 @@ public final class AlgorithmSupport {
     }
 
     /**
+     * Hashes bytes with the given algorithm.
      * @param bytes The bytes to hash
      * @param oid The hash algorithm OID
      * @return The digest
@@ -235,8 +272,10 @@ public final class AlgorithmSupport {
     }
 
     /**
+     * The MGF1 parameters that use a hash, for RSASSA-PSS.
      * @param jcaHashName The JCA hash name
      * @return The MGF1ParameterSpec for the given hash name
+     * @throws InvalidAlgorithmParameterException if paccor does not support the hash
      */
     public static MGF1ParameterSpec mgf1ParameterSpec(String jcaHashName) throws InvalidAlgorithmParameterException {
         return HashAlgorithm.fromJcaName(jcaHashName)
@@ -281,6 +320,15 @@ public final class AlgorithmSupport {
         }
     }
 
+    /**
+     * Signs with a JCA private key, such as one from a PKCS #12 file or a PKCS #11 token.
+     * @param tbs the bytes to sign
+     * @param algId the signature algorithm, with its parameters
+     * @param key the private key
+     * @return the signature, DER-encoded for ECDSA
+     * @throws GeneralSecurityException if the provider cannot sign
+     * @throws PaccorException if paccor does not support the algorithm
+     */
     public static byte[] signWithJca(byte[] tbs, AlgorithmIdentifier algId, PrivateKey key)
             throws GeneralSecurityException, PaccorException {
         Signature signature = Signature.getInstance(jcaSignatureName(algId));
@@ -290,6 +338,14 @@ public final class AlgorithmSupport {
         return signature.sign();
     }
 
+    /**
+     * Signs with BouncyCastle's lightweight API, which also covers ML-DSA.
+     * @param tbs the bytes to sign
+     * @param algId the signature algorithm, with its parameters
+     * @param pki the private key
+     * @return the signature
+     * @throws PaccorException if the key or algorithm cannot be used, or signing fails
+     */
     public static byte[] signWithBc(byte[] tbs, AlgorithmIdentifier algId, PrivateKeyInfo pki) throws PaccorException {
         AlgorithmIdentifier digAlg = new DefaultDigestAlgorithmIdentifierFinder().find(algId);
         try {
@@ -304,6 +360,12 @@ public final class AlgorithmSupport {
         }
     }
 
+    /**
+     * Sets the RSASSA-PSS parameters of a JCA signature from the algorithm identifier; other algorithms are left alone.
+     * @param s the signature, before it is initialized for signing or verification
+     * @param algId the signature algorithm
+     * @throws InvalidAlgorithmParameterException if the PSS parameters use a hash paccor does not support
+     */
     public static void maybeInitPss(Signature s, AlgorithmIdentifier algId) throws InvalidAlgorithmParameterException {
         if (isRsaPss(algId.getAlgorithm())) {
             RSASSAPSSparams p = RSASSAPSSparams.getInstance(algId.getParameters());

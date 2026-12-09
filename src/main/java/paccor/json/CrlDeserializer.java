@@ -7,7 +7,17 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
 
+/**
+ * Reads the CRL Distribution Points extension from extensions JSON.
+ */
 public class CrlDeserializer extends ValueDeserializer<CRLDistPoint> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public CrlDeserializer() {
+    }
+
     @Override
     public CRLDistPoint deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

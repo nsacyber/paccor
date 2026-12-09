@@ -9,6 +9,13 @@ import picocli.CommandLine;
  * Picocli converter for BigInteger.
  */
 public class BigIntegerConverter implements CommandLine.ITypeConverter<BigInteger> {
+
+    /**
+     * Creates the converter.
+     */
+    public BigIntegerConverter() {
+    }
+
     @Override
     public BigInteger convert(String value) {
         try {

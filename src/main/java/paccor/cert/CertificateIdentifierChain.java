@@ -13,11 +13,18 @@ import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 
-/** Builds and deduplicates chains of CertificateIdentifierTrait entries. */
+/**
+ * Builds and deduplicates chains of CertificateIdentifierTrait entries.
+ */
 public final class CertificateIdentifierChain {
     private CertificateIdentifierChain() {}
 
-    /** Append a certificate and optionally its embedded identifier chain. */
+    /**
+     * Append a certificate and optionally its embedded identifier chain.
+     * @param model the model whose previous platform certificates are extended
+     * @param certificate the certificate to append
+     * @param includeEmbeddedChain whether to also append the previous platform certificates the certificate itself lists
+     */
     public static void append(
             PlatformCertificateInformationModel model,
             PlatformCertificate certificate,

@@ -10,12 +10,19 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.json.JsonMapper;
 
+/**
+ * The Jackson object mappers paccor reads and writes JSON with.
+ */
 public final class ObjectMapperFactory {
     private static final ThreadLocal<ObjectMapper> MAPPER =
             ThreadLocal.withInitial(ObjectMapperFactory::create);
 
     private ObjectMapperFactory() {}
 
+    /**
+     * Creates a mapper with paccor's ASN.1 module that accepts a single value where an array is expected.
+     * @return a new mapper
+     */
     public static final ObjectMapper create() {
         return JsonMapper.builder()
                 .enable(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
@@ -23,14 +30,32 @@ public final class ObjectMapperFactory {
                 .build();
     }
 
+    /**
+     * The mapper of the current thread.
+     * @return the mapper
+     */
     public static ObjectMapper get() {
         return MAPPER.get();
     }
 
+    /**
+     * Converts a JSON tree to a type.
+     * @param <T> the type
+     * @param node the tree
+     * @param type the type's class
+     * @return the value
+     */
     public static final <T> T fromJsonNode(JsonNode node, Class<T> type) {
         return get().convertValue(node, type);
     }
 
+    /**
+     * Converts a JSON tree to a type, without throwing.
+     * @param <T> the type
+     * @param node the tree
+     * @param type the type's class
+     * @return the value, or null if it cannot be converted
+     */
     public static final <T> T fromJsonNodeSafe(JsonNode node, Class<T> type) {
         try {
             return fromJsonNode(node, type);
@@ -39,6 +64,14 @@ public final class ObjectMapperFactory {
         }
     }
 
+    /**
+     * Reads JSON text. A plain mapper is tried when paccor's mapper fails.
+     * @param <T> the type
+     * @param json the text
+     * @param type the type's class
+     * @return the value
+     * @throws JsonException if neither mapper can read it
+     */
     public static final <T> T fromJson(String json, Class<T> type) throws JsonException {
         return withOrWithoutModule(om -> {
             try {
@@ -49,6 +82,14 @@ public final class ObjectMapperFactory {
         });
     }
 
+    /**
+     * Reads a JSON file. A plain mapper is tried when paccor's mapper fails.
+     * @param <T> the type
+     * @param jsonFile the file
+     * @param type the type's class
+     * @return the value
+     * @throws JsonException if neither mapper can read it
+     */
     public static final <T> T fromJson(File jsonFile, Class<T> type) throws JsonException {
         return withOrWithoutModule(om -> {
                 try {
@@ -59,6 +100,13 @@ public final class ObjectMapperFactory {
             });
     }
 
+    /**
+     * Reads JSON text, without throwing.
+     * @param <T> the type
+     * @param json the text
+     * @param type the type's class
+     * @return the value, or null if it cannot be read
+     */
     public static final <T> T fromJsonSafe(String json, Class<T> type) {
         T result = null;
         try {
@@ -69,6 +117,13 @@ public final class ObjectMapperFactory {
         return result;
     }
 
+    /**
+     * Reads a JSON file, without throwing.
+     * @param <T> the type
+     * @param jsonFile the file
+     * @param type the type's class
+     * @return the value, or null if it cannot be read
+     */
     public static final <T> T fromJsonSafe(File jsonFile, Class<T> type) {
         T result = null;
         try {
@@ -108,6 +163,12 @@ public final class ObjectMapperFactory {
         return read.read(new ObjectMapper());
     }
 
+    /**
+     * Writes a value as indented JSON.
+     * @param f the file
+     * @param obj the value
+     * @throws JsonException if the value cannot be written
+     */
     public static final void write(File f, Object obj) throws JsonException {
         try {
             ObjectWriter om = ObjectMapperFactory.get().writerWithDefaultPrettyPrinter();

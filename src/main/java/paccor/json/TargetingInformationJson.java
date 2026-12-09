@@ -19,9 +19,17 @@ import paccor.io.EncodedObjectReader;
 import paccor.tcg.credential.ASN1Utils;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the Targeting Information extension (RFC 5755) from extensions JSON.
+ */
 public final class TargetingInformationJson {
     private TargetingInformationJson() {}
 
+    /**
+     * Reads the targets.
+     * @param root the JSON, possibly null
+     * @return the extension value
+     */
     public static TargetInformation read(JsonNode root) {
         List<Target> elements = new ArrayList<>();
         if (root != null && root.isArray()) {

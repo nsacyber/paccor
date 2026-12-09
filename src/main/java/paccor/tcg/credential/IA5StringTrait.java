@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1IA5String;
 import org.bouncycastle.asn1.ASN1Sequence;
@@ -15,9 +14,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class IA5StringTrait extends Trait<ASN1IA5String, IA5StringTrait> {
+    /**
+     * Creates a new IA5StringTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public IA5StringTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -69,5 +73,11 @@ public class IA5StringTrait extends Trait<ASN1IA5String, IA5StringTrait> {
      * @param <B> Builder type
      */
     public static abstract class IA5StringTraitBuilder<C extends IA5StringTrait, B extends IA5StringTraitBuilder<C, B>> extends TraitBuilder<ASN1IA5String, IA5StringTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected IA5StringTraitBuilder() {
+        }
     }
 }

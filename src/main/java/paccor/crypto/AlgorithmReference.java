@@ -20,9 +20,13 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 @JsonDeserialize(using = AlgorithmReferenceDeserializer.class)
 public sealed interface AlgorithmReference {
     /**
+     * An algorithm given by name: a registered name, a profile ID, a JCA name, or a dotted OID.
      * @param name an algorithm name or an OID
      */
     record Named(String name) implements AlgorithmReference {
+        /**
+         * Trims the name.
+         */
         public Named {
             name = Objects.requireNonNull(name, "name").trim();
         }
@@ -40,6 +44,9 @@ public sealed interface AlgorithmReference {
      * @param value the registry's value
      */
     record Registered(AlgorithmRegistry registry, int value) implements AlgorithmReference {
+        /**
+         * Checks that the registry is given.
+         */
         public Registered {
             Objects.requireNonNull(registry, "registry");
         }
@@ -51,6 +58,7 @@ public sealed interface AlgorithmReference {
     }
 
     /**
+     * Reads an algorithm reference from its command-line or JSON text form.
      * @param text a name, an OID, or an AlgorithmId JSON object
      * @return the reference
      * @throws IllegalArgumentException if the text is empty or an AlgorithmId object is malformed

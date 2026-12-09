@@ -10,11 +10,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Resolves repeatable file and glob command-line arguments. */
+/**
+ * Resolves repeatable file and glob command-line arguments.
+ */
 public final class GlobFileResolver {
     private GlobFileResolver() {
     }
 
+    /**
+     * Resolves file arguments: each is a file path, or a glob such as {@code certs/*.pem}.
+     * @param specifications the arguments, possibly null
+     * @return the files, without repeats; empty for null
+     */
     public static List<File> resolve(List<String> specifications) {
         if (specifications == null) return List.of();
         return specifications.stream()

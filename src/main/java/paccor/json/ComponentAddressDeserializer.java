@@ -18,6 +18,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom deserializer for the {@code ComponentAddress} class.
  */
 public class ComponentAddressDeserializer extends ValueDeserializer<ComponentAddress> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public ComponentAddressDeserializer() {
+    }
+
     @Override
     public ComponentAddress deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

@@ -88,6 +88,12 @@ abstract class CertificateBackedTraitMapDeserializer extends ValueDeserializer<T
         }
     }
 
+    /**
+     * The trait map to return, keeping the certificates that were read.
+     * @param builder the traits read
+     * @param referenceObjects the certificates read from files
+     * @return the trait map
+     */
     protected TraitMap buildResolvedCollection(
             TraitMap.TraitMapBuilder builder,
             List<CertificateReference> referenceObjects) {
@@ -96,11 +102,26 @@ abstract class CertificateBackedTraitMapDeserializer extends ValueDeserializer<T
                 referenceObjects);
     }
 
+    /**
+     * Checks a certificate read from a file before it is used. Does nothing by default.
+     * @param file the file
+     * @param certificate the certificate read from it
+     * @param node the JSON entry that named the file
+     * @throws JacksonException if the certificate cannot be used here
+     */
     protected void validateCertificate(
             File file,
             PlatformCertificate certificate,
             JsonNode node) throws JacksonException {}
 
+    /**
+     * A reference to a certificate read from a file.
+     * @param file the file
+     * @param certificate the certificate read from it
+     * @param node the JSON entry that named the file
+     * @return the reference
+     * @throws JacksonException if no reference can be made
+     */
     protected CertificateReference toReference(
             File file,
             PlatformCertificate certificate,

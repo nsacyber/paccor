@@ -12,6 +12,9 @@ import paccor.tcg.credential.PlatformConfigurationV3;
  * @param issues why previous certificates were rejected or why the chain could not be applied
  */
 public record MaterializationResult(Optional<PlatformConfigurationV3> configuration, List<String> issues) {
+    /**
+     * Copies the issues and flattens a nested optional, so the result cannot change after it is made.
+     */
     public MaterializationResult {
         configuration = Optional.ofNullable(configuration).flatMap(value -> value);
         issues = List.copyOf(Optional.ofNullable(issues).orElse(List.of()));

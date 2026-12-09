@@ -16,6 +16,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom {@code ValueDeserializer} for the {@code AlgorithmIdentifier} class.
  */
 public class AlgorithmIdentifierDeserializer extends ValueDeserializer<AlgorithmIdentifier> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public AlgorithmIdentifierDeserializer() {
+    }
+
     @Override
     public AlgorithmIdentifier deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

@@ -9,6 +9,13 @@ import picocli.CommandLine;
  * Picocli converter for AlgorithmPolicy.
  */
 public class AlgorithmPolicyConverter implements CommandLine.ITypeConverter<AlgorithmPolicy> {
+
+    /**
+     * Creates the converter.
+     */
+    public AlgorithmPolicyConverter() {
+    }
+
     @Override
     public AlgorithmPolicy convert(String value) {
         return Arrays.stream(AlgorithmPolicy.values())

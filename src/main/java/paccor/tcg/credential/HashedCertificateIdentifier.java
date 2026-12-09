@@ -9,11 +9,9 @@ import java.util.List;
 import paccor.crypto.HashAlgorithm;
 import paccor.json.AlgorithmIdentifierDeserializer;
 import paccor.json.schema.ComponentSchema;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -36,14 +34,12 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  *      hashOverSignatureValue OCTET STRING }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 public class HashedCertificateIdentifier extends ASN1Object {
     private static final int SEQUENCE_SIZE = 2;
 
@@ -58,6 +54,26 @@ public class HashedCertificateIdentifier extends ASN1Object {
     @NonNull
     @NotNull
     private final ASN1OctetString hashOverSignatureValue;
+
+    /**
+     * Creates a new HashedCertificateIdentifier.
+     * @param hashAlgorithm the hash algorithm
+     * @param hashOverSignatureValue the hash over signature value
+     */
+    public HashedCertificateIdentifier(
+            @NonNull AlgorithmIdentifier hashAlgorithm,
+            @NonNull ASN1OctetString hashOverSignatureValue) {
+        this.hashAlgorithm = hashAlgorithm;
+        this.hashOverSignatureValue = hashOverSignatureValue;
+    }
+
+    /**
+     * Creates a new HashedCertificateIdentifier with no fields set. Use {@code builder()} to make one with values.
+     */
+    public HashedCertificateIdentifier() {
+        this.hashAlgorithm = null;
+        this.hashOverSignatureValue = null;
+    }
 
     /**
      * Attempts to cast the provided object.
@@ -94,15 +110,27 @@ public class HashedCertificateIdentifier extends ASN1Object {
         return builder.build();
     }
 
+    /**
+     * The identifier of an attribute certificate: SHA-384 over its signature value.
+     * @param ac the certificate
+     * @return the identifier
+     */
     public static final HashedCertificateIdentifier fromAC(X509AttributeCertificateHolder ac) {
         return overSignature(ac.getSignature());
     }
 
+    /**
+     * The identifier of a public key certificate: SHA-384 over its signature value.
+     * @param pkc the certificate
+     * @return the identifier
+     */
     public static final HashedCertificateIdentifier fromPKC(X509CertificateHolder pkc) {
         return overSignature(pkc.getSignature());
     }
 
-    /** SHA-384 over a certificate's signature value. */
+    /**
+     * SHA-384 over a certificate's signature value.
+     */
     private static HashedCertificateIdentifier overSignature(byte[] signature) {
         return HashedCertificateIdentifier.builder()
                 .hashAlgorithm(HashAlgorithm.SHA384.identifier())

@@ -12,7 +12,18 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
 
+/**
+ * Reads a Key Usage extension from JSON: an integer bit mask, a hex string, a key usage name such as
+ * {@code digitalSignature}, or an array of these.
+ */
 public class KeyUsageDeserializer extends ValueDeserializer<KeyUsage> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public KeyUsageDeserializer() {
+    }
+
     private static final Map<String, Integer> NAME_TO_BIT = Map.of(
             "digitalsignature", KeyUsage.digitalSignature,
             "nonrepudiation", KeyUsage.nonRepudiation,

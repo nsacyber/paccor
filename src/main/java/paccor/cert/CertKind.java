@@ -6,12 +6,17 @@ import paccor.io.PemType;
  * Represents the kind of certificate.
  */
 public enum CertKind {
-    /** Attribute Certificate */
+    /**
+     * Attribute Certificate
+     */
     AC,
-    /** Public Key Certificate */
+    /**
+     * Public Key Certificate
+     */
     PKC;
 
     /**
+     * The PEM type of this kind of certificate.
      * @return the PEM type certificates of this kind are written as
      */
     public PemType pemType() {

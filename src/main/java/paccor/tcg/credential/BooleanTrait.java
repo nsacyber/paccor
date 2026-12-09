@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Boolean;
 import org.bouncycastle.asn1.ASN1Sequence;
@@ -15,9 +14,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class BooleanTrait extends Trait<ASN1Boolean, BooleanTrait> {
+    /**
+     * Creates a new BooleanTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public BooleanTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -70,5 +74,11 @@ public class BooleanTrait extends Trait<ASN1Boolean, BooleanTrait> {
      * @param <B> Builder type
      */
     public static abstract class BooleanTraitBuilder<C extends BooleanTrait, B extends BooleanTraitBuilder<C, B>> extends TraitBuilder<ASN1Boolean, BooleanTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected BooleanTraitBuilder() {
+        }
     }
 }

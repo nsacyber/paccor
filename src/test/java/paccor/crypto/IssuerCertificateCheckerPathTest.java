@@ -157,7 +157,9 @@ class IssuerCertificateCheckerPathTest {
         return EncodedObjectReader.certificate(RESOURCES.resolve("TestCA.mldsa65.cert.example.pem").toFile()).orElseThrow();
     }
 
-    /** Issues a certificate carrying the anchor's key, signed with the anchor's key, so any of them verifies the others. */
+    /**
+     * Issues a certificate carrying the anchor's key, signed with the anchor's key, so any of them verifies the others.
+     */
     private static X509CertificateHolder issue(X509CertificateHolder issuer, String subject, Date notBefore, Date notAfter,
                                                boolean ca, Extension... extensions) throws Exception {
         PrivateKeyInfo privateKey = EncodedObjectReader.privateKey(RESOURCES.resolve("TestCA.mldsa65.private.example.pem").toFile()).orElseThrow();

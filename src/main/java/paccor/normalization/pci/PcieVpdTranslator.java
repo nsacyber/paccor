@@ -21,6 +21,13 @@ import paccor.tcg.credential.TCGObjectIdentifier;
  * {@link PciFieldTranslator} to also normalize the hex identifiers.
  */
 public final class PcieVpdTranslator implements TraitValueTranslator {
+
+    /**
+     * Creates the translator.
+     */
+    public PcieVpdTranslator() {
+    }
+
     @Override
     public boolean supports(ASN1ObjectIdentifier traitId,
                             ASN1ObjectIdentifier traitCategory,

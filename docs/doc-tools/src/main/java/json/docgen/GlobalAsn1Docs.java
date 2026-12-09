@@ -16,6 +16,11 @@ public record GlobalAsn1Docs(String title,
                              List<String> acceptedFormats,
                              List<String> examples) {
 
+    /**
+     * Documentation with no accepted formats or examples.
+     * @param title human-readable title
+     * @param description prose description
+     */
     public GlobalAsn1Docs(String title, String description) {
         this(title, description, List.of(), List.of());
     }

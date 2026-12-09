@@ -21,10 +21,8 @@ import paccor.json.AttributesJsonHelper;
 import paccor.json.HardwareManifestJsonHelper;
 import paccor.json.ObjectMapperFactory;
 import paccor.json.ResolvedCertificateReferenceMap;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
-import lombok.NoArgsConstructor;
 import lombok.Singular;
 import lombok.extern.java.Log;
 import paccor.normalization.PlatformConfigurationNormalizer;
@@ -47,10 +45,8 @@ import paccor.tcg.credential.TraitMap;
  * Canonical platform certificate information model.
  * Stores certificate envelope data plus the canonical TCG ASN.1-backed objects used for generation and validation.
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @Data
-@NoArgsConstructor
 @Log
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class PlatformCertificateInformationModel {
@@ -95,6 +91,140 @@ public class PlatformCertificateInformationModel {
     @Singular
     private Map<String, ExtensionInfo> extraExtensions;
 
+    /**
+     * Creates a new PlatformCertificateInformationModel.
+     * @param certSerialNumber the cert serial number
+     * @param notBefore the not before
+     * @param notAfter the not after
+     * @param isDelta the is delta
+     * @param holder the holder
+     * @param issuer the issuer
+     * @param subject the subject
+     * @param tcgPlatformSpecification the TCG platform specification
+     * @param tcgCredentialSpecification the TCG credential specification
+     * @param tbbSecurityAssertions the TBB security assertions
+     * @param tcpaSpecificationVersion the TCPA specification version
+     * @param tpmManufacturer the TPM manufacturer
+     * @param tpmModel the TPM model
+     * @param tpmVersion the TPM version
+     * @param tpmSpecification the TPM specification
+     * @param tpmSecurityAssertions the TPM security assertions
+     * @param tcgCredentialType the TCG credential type
+     * @param previousPlatformCertificates the previous platform certificates
+     * @param previousPlatformCertificateObjects the previous platform certificate objects
+     * @param cryptographicAnchors the cryptographic anchors
+     * @param cryptographicAnchorObjects the cryptographic anchor objects
+     * @param platformOwnership the platform ownership
+     * @param manufacturingAssertions the manufacturing assertions
+     * @param platformConfiguration the platform configuration
+     * @param platformTraits the platform traits
+     * @param platformConfigUri the platform config URI
+     * @param componentIdentifiersUri the component identifiers URI
+     * @param platformPropertiesUri the platform properties URI
+     * @param subjectAlternativeName the subject alternative name
+     * @param authorityKeyIdentifier the authority key identifier
+     * @param certificatePolicies the certificate policies
+     * @param keyUsage the key usage
+     * @param extendedKeyUsage the extended key usage
+     * @param targetingInformation the targeting information
+     * @param subjectKeyIdentifier the subject key identifier
+     * @param basicConstraints the basic constraints
+     * @param crlDistributionPoints the CRL distribution points
+     * @param authorityInfoAccess the authority info access
+     * @param extraExtensions the extra extensions
+     */
+    public PlatformCertificateInformationModel(
+            BigInteger certSerialNumber,
+            Date notBefore,
+            Date notAfter,
+            Boolean isDelta,
+            HolderInfo holder,
+            NameInfo issuer,
+            SubjectInfo subject,
+            TCGPlatformSpecification tcgPlatformSpecification,
+            TCGSpecificationVersion tcgCredentialSpecification,
+            TBBSecurityAssertions tbbSecurityAssertions,
+            TCPASpecVersion tcpaSpecificationVersion,
+            String tpmManufacturer,
+            String tpmModel,
+            String tpmVersion,
+            TPMSpecification tpmSpecification,
+            TPMSecurityAssertions tpmSecurityAssertions,
+            TCGCredentialType tcgCredentialType,
+            TraitMap previousPlatformCertificates,
+            List<CertificateReference> previousPlatformCertificateObjects,
+            TraitMap cryptographicAnchors,
+            List<CertificateReference> cryptographicAnchorObjects,
+            TraitMap platformOwnership,
+            TraitMap manufacturingAssertions,
+            PlatformConfigurationV3 platformConfiguration,
+            TraitMap platformTraits,
+            String platformConfigUri,
+            String componentIdentifiersUri,
+            String platformPropertiesUri,
+            ExtensionInfo subjectAlternativeName,
+            ExtensionInfo authorityKeyIdentifier,
+            ExtensionInfo certificatePolicies,
+            ExtensionInfo keyUsage,
+            ExtensionInfo extendedKeyUsage,
+            ExtensionInfo targetingInformation,
+            ExtensionInfo subjectKeyIdentifier,
+            ExtensionInfo basicConstraints,
+            ExtensionInfo crlDistributionPoints,
+            ExtensionInfo authorityInfoAccess,
+            Map<String, ExtensionInfo> extraExtensions) {
+        this.certSerialNumber = certSerialNumber;
+        this.notBefore = notBefore;
+        this.notAfter = notAfter;
+        this.isDelta = isDelta;
+        this.holder = holder;
+        this.issuer = issuer;
+        this.subject = subject;
+        this.tcgPlatformSpecification = tcgPlatformSpecification;
+        this.tcgCredentialSpecification = tcgCredentialSpecification;
+        this.tbbSecurityAssertions = tbbSecurityAssertions;
+        this.tcpaSpecificationVersion = tcpaSpecificationVersion;
+        this.tpmManufacturer = tpmManufacturer;
+        this.tpmModel = tpmModel;
+        this.tpmVersion = tpmVersion;
+        this.tpmSpecification = tpmSpecification;
+        this.tpmSecurityAssertions = tpmSecurityAssertions;
+        this.tcgCredentialType = tcgCredentialType;
+        this.previousPlatformCertificates = previousPlatformCertificates;
+        this.previousPlatformCertificateObjects = previousPlatformCertificateObjects;
+        this.cryptographicAnchors = cryptographicAnchors;
+        this.cryptographicAnchorObjects = cryptographicAnchorObjects;
+        this.platformOwnership = platformOwnership;
+        this.manufacturingAssertions = manufacturingAssertions;
+        this.platformConfiguration = platformConfiguration;
+        this.platformTraits = platformTraits;
+        this.platformConfigUri = platformConfigUri;
+        this.componentIdentifiersUri = componentIdentifiersUri;
+        this.platformPropertiesUri = platformPropertiesUri;
+        this.subjectAlternativeName = subjectAlternativeName;
+        this.authorityKeyIdentifier = authorityKeyIdentifier;
+        this.certificatePolicies = certificatePolicies;
+        this.keyUsage = keyUsage;
+        this.extendedKeyUsage = extendedKeyUsage;
+        this.targetingInformation = targetingInformation;
+        this.subjectKeyIdentifier = subjectKeyIdentifier;
+        this.basicConstraints = basicConstraints;
+        this.crlDistributionPoints = crlDistributionPoints;
+        this.authorityInfoAccess = authorityInfoAccess;
+        this.extraExtensions = extraExtensions;
+    }
+
+    /**
+     * Creates a new PlatformCertificateInformationModel with no fields set. Use {@code builder()} to make one with values.
+     */
+    public PlatformCertificateInformationModel() {
+    }
+
+    /**
+     * Describes the subject for display: the subject name of a public key certificate, or the holder of an attribute
+     * certificate.
+     * @return the description; {@code unknown} if there is neither
+     */
     public String describeSubject() {
         if (subject != null) {
             return subject.describe();
@@ -105,22 +235,42 @@ public class PlatformCertificateInformationModel {
         return "unknown";
     }
 
+    /**
+     * Describes the issuer for display.
+     * @return the issuer name; {@code unknown} if there is none
+     */
     public String describeIssuer() {
         return issuer != null ? issuer.describe() : "unknown";
     }
 
+    /**
+     * Describes the TCG credential specification for display.
+     * @return the specification version; {@code missing} if there is none
+     */
     public String describeCredSpec() {
         return tcgCredentialSpecification != null ? tcgCredentialSpecification.describe() : "missing";
     }
 
+    /**
+     * The platform's identifying traits.
+     * @return the traits, or null if there are none
+     */
     public TraitMap getPlatformTraits() {
         return platformTraits == null || platformTraits.isEmpty() ? null : platformTraits;
     }
 
+    /**
+     * Sets the platform's identifying traits.
+     * @param platformTraits the traits; null or empty clears them
+     */
     public void setPlatformTraits(TraitMap platformTraits) {
         this.platformTraits = platformTraits == null || platformTraits.isEmpty() ? null : platformTraits;
     }
 
+    /**
+     * Applies the attributes of an attributes JSON file; attributes the file does not give are kept.
+     * @param attr the attributes, possibly null
+     */
     public void applyAttributes(AttributesJsonHelper attr) {
         if (attr == null) return;
         if (attr.tCGPlatformSpecification() != null) {
@@ -171,6 +321,10 @@ public class PlatformCertificateInformationModel {
         }
     }
 
+    /**
+     * Applies a hardware manifest (components JSON file): the subject alternative name and the platform configuration.
+     * @param hw the manifest, possibly null
+     */
     public void applyHardwareManifest(HardwareManifestJsonHelper hw) {
         if (hw == null) {
             return;
@@ -215,6 +369,10 @@ public class PlatformCertificateInformationModel {
         return this.extraExtensions;
     }
 
+    /**
+     * Applies a version 1 platform configuration, keeping it in canonical form.
+     * @param configuration the configuration
+     */
     public void applyV1Config(PlatformConfiguration configuration) {
         this.platformConfiguration = PlatformConfigurationNormalizer.canonicalize(configuration);
         if (configuration.getPlatformPropertiesUri() != null) {
@@ -222,6 +380,10 @@ public class PlatformCertificateInformationModel {
         }
     }
 
+    /**
+     * Applies a version 2 platform configuration, keeping it in canonical form.
+     * @param configuration the configuration
+     */
     public void applyV2Config(PlatformConfigurationV2 configuration) {
         this.platformConfiguration = PlatformConfigurationNormalizer.canonicalize(configuration);
         if (configuration.getComponentIdentifiersUri() != null) {
@@ -232,10 +394,18 @@ public class PlatformCertificateInformationModel {
         }
     }
 
+    /**
+     * Applies a version 3 platform configuration, keeping it in canonical form.
+     * @param configuration the configuration
+     */
     public void applyV3Config(PlatformConfigurationV3 configuration) {
         this.platformConfiguration = PlatformConfigurationNormalizer.canonicalize(configuration);
     }
 
+    /**
+     * The extensions the model holds, by OID: the known extensions first, then any others.
+     * @return the extensions
+     */
     @JsonIgnore
     public Map<String, ExtensionInfo> getExtensions() {
         Map<String, ExtensionInfo> extensions = new LinkedHashMap<>();
@@ -255,6 +425,10 @@ public class PlatformCertificateInformationModel {
         return extensions.isEmpty() ? null : extensions;
     }
 
+    /**
+     * Replaces the extensions.
+     * @param extensions the extensions by OID, possibly null
+     */
     @JsonSetter("extensions")
     public void setExtensions(Map<String, ExtensionInfo> extensions) {
         this.subjectAlternativeName = null;
@@ -275,6 +449,10 @@ public class PlatformCertificateInformationModel {
         extensions.values().forEach(this::putExtension);
     }
 
+    /**
+     * Sets one extension: a known extension in its own field, any other among the extra extensions.
+     * @param extension the extension; ignored if it is null or has no OID
+     */
     public void putExtension(ExtensionInfo extension) {
         if (extension == null || extension.oid() == null || extension.oid().isBlank()) {
             return;
@@ -333,6 +511,11 @@ public class PlatformCertificateInformationModel {
         }
     }
 
+    /**
+     * Builds the information model of a platform certificate.
+     * @param certificate the certificate, possibly null
+     * @return the model; null for null
+     */
     public static PlatformCertificateInformationModel from(PlatformCertificate certificate) {
         if (certificate == null) {
             return null;
