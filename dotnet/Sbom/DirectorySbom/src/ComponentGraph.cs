@@ -7,7 +7,8 @@ namespace DirectorySbom;
 ///     becomes a component linked to that SBOM with a BOM-Link and the SBOM file's digests.</item>
 ///   <item>A <c>.deps.json</c> outside those trees gives the .NET packages an application or plugin loads and the graph
 ///     between them. Each package becomes a component with its purl, its .nupkg digest, and the producer and license
-///     from its .nuspec. Projects built from source with the application are the target's own.</item>
+///     from its .nuspec. Projects built from source with the application are the target's own, except a project
+///     that a NuGet package target depends on as a separate package: it is a package component too.</item>
 ///   <item>Each code file is then accounted for: listed by one of those, matched by digest to a component of a linked
 ///     SBOM, or declared the target's own. Code that is none of these has unknown provenance.</item>
 /// </list>
@@ -37,9 +38,14 @@ internal static class ComponentGraph {
     /// <exception cref="ArgumentException">A linked SBOM or .deps.json cannot be read, or a linked SBOM lists a file with
     /// different digests than the file has.</exception>
     /// <param name="graphSources">.deps.json files read for their dependency graph only, not inventoried (the
-    /// .deps.json a single-file executable was bundled with).</param>
+    /// .deps.json a single-file executable or a library package was built with).</param>
+    /// <param name="packagedProjects">For a NuGet package target: the package IDs its .nuspec depends on. A project the
+    /// .deps.json lists under one of these IDs was built with the target but ships as its own package.</param>
+    /// <param name="localPackages">Directory of packages released alongside the target, read for those packages'
+    /// metadata and digests.</param>
     public static Result Build(IReadOnlyList<InventoryEntry> entries, IReadOnlyDictionary<string, SbomFile> files, string targetRef,
-                               PathPatterns? firstParty, string packagesFolder, IReadOnlyList<InventoryEntry>? graphSources = null) {
+                               PathPatterns? firstParty, string packagesFolder, IReadOnlyList<InventoryEntry>? graphSources = null,
+                               IReadOnlySet<string>? packagedProjects = null, string? localPackages = null) {
         HashSet<string> references = new(StringComparer.Ordinal) { targetRef };
         string Unique(string reference) {
             string candidate = reference;
@@ -69,7 +75,8 @@ internal static class ComponentGraph {
                                           .. graphSources ?? []];
         foreach (InventoryEntry deps in depsFiles) {
             foreach (DepsLibrary library in DepsJson.Read(deps.Path, ReadAll(deps))) {
-                if (!library.IsPackage) {
+                bool separatePackage = library.Type == "project" && packagedProjects?.Contains(library.Name) == true;
+                if (!library.IsPackage && !separatePackage) {
                     ownFiles.UnionWith(library.Files);
                     targetDependencyKeys.UnionWith(library.Dependencies);
                     continue;
@@ -77,8 +84,12 @@ internal static class ComponentGraph {
                 string key = library.Name + "/" + library.Version;
                 if (!packages.TryGetValue(key, out Builder? builder)) {
                     (string? producer, SbomLicense? license) = DepsJson.PackageMetadata(packagesFolder, library.Name, library.Version);
-                    Dictionary<string, string> hashes = new(StringComparer.Ordinal);
                     string? sha512 = library.Sha512 ?? DepsJson.PackageSha512(packagesFolder, library.Name, library.Version);
+                    // A package released with the target is not restored from a feed: read it from beside the target.
+                    if (separatePackage && localPackages != null && DepsJson.LocalPackage(localPackages, library.Name, library.Version) is { } local) {
+                        (producer, license, sha512) = local;
+                    }
+                    Dictionary<string, string> hashes = new(StringComparer.Ordinal);
                     List<string> unknown = [];
                     if (sha512 != null) {
                         hashes[DigestAlgorithms.Sha512] = sha512;

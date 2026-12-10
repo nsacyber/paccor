@@ -129,7 +129,7 @@ raises an exception that carries the script's stderr, such as a missing tool.
 paccor's plugins import `dotnet/PluginBundle.targets`:
 
 ```bash
-dotnet msbuild dotnet/ComponentClassRegistry/Pcie/Pcie.csproj -t:PluginBundle -p:Configuration=Release
+dotnet msbuild dotnet/ComponentClassRegistry/Pcie/Pcie.csproj -restore -t:PluginBundle -p:Configuration=Release
 gpg --armor --detach-sign --digest-algo SHA512 dotnet/ComponentClassRegistry/Pcie/bin/bundle/paccor.pcie/plugin.cdx.json
 dotnet pack dotnet/ComponentClassRegistry/Pcie/Pcie.csproj -c Release --no-build
 ```

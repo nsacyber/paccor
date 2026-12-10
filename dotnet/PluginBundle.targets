@@ -12,7 +12,8 @@
       PluginEntryType      the plugin's full type name
       PluginBundleExclude  optional; semicolon-separated patterns of files that change at run time (configuration,
                            generated output) to leave out of the SBOM. Assemblies, libraries and scripts cannot be excluded.
-    Make the bundle with:  dotnet msbuild <project> -t:PluginBundle -p:Configuration=Release
+    Make the bundle with:  dotnet msbuild <project> -restore -t:PluginBundle -p:Configuration=Release
+                           (-restore: the target publishes through MSBuild, which does not restore on its own)
 
     Safeguards:
       - PluginBundle refuses to replace a bundle whose SBOM is already signed, unless ReplaceSignedPluginBundle=true.

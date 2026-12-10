@@ -52,6 +52,15 @@ public sealed record SbomMetadata(
     /// is its next version (same serial number, version + 1); otherwise it is a new SBOM.
     /// </summary>
     public DirectorySbomDocument? Previous { get; init; }
+
+    /// <summary>
+    /// For a NuGet package: the package IDs its .nuspec depends on (see <see cref="ComponentGraph"/>). Set by
+    /// <see cref="ArtifactSbom"/>.
+    /// </summary>
+    internal IReadOnlySet<string>? PackagedProjects { get; init; }
+
+    /// <summary>Directory of packages released alongside a NuGet package. Set by <see cref="ArtifactSbom"/>.</summary>
+    internal string? LocalPackages { get; init; }
 }
 
 /// <summary>
@@ -112,7 +121,8 @@ public static class SbomGenerator {
         }
 
         string targetRef = metadata.Purl ?? metadata.Name + "@" + metadata.Version;
-        ComponentGraph.Result graph = ComponentGraph.Build(inventoried, files, targetRef, firstParty, DepsJson.PackagesFolder(metadata.NuGetPackages), graphSources);
+        ComponentGraph.Result graph = ComponentGraph.Build(inventoried, files, targetRef, firstParty, DepsJson.PackagesFolder(metadata.NuGetPackages), graphSources,
+            metadata.PackagedProjects, metadata.LocalPackages);
         List<SbomFile> fileList = [.. files.Values
             .Select(file => graph.UnknownProvenance.Contains(file.Path) ? file with { Unknown = ["producer"] } : file)
             .OrderBy(file => file.Path, StringComparer.Ordinal)];

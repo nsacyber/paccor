@@ -1,0 +1,104 @@
+name: Release Libraries
+
+# Packs paccor's .NET libraries and tools (the plugin interface and plugin manager, and the SBOM library and tools), and
+# makes a signed CycloneDX SBOM beside each package. A library package carries no .deps.json, so its SBOM takes the
+# dependency graph from the .deps.json the library was built with. The packages are released together: a package that
+# depends on another of them (the plugin manager on the plugin interface and the SBOM library) records that package's
+# digest, producer and license from the copy built here. Push the packages from this run to NuGet, so that they are the
+# packages the SBOMs describe.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to; empty to use the ref the workflow runs on. Lets a fixed workflow on main rebuild an earlier tag's code.
+        required: false
+        type: string
+        default: ''
+      attach_to_release:
+        description: Attach the packages to the GitHub release of that tag
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  libraries:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    env:
+      OUT_DIR: ${{ github.workspace }}/out
+      # The code built, and the release its packages belong to: the tag input, or else the ref the workflow runs on.
+      RELEASE_REF: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check the release ref
+        if: inputs.attach_to_release && inputs.tag == '' && github.ref_type != 'tag'
+        run: |
+          echo "Attaching needs a tag: run the workflow on a tag, or give the tag input." >&2
+          exit 1
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Pack
+        run: |
+          for project in \
+            dotnet/HardwareManifestPlugin/HardwareManifestPlugin/HardwareManifestPlugin.csproj \
+            dotnet/HardwareManifestPlugin/HardwareManifestPluginManager/HardwareManifestPluginManager.csproj \
+            dotnet/Sbom/DirectorySbom/DirectorySbom.csproj \
+            dotnet/Sbom/DistSbom/DistSbom.csproj \
+            dotnet/Sbom/PluginSbom/PluginSbom.csproj; do
+            dotnet pack "$project" -c Release -o "$OUT_DIR"
+          done
+          sha256sum "$OUT_DIR"/*.nupkg
+      - name: Import GPG Key Natively
+        run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+      - name: Save GPG Passphrase to File
+        run: |
+          echo "${{ secrets.GPG_PASSPHRASE }}" > /dev/shm/gpg_pass.txt
+          chmod 600 /dev/shm/gpg_pass.txt
+      - name: Distribution SBOMs
+        env:
+          SBOM_DIR: ${{ env.OUT_DIR }}
+          SBOM_NAME: paccor-libraries
+          SBOM_VERSION: ${{ env.RELEASE_REF }}
+          # The libraries' own assemblies, and the tools' own runtime configuration; their packages are described by
+          # the .deps.json files.
+          SBOM_FIRST_PARTY: "lib/**/*.dll tools/**/*.deps.json tools/**/*.runtimeconfig.json"
+          SBOM_DEPS_JSON: >-
+            paccor.HardwareManifestPlugin=dotnet/HardwareManifestPlugin/HardwareManifestPlugin/bin/Release/net10.0/HardwareManifestPlugin.deps.json
+            paccor.HardwareManifestPluginManager=dotnet/HardwareManifestPlugin/HardwareManifestPluginManager/bin/Release/net10.0/HardwareManifestPluginManager.deps.json
+            paccor.DirectorySbom=dotnet/Sbom/DirectorySbom/bin/Release/net10.0/DirectorySbom.deps.json
+        run: |
+          export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
+          export GPG_PASSPHRASE_FILE=/dev/shm/gpg_pass.txt
+          export GPG_TTY=/dev/null
+          .github/scripts/dist-sboms.sh "$SBOM_DIR" "$SBOM_NAME" "$SBOM_VERSION"
+      - name: Erase GPG File
+        if: always()
+        run: shred -u /dev/shm/gpg_pass.txt
+      - name: Upload packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: libraries
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            ${{ env.OUT_DIR }}/*.nupkg
+            ${{ env.OUT_DIR }}/*.snupkg
+            ${{ env.OUT_DIR }}/*.cdx.json
+            ${{ env.OUT_DIR }}/*.cdx.json.asc
+      - name: Attach to release
+        if: inputs.attach_to_release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ env.RELEASE_REF }}
+          files: |
+            ${{ env.OUT_DIR }}/*.nupkg
+            ${{ env.OUT_DIR }}/*.snupkg
+            ${{ env.OUT_DIR }}/*.cdx.json
+            ${{ env.OUT_DIR }}/*.cdx.json.asc

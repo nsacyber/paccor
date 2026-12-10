@@ -48,7 +48,7 @@ jobs:
       shell: bash
       run: |
         for project in Pcie/Pcie.csproj Smbios/Smbios.csproj Storage/Storage.csproj; do
-          dotnet msbuild "dotnet/ComponentClassRegistry/$project" -t:PluginBundle -p:Configuration=Release
+          dotnet msbuild "dotnet/ComponentClassRegistry/$project" -restore -t:PluginBundle -p:Configuration=Release
         done
   apps:
     needs:

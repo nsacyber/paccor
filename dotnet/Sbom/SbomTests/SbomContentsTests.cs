@@ -252,6 +252,75 @@ namespace SbomTests {
             Assert.That(DistSbom.Program.Main(["generate", "--artifact", artifact, "--name", "x", "--version", "1", "--supplier", Supplier]), Is.EqualTo(2));
         }
 
+        private static string LibraryNuspec(string id, string version, string dependencies) => $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+              <metadata>
+                <id>{id}</id><version>{version}</version><authors>Example Org</authors><license type="expression">MIT</license>
+                <dependencies><group targetFramework="net10.0">{dependencies}</group></dependencies>
+              </metadata>
+            </package>
+            """;
+
+        [Test]
+        public void ProjectShippedAsItsOwnPackageIsADependencyOfALibraryPackage() {
+            // A library built with a project reference: its .deps.json lists the referenced project under its package ID,
+            // and pack turns the reference into a dependency on that package, which is released alongside.
+            string deps = Write("build/Lib.deps.json", """
+                {
+                  "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0" },
+                  "targets": {
+                    ".NETCoreApp,Version=v10.0": {
+                      "Lib/1.0.0": { "dependencies": { "Other.Package": "2.0.0", "Lib.A": "1.2.3" }, "runtime": { "Lib.dll": {} } },
+                      "Other.Package/2.0.0": { "dependencies": { "Lib.B": "2.0.0" }, "runtime": { "Other.dll": {} } },
+                      "Lib.A/1.2.3": { "runtime": { "lib/net8.0/Lib.A.dll": {} } },
+                      "Lib.B/2.0.0": { "runtime": { "lib/net8.0/Lib.B.dll": {} } }
+                    }
+                  },
+                  "libraries": {
+                    "Lib/1.0.0": { "type": "project" },
+                    "Other.Package/2.0.0": { "type": "project" },
+                    "Lib.A/1.2.3": { "type": "package", "sha512": "sha512-AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+Pw==", "path": "lib.a/1.2.3" },
+                    "Lib.B/2.0.0": { "type": "package", "sha512": "", "path": "lib.b/2.0.0" }
+                  }
+                }
+                """);
+            Directory.CreateDirectory(Path.Combine(root, "out"));
+            Directory.CreateDirectory(Path.Combine(root, "alone"));
+            string other = Zip("out/Other.Package.2.0.0.nupkg",
+                ("Other.Package.nuspec", LibraryNuspec("Other.Package", "2.0.0", """<dependency id="Lib.B" version="2.0.0" />""")),
+                ("lib/net10.0/Other.dll", "other"));
+            string libNuspec = LibraryNuspec("Lib", "1.0.0", """<dependency id="Other.Package" version="2.0.0" /><dependency id="Lib.A" version="1.2.3" />""");
+            string package = Zip("out/Lib.1.0.0.nupkg", ("Lib.nuspec", libNuspec), ("lib/net10.0/Lib.dll", "lib"));
+            // The same library, had it bundled the project instead of depending on its package.
+            string bundled = Zip("alone/Lib.1.0.0.nupkg",
+                ("Lib.nuspec", LibraryNuspec("Lib", "1.0.0", """<dependency id="Lib.A" version="1.2.3" />""")), ("lib/net10.0/Lib.dll", "lib"));
+            SbomMetadata metadata = new("Lib", "1.0.0", Supplier, "pkg:nuget/Lib@1.0.0") {
+                License = "Apache-2.0", FirstParty = ["lib/**/Lib.dll"], NuGetPackages = NuGetFolder()
+            };
+
+            DirectorySbomDocument sbom = ArtifactSbom.Generate(package, metadata, depsJson: deps);
+            DirectorySbomDocument alone = ArtifactSbom.Generate(bundled, metadata, depsJson: deps);
+
+            SbomComponent separate = sbom.Components.Single(c => c.Name == "Other.Package");
+            SbomComponent a = sbom.Components.Single(c => c.Name == "Lib.A");
+            SbomComponent b = sbom.Components.Single(c => c.Name == "Lib.B");
+            Assert.Multiple(() => {
+                Assert.That(separate.Purl, Is.EqualTo("pkg:nuget/Other.Package@2.0.0"));
+                Assert.That(separate.Producer, Is.EqualTo("Example Org"), "from the .nuspec of the package released alongside");
+                Assert.That(separate.Licenses, Is.EqualTo(new[] { SbomLicense.Spdx("MIT") }));
+                Assert.That(separate.Hashes[DigestAlgorithms.Sha512], Is.EqualTo(Convert.ToHexStringLower(SHA512.HashData(File.ReadAllBytes(other)))));
+                Assert.That(separate.Unknown, Is.Empty);
+                Assert.That(separate.DependsOn, Is.EqualTo(new[] { b.BomRef }));
+                Assert.That(sbom.DependsOn, Is.EquivalentTo(new[] { separate.BomRef, a.BomRef }));
+                Assert.That(sbom.DependencyCompleteness, Is.EqualTo("complete"));
+
+                Assert.That(alone.Components.Select(c => c.Name), Has.No.Member("Other.Package"), "a project the package does not depend on is part of it");
+                Assert.That(alone.DependsOn, Is.EquivalentTo(new[] { alone.Components.Single(c => c.Name == "Lib.A").BomRef,
+                                                                      alone.Components.Single(c => c.Name == "Lib.B").BomRef }));
+            });
+        }
+
         [Test]
         public void DepsJsonOfASingleFileExecutableGivesItsPackages() {
             string executable = Write("publish/Cli", "bundled");
