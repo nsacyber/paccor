@@ -16,6 +16,7 @@ public interface ComponentReferenceCheck {
             CanonicalComponent.includes(certified.references(), reported.references());
 
     /**
+     * Checks the references of a reported component against the certificate component it is paired with.
      * @param reported the component as the platform reports it
      * @param certified the certificate component it is paired with
      * @return true if the references are acceptable

@@ -32,7 +32,7 @@ internal static class StorageCommonHelpers {
         IntPtr ptr = Marshal.AllocHGlobal(size);
         try {
             ZeroMemory(ptr, size);
-            Marshal.Copy(buffer, 0, ptr, size);
+            Marshal.Copy(buffer, 0, ptr, Math.Min(buffer.Length, size));
             T result = Marshal.PtrToStructure<T>(ptr); // This object becomes managed and doesn't need to be freed later
             return result;
         } finally {

@@ -136,5 +136,42 @@ namespace SmbiosTests {
             Assert.That(structures[0x01], Has.Count.EqualTo(1));
             Assert.That(structures[0x01][0].Valid, Is.False);
         }
+
+        [Test]
+        public void SampleDataParsesCompletely() {
+            SmbiosData.ParseSmbiosData(Convert.FromBase64String(RegistrySampleDataA2Base64), out bool complete);
+            Assert.That(complete, Is.True);
+        }
+
+        [Test]
+        public void StructureRunningPastTheDataStopsParsing() {
+            // A valid type 1 structure, then a type 2 structure whose formatted length (0x20) runs past the data.
+            byte[] data = [0x01, 0x04, 0x00, 0x00, 0x00, 0x00, 0x02, 0x20, 0x01, 0x00, 0x00, 0x00];
+
+            Dictionary<int, IList<SmbiosTable>> structures = SmbiosData.ParseSmbiosData(data, out bool complete);
+
+            Assert.Multiple(() => {
+                Assert.That(complete, Is.False);
+                Assert.That(structures.ContainsKey(0x01), Is.True);
+                Assert.That(structures.ContainsKey(0x02), Is.False);
+            });
+        }
+
+        [Test]
+        public void StructureShorterThanItsHeaderStopsParsing() {
+            byte[] data = [0x01, 0x02, 0x00, 0x00, 0x00, 0x00];
+            SmbiosData.ParseSmbiosData(data, out bool complete);
+            Assert.That(complete, Is.False);
+        }
+
+        [Test]
+        public void StringNumberPastTheStringSetHasNoValue() {
+            // Type 1 with manufacturer string 1 (present) and product string 3 (only one string exists).
+            SmbiosTable table = new([0x01, 0x08, 0x00, 0x00, 0x01, 0x03, 0x00, 0x00], ["Maker"]);
+            Assert.Multiple(() => {
+                Assert.That(SmbiosHardwareManifestPlugin.Strref(table, 0x04), Is.EqualTo("Maker"));
+                Assert.That(SmbiosHardwareManifestPlugin.Strref(table, 0x05), Is.Empty);
+            });
+        }
     }
 }

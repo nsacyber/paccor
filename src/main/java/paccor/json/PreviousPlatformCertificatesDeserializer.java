@@ -7,7 +7,18 @@ import paccor.model.CertificateReference;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the previousPlatformCertificates attribute from attributes JSON: certificate identifier traits, each given
+ * directly or as a platform certificate file to identify.
+ */
 public class PreviousPlatformCertificatesDeserializer extends CertificateBackedTraitMapDeserializer {
+
+    /**
+     * Creates the deserializer.
+     */
+    public PreviousPlatformCertificatesDeserializer() {
+    }
+
     @Override
     protected CertificateReference toReference(
             File file,

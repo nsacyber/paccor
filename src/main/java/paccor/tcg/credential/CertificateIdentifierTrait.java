@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -14,9 +13,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class CertificateIdentifierTrait extends Trait<CertificateIdentifier, CertificateIdentifierTrait> {
+    /**
+     * Creates a new CertificateIdentifierTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public CertificateIdentifierTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -69,5 +73,11 @@ public class CertificateIdentifierTrait extends Trait<CertificateIdentifier, Cer
      * @param <B> Builder type
      */
     public static abstract class CertificateIdentifierTraitBuilder<C extends CertificateIdentifierTrait, B extends CertificateIdentifierTraitBuilder<C, B>> extends TraitBuilder<CertificateIdentifier, CertificateIdentifierTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected CertificateIdentifierTraitBuilder() {
+        }
     }
 }

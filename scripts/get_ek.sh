@@ -11,14 +11,24 @@ TPM2_EK_NV_INDEX="0x1c00002"
 
 
 ## Shouldn't need to alter the code below this line, unless your TPM 2.0 resource manager was launched with custom settings.
+## stdout carries the certificate; every message goes to stderr.
 if [ "$EUID" -ne 0 ]; then
-    echo "Please run as root"
+    echo "Please run as root" >&2
     exit 1
 fi
 
-# Determine TPM version
-TPM_VER_1_2=$(dmesg | grep -i tpm | grep "1\.2")
-TPM_VER_2_0=$(dmesg | grep -i tpm | grep "2\.0")
+# Determine TPM version. Prefer the kernel's sysfs attribute; dmesg may be restricted or rotated.
+TPM_VER_1_2=
+TPM_VER_2_0=
+sysfsTpmVersion=$(cat /sys/class/tpm/tpm0/tpm_version_major 2> /dev/null)
+if [ "$sysfsTpmVersion" = "2" ]; then
+    TPM_VER_2_0=1
+elif [ "$sysfsTpmVersion" = "1" ]; then
+    TPM_VER_1_2=1
+else
+    TPM_VER_1_2=$(dmesg | grep -i tpm | grep "1\.2")
+    TPM_VER_2_0=$(dmesg | grep -i tpm | grep "2\.0")
+fi
 
 distCmd=
 if [ "$(. /etc/os-release; echo $NAME)" = "Ubuntu" ]; then
@@ -38,7 +48,7 @@ if [ -z "$TPM_VER_1_2" ] && [ -z "$TPM_VER_2_0"  ]; then
     elif [ -n "$tpm2NvreadpublicSuccess" ]; then
         TPM_VER_2_0=1
     else
-        echo "Could not detect version of TPM.  Please manually set in get_ek.sh"
+        echo "Could not detect version of TPM.  Please manually set in get_ek.sh" >&2
         exit 1
     fi
 fi
@@ -63,7 +73,7 @@ elif [ -n "$TPM_VER_2_0" ]; then
     if [ -n "$TPM2_TOOLS_VER_1" ] || [ -n "$TPM2_TOOLS_VER_2" ]; then
         resourceMgrActive=$(ps -aux | grep "resourcemgr" | grep -v "grep")
         if [ -z "$resourceMgrActive" ]; then
-            echo "This version of tpm2-tools requires the resourcemgr service."
+            echo "This version of tpm2-tools requires the resourcemgr service." >&2
             exit 1
         elif [ -n "$TPM2_TOOLS_VER_2" ]; then
             resourceMgrArgs=(-p 2323) # default
@@ -90,7 +100,7 @@ elif [ -n "$TPM_VER_2_0" ]; then
             reader=tpm2-new-public
         fi
     else
-        echo "Please install tpm2-tools"
+        echo "Please install tpm2-tools" >&2
         exit 1
     fi
 fi
@@ -126,9 +136,9 @@ read_ek_block() {
 }
 
 if [ -z "$ekCertSize" ]; then
-    echo "The size found at the given NV index was 0 bytes."
-    echo "1) Check the index given was accurate ("$TPM2_EK_NV_INDEX") and"
-    echo "2) that the auth parameters are right."
+    echo "The size found at the given NV index was 0 bytes." >&2
+    echo "1) Check the index given was accurate ("$TPM2_EK_NV_INDEX") and" >&2
+    echo "2) that the auth parameters are right." >&2
     exit 1
 fi
 
@@ -156,21 +166,23 @@ else
 fi
 
 if [ -z "$EK_CERT_HEX" ]; then
-    echo "No data was read."
+    echo "No data was read." >&2
     exit 1
 fi
 
-# Erase padding outside the certificate
-EC_BLOB=$(echo -n "$EK_CERT_HEX" | sed 's/.\{2\}/& /g' | tr '[\r\n]+' ' ') # Separate each byte
-EC_BYTE_START=$(echo -n "$EC_BLOB" | grep -b -o "30 82") # Look for the outer ASN1 Sequence
-if [ -z "$EC_BYTE_START" ]; then
-    echo "Data did not contain an EK certificate."
+# Erase padding outside the certificate. The certificate is the first DER SEQUENCE with a two-byte length
+# (30 82 LL LL) that starts on a byte boundary; its total size is that length plus the four header bytes.
+EC_HEX=$(printf "%s" "$EK_CERT_HEX" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+EC_HEX_START=$(printf "%s" "$EC_HEX" | awk '{ for (i = 1; i + 7 <= length($0); i += 2) if (substr($0, i, 4) == "3082") { print i; exit } }')
+if [ -z "$EC_HEX_START" ]; then
+    echo "Data did not contain an EK certificate." >&2
     exit 1
 fi
-EC_BYTE_START=$(echo -n "$EC_BLOB" | grep -b -o "30 82" | sed -n '1p' | sed -r 's/^([0-9]+):.*$/\1/') # Get outer ASN1 Sequence position
-EC_LENGTH=$(echo -n "$EC_BLOB" | awk -F"30 82" '{print $2}' | tr -d '[[:space:]]') # Get the certificate length
-EC_LENGTH="16#""$EC_LENGTH" # Convert to decimal
-EC_LENGTH=$(((( $EC_LENGTH ) + 4) * 2)) # Calculate the number of nibbles to retain as the EC_BLOB
-EC_BLOB=$(echo -n "$EC_BLOB" | tail -c +"$EC_BYTE_START" | tr -d '[[:space:]]' | head -c "$EC_LENGTH") # truncate the extra bytes
+EC_HEX=${EC_HEX:$((EC_HEX_START - 1))}
+EC_LENGTH=$(( (16#${EC_HEX:4:4} + 4) * 2 )) # Certificate size in hex digits
+if [ ${#EC_HEX} -lt "$EC_LENGTH" ]; then
+    echo "The EK certificate is truncated: expected $((EC_LENGTH / 2)) bytes, read $((${#EC_HEX} / 2))." >&2
+    exit 1
+fi
 
-echo -n "$EC_BLOB" | xxd -r -p  # User can convert to PEM/whatever else
+printf "%s" "${EC_HEX:0:$EC_LENGTH}" | xxd -r -p  # User can convert to PEM/whatever else

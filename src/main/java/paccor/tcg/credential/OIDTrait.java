@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Sequence;
@@ -17,9 +16,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class OIDTrait extends Trait<ASN1ObjectIdentifier, OIDTrait> {
+    /**
+     * Creates a new OIDTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public OIDTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -73,5 +77,11 @@ public class OIDTrait extends Trait<ASN1ObjectIdentifier, OIDTrait> {
      * @param <B> Builder type
      */
     public static abstract class OIDTraitBuilder<C extends OIDTrait, B extends OIDTraitBuilder<C, B>> extends TraitBuilder<ASN1ObjectIdentifier, OIDTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected OIDTraitBuilder() {
+        }
     }
 }

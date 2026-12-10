@@ -25,6 +25,23 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HardwareManifestPlugin\HardwareManifestPlugin.csproj" />
+    <ProjectReference Include="..\HardwareManifestPluginManager\HardwareManifestPluginManager.csproj" />
+    <ProjectReference Include="..\..\Sbom\DirectorySbom\DirectorySbom.csproj" />
+    <ProjectReference Include="..\..\Sbom\PluginSbom\PluginSbom.csproj" />
+    <!-- Built so its output can be copied into test bundles; not referenced as an assembly. -->
+    <ProjectReference Include="..\TestPluginFixture\TestPluginFixture.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="CopyFixturePlugin" AfterTargets="Build">
+    <ItemGroup>
+      <FixturePluginFiles Include="..\TestPluginFixture\bin\$(Configuration)\$(TargetFramework)\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FixturePluginFiles)" DestinationFiles="@(FixturePluginFiles->'$(OutDir)fixture\%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+
+  <ItemGroup>
+    <!-- Throwaway OpenPGP keys, shared with the SBOM tests. -->
+    <Compile Include="..\..\Sbom\SbomTests\PgpTestKeys.cs" Link="PgpTestKeys.cs" />
   </ItemGroup>
 
   <ItemGroup>

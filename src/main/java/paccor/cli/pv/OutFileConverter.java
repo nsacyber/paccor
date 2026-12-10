@@ -4,7 +4,17 @@ import java.io.File;
 import java.nio.file.Files;
 import picocli.CommandLine;
 
+/**
+ * Reads an output file path, checking that the file can be written.
+ */
 public class OutFileConverter implements CommandLine.ITypeConverter<File> {
+
+    /**
+     * Creates the converter.
+     */
+    public OutFileConverter() {
+    }
+
     @Override
     public File convert(String value) throws CommandLine.TypeConversionException {
         if (value == null || value.isBlank()) {

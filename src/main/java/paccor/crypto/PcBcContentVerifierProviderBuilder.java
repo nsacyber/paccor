@@ -19,6 +19,10 @@ public class PcBcContentVerifierProviderBuilder extends BcContentVerifierProvide
         implements X509ContentVerifierProviderBuilder {
     final private DigestAlgorithmIdentifierFinder digestAlgorithmFinder;
 
+    /**
+     * Creates the builder.
+     * @param digestAlgorithmFinder finds the digest algorithm of a signature algorithm
+     */
     public PcBcContentVerifierProviderBuilder(DigestAlgorithmIdentifierFinder digestAlgorithmFinder) {
         this.digestAlgorithmFinder = digestAlgorithmFinder;
     }

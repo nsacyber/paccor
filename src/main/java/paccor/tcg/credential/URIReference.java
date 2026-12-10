@@ -9,11 +9,9 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import paccor.json.schema.ComponentSchema;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -35,7 +33,6 @@ import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
  *      hashValue BIT STRING OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -43,7 +40,6 @@ import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 @JsonClassDescription("Reference to a URI with optional hash metadata for integrity checking.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class URIReference extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 1;
@@ -61,6 +57,30 @@ public class URIReference extends ASN1Object {
 	@JsonPropertyDescription("Optional hash value for the referenced content.")
 	@JsonProperty(ComponentSchema.HASH_VALUE)
 	private final ASN1BitString hashValue;
+
+	/**
+	 * Creates a new URIReference.
+	 * @param uniformResourceIdentifier URI being referenced
+	 * @param hashAlgorithm the hash algorithm; Optional hash algorithm for the referenced content
+	 * @param hashValue the hash value; Optional hash value for the referenced content
+	 */
+	public URIReference(
+			@NonNull ASN1IA5String uniformResourceIdentifier,
+			AlgorithmIdentifier hashAlgorithm,
+			ASN1BitString hashValue) {
+		this.uniformResourceIdentifier = uniformResourceIdentifier;
+		this.hashAlgorithm = hashAlgorithm;
+		this.hashValue = hashValue;
+	}
+
+	/**
+	 * Creates a new URIReference with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public URIReference() {
+		this.uniformResourceIdentifier = null;
+		this.hashAlgorithm = null;
+		this.hashValue = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

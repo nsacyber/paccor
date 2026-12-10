@@ -130,11 +130,36 @@ class IssuerCertificateCheckerPathTest {
         Assertions.assertTrue(new IssuerCertificateChecker(CLOCK, false).validateCertificate(expiredLeaf, List.of(anchor, intermediate)).ok());
     }
 
+    @Test
+    void enforcedAlgorithmListRejectsALinkButNotTheAnchorSelfSignature() throws Exception {
+        X509CertificateHolder anchor = anchor();
+        X509CertificateHolder intermediate = issue(anchor, "CN=Vendor Intermediate", START, END, true);
+        AlgorithmPreferences ecdsaOnly = AlgorithmPreferences.parse(List.of("ES384"), null, AlgorithmPolicy.ENFORCED);
+
+        TrustPathResult enforced = new IssuerCertificateChecker(CLOCK, true, ecdsaOnly)
+                .validateTrustPathDetailed(intermediate, List.of(intermediate, anchor));
+        Assertions.assertFalse(enforced.ok());
+        Assertions.assertTrue(enforced.issues().stream().anyMatch(issue -> issue.contains("not in the accepted algorithm lists")),
+                enforced.issues().toString());
+        Assertions.assertEquals(1, enforced.algorithmFindings().size(), "the rejection is also reported as an algorithm finding");
+
+        TrustPathResult informational = new IssuerCertificateChecker(CLOCK, true,
+                ecdsaOnly.withPolicy(AlgorithmPolicy.INFORMATIONAL))
+                .validateTrustPathDetailed(intermediate, List.of(intermediate, anchor));
+        Assertions.assertTrue(informational.ok(), informational.issues().toString());
+
+        // The anchor alone is accepted: its own self-signature is not checked against the list.
+        Assertions.assertTrue(new IssuerCertificateChecker(CLOCK, true, ecdsaOnly)
+                .validateTrustPathDetailed(anchor, List.of(anchor)).ok());
+    }
+
     private static X509CertificateHolder anchor() {
         return EncodedObjectReader.certificate(RESOURCES.resolve("TestCA.mldsa65.cert.example.pem").toFile()).orElseThrow();
     }
 
-    /** Issues a certificate carrying the anchor's key, signed with the anchor's key, so any of them verifies the others. */
+    /**
+     * Issues a certificate carrying the anchor's key, signed with the anchor's key, so any of them verifies the others.
+     */
     private static X509CertificateHolder issue(X509CertificateHolder issuer, String subject, Date notBefore, Date notAfter,
                                                boolean ca, Extension... extensions) throws Exception {
         PrivateKeyInfo privateKey = EncodedObjectReader.privateKey(RESOURCES.resolve("TestCA.mldsa65.private.example.pem").toFile()).orElseThrow();

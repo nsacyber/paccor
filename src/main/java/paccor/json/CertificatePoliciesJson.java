@@ -14,9 +14,17 @@ import org.bouncycastle.asn1.x509.UserNotice;
 import paccor.tcg.credential.ASN1Utils;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the Certificate Policies extension (RFC 5280) from extensions JSON.
+ */
 public final class CertificatePoliciesJson {
     private CertificatePoliciesJson() {}
 
+    /**
+     * Reads the policies.
+     * @param root a JSON array of policies, possibly null
+     * @return the extension value
+     */
     public static CertificatePolicies read(JsonNode root) {
         List<PolicyInformation> policies = new ArrayList<>();
         if (root != null && root.isArray()) {

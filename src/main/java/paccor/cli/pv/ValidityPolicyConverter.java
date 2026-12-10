@@ -9,6 +9,13 @@ import picocli.CommandLine;
  * Picocli converter for ValidityPolicy, ignoring case.
  */
 public class ValidityPolicyConverter implements CommandLine.ITypeConverter<ValidityPolicy> {
+
+    /**
+     * Creates the converter.
+     */
+    public ValidityPolicyConverter() {
+    }
+
     @Override
     public ValidityPolicy convert(String value) {
         return Arrays.stream(ValidityPolicy.values())

@@ -11,6 +11,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom deserializer for the {@code AuthorityInformationAccess} class.
  */
 public class AuthorityInformationAccessDeserializer extends ValueDeserializer<AuthorityInformationAccess> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public AuthorityInformationAccessDeserializer() {
+    }
+
     @Override
     public AuthorityInformationAccess deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

@@ -1,22 +1,26 @@
 package paccor.cert;
 
-import paccor.crypto.AlgorithmSupport;
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import lombok.Builder;
 import lombok.extern.java.Log;
+import paccor.crypto.HashAlgorithm;
 import paccor.model.ExtensionInfo;
 import paccor.model.PlatformCertificateInformationModel;
 import paccor.normalization.HexNormalizer;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x509.AttributeCertificateInfo;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.Extensions;
 import org.bouncycastle.asn1.x509.ExtendedKeyUsage;
 import org.bouncycastle.asn1.x509.KeyPurposeId;
+import org.bouncycastle.asn1.x509.TBSCertificate;
 import org.bouncycastle.util.encoders.Base64;
 import paccor.tcg.credential.TBBSecurityAssertions;
 import paccor.tcg.credential.TraitMap;
@@ -28,9 +32,20 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+/**
+ * A to-be-signed structure built from the information model.
+ * @param tbsB64 the DER of the TBS structure, Base64-encoded
+ * @param shaHex its SHA-256 as hex
+ */
 @Builder
 @Log
 public record TbsFinalizer(String tbsB64, String shaHex) {
+    /**
+     * Checks that a model can produce a valid platform attribute certificate for the profile.
+     * @param profile the specification version and output kind
+     * @param pi the model
+     * @return the problems found; empty if there are none
+     */
     public static List<String> validateAc(CertificateProfile profile, PlatformCertificateInformationModel pi) {
         List<String> issues = checkCommonFields(pi);
         issues.addAll(checkSpecification(profile, pi));
@@ -42,6 +57,12 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
         return issues;
     }
 
+    /**
+     * Checks that a model can produce a valid platform key certificate for the profile.
+     * @param profile the specification version and output kind
+     * @param pi the model
+     * @return the problems found; empty if there are none
+     */
     public static List<String> validatePkc(CertificateProfile profile, PlatformCertificateInformationModel pi) {
         List<String> issues = checkCommonFields(pi);
         issues.addAll(checkSpecification(profile, pi));
@@ -313,6 +334,10 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
 
     /**
      * Build TBS directly from the model and profile.
+     * @param profile the specification version and output kind
+     * @param platformInfo the model
+     * @param algId the signature algorithm
+     * @return the TBS, with nulls if the model has no issuer or no algorithm was given
      */
     public static TbsFinalizer rebuildTbsIfPossible(
             CertificateProfile profile,
@@ -321,17 +346,23 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
         String tbsB64 = null;
         String shaHex = null;
         if (algId != null && platformInfo != null && platformInfo.getIssuer() != null) {
-            if (AlgorithmSupport.isSha1Signature(algId)) {
-                log.warning("WARNING: finalizing a certificate that uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
-            }
             var tbsBuilder = new TbsEncoder(platformInfo, profile);
             byte[] tbs = tbsBuilder.buildTbs(algId);
             tbsB64 = Base64.toBase64String(tbs);
-            shaHex = HexNormalizer.toHexString(AlgorithmSupport.sha256(tbs));
+            shaHex = HexNormalizer.toHexString(HashAlgorithm.SHA256.digest(tbs));
         }
         return new TbsFinalizer(tbsB64, shaHex);
     }
 
+    /**
+     * With {@code --finalize}, checks the model and the built TBS and stops if either is incomplete.
+     * @param finalizeFlag whether {@code --finalize} was given
+     * @param profile the specification version and output kind
+     * @param pi the model
+     * @param rr the TBS built from the model
+     * @throws IllegalStateException if the model does not meet the profile, no TBS was built, or the TBS lacks an
+     *         extension the model has
+     */
     public static void maybeFinalize(boolean finalizeFlag, CertificateProfile profile, PlatformCertificateInformationModel pi, TbsFinalizer rr) {
         if (!finalizeFlag) return;
         List<String> issues = profile.outputType() == CertKind.AC
@@ -342,5 +373,29 @@ public record TbsFinalizer(String tbsB64, String shaHex) {
             throw new IllegalStateException("Finalize failed: profile constraints not met.");
         }
         if (rr.tbsB64() == null) throw new IllegalStateException("--finalize could not rebuild TBS; check inputs and sig-profile");
+        List<String> missing = missingExtensions(profile.outputType(), Base64.decode(rr.tbsB64()), pi);
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException("Finalize failed: the built TBS is missing extensions " + missing);
+        }
+    }
+
+    /**
+     * Parses the built TBS again and lists the model's extensions that it does not contain.
+     *
+     * @param type output type of the TBS
+     * @param tbs DER of the TBSCertificate or AttributeCertificateInfo
+     * @param pi the model the TBS was built from
+     * @return names (or OIDs) of the missing extensions; empty if all are present
+     */
+    static List<String> missingExtensions(CertKind type, byte[] tbs, PlatformCertificateInformationModel pi) {
+        Extensions built = switch (type) {
+            case PKC -> TBSCertificate.getInstance(tbs).getExtensions();
+            case AC -> AttributeCertificateInfo.getInstance(tbs).getExtensions();
+        };
+        return Optional.ofNullable(pi.getExtensions()).map(Map::values).stream()
+                .flatMap(Collection::stream)
+                .filter(ext -> built == null || built.getExtension(new ASN1ObjectIdentifier(ext.oid())) == null)
+                .map(ext -> Optional.ofNullable(ext.name()).orElse(ext.oid()))
+                .toList();
     }
 }

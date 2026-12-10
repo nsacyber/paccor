@@ -21,6 +21,7 @@ public final class CertGenService {
     private CertGenService() {}
 
     /**
+     * Builds the to-be-signed envelope.
      * @param request generation inputs
      * @return the envelope to write
      * @throws IllegalArgumentException if the inputs cannot produce a certificate
@@ -34,7 +35,8 @@ public final class CertGenService {
                 CertificateResolver.resolveKind(request.certKind(), request.holderCert(), existing));
         applyRequest(pi, profile, request);
         CertTypeResolver.applyDefaults(pi, profile, request.certType());
-        AlgorithmIdentifier algId = SignatureProfiles.resolve(request.sigProfile(), request.issuerCertificate(), recordedAlgorithm(existing));
+        AlgorithmIdentifier algId = SignatureProfiles.choose(request.signatureAlgorithm(), request.hashAlgorithm(),
+                request.issuerCertificate(), recordedAlgorithm(existing), request.algorithmPreferences());
         return envelope(profile, pi, algId, request.finalizeTbs());
     }
 
@@ -112,7 +114,7 @@ public final class CertGenService {
         TbsFinalizer rebuild = TbsFinalizer.rebuildTbsIfPossible(profile, pi, algId);
         TbsFinalizer.maybeFinalize(finalizeTbs, profile, pi, rebuild);
         return TbsEnvelope.builder()
-                .type(profile.outputType())
+                .kind(profile.outputType())
                 .certSpecVersion(profile.specVersion())
                 .tbsDerB64(rebuild.tbsB64())
                 .sha256OfTbs(rebuild.shaHex())

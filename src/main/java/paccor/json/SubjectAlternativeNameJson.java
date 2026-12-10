@@ -12,9 +12,17 @@ import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.UTF8StringTrait;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the platform identifiers for the subject alternative name from components JSON.
+ */
 public final class SubjectAlternativeNameJson {
     private SubjectAlternativeNameJson() {}
 
+    /**
+     * Reads the platform traits: the {@code PLATFORM} object, or the root when there is none.
+     * @param root the JSON, possibly null
+     * @return the traits; empty for null
+     */
     public static TraitMap readPlatformTraits(JsonNode root) {
         if (root == null || root.isNull()) {
             return TraitMap.builder().build();
@@ -24,6 +32,11 @@ public final class SubjectAlternativeNameJson {
         return parsePlatformTraits(platformNode);
     }
 
+    /**
+     * Reads the platform traits from a components JSON file.
+     * @param file the file, possibly null
+     * @return the traits; empty for null or a file that cannot be read
+     */
     public static TraitMap readPlatformTraits(File file) {
         if (file == null) {
             return TraitMap.builder().build();

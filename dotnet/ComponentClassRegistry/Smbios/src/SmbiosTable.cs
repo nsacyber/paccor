@@ -40,7 +40,8 @@
             if (inData.Length > 3) {
                 Type = inData[0];
                 Handle = BitConverter.ToInt16(inData, 2);
-                Valid = stringsTerminated && inData[1] == inData.Length;
+                // The parser slices each structure to its formatted length, so only the strings can be incomplete.
+                Valid = stringsTerminated;
             }
         }
     }

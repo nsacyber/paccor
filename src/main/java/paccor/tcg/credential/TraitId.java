@@ -12,6 +12,13 @@ import org.bouncycastle.asn1.ASN1ObjectIdentifier;
  * Registries of trait types by trait ID, trait category, and JSON alias.
  */
 public class TraitId {
+
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private TraitId() {
+    }
+
     /**
      * A trait class and the factory that creates it from ASN.1, JSON, or an existing trait.
      * @param type trait class
@@ -193,30 +200,63 @@ public class TraitId {
         return new TraitKind<>(type, factory);
     }
 
+    /**
+     * The trait class for a traitId.
+     * @param oid the traitId
+     * @return the class; ASN1ObjectTrait when the traitId is not registered
+     */
     public static Class<? extends Trait<?, ?>> getTraitClassForId(ASN1ObjectIdentifier oid) {
         return ID_REGISTRY.getOrDefault(oid, ASN1_OBJECT).type();
     }
 
+    /**
+     * The trait class for a traitId.
+     * @param oid the traitId, in dotted form
+     * @return the class; ASN1ObjectTrait when the traitId is not registered
+     */
     public static Class<? extends Trait<?, ?>> getTraitClassForId(String oid) {
         return getTraitClassForId(new ASN1ObjectIdentifier(oid));
     }
 
+    /**
+     * The trait class for a traitCategory.
+     * @param oid the traitCategory
+     * @return the class; ASN1ObjectTrait when the category is not registered
+     */
     public static Class<? extends Trait<?, ?>> getTraitClassForCategory(ASN1ObjectIdentifier oid) {
         return CAT_REGISTRY.getOrDefault(oid, ASN1_OBJECT).type();
     }
 
+    /**
+     * The trait class for a traitCategory.
+     * @param oid the traitCategory, in dotted form
+     * @return the class; ASN1ObjectTrait when the category is not registered
+     */
     public static Class<? extends Trait<?, ?>> getTraitClassForCategory(String oid) {
         return getTraitClassForCategory(new ASN1ObjectIdentifier(oid));
     }
 
+    /**
+     * The registered traitIds.
+     * @return the traitIds
+     */
     public static Set<ASN1ObjectIdentifier> getRegisteredIds() {
         return ID_REGISTRY.keySet();
     }
 
+    /**
+     * The JSON property names a trait's value may be given under instead of {@code traitValue}.
+     * @return the aliases
+     */
     public static Set<String> getRegisteredAliases() {
         return ALIAS_REGISTRY.keySet();
     }
 
+    /**
+     * The trait class whose value a JSON alias names.
+     * @param alias the alias, possibly null
+     * @return the class, or null if the alias is not registered
+     */
     public static Class<? extends Trait<?, ?>> getTraitClassByAlias(String alias) {
         return Optional.ofNullable(alias)
                 .map(ALIAS_REGISTRY::get)
@@ -225,6 +265,7 @@ public class TraitId {
     }
 
     /**
+     * The factory of a trait class.
      * @param type a registered trait class
      * @return the factory that creates that trait, if the class is registered
      */

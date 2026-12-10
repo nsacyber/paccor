@@ -2,11 +2,8 @@ package paccor.cli;
 
 import paccor.cert.CertKind;
 import paccor.cert.TbsEnvelope;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import java.io.File;
-import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +34,7 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         byte[] tbs = new byte[]{0x30, 0x00}; // empty sequence DER
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -60,10 +57,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
 
     @Test
     public void testLocalMissingIssuer_requiresIssuerCert() throws Exception {
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -83,10 +80,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
 
     @Test
     public void testLocalPkcs12PasswordOption_skipsPrompt() throws Exception {
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -114,10 +111,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
 
     @Test
     public void testLocalPkcs12PasswordFile_skipsPrompt() throws Exception {
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -147,10 +144,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
 
     @Test
     public void testLocalPkcs12PasswordOptionsMutuallyExclusive() throws Exception {
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -177,10 +174,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
     @Test
     public void testPkcs11Validation_missingPin() throws Exception {
         // Validation should fail before attempting to load the module when PIN is missing
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -213,10 +210,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
 
     @Test
     public void testPkcs11Validation_missingKeySelector() throws Exception {
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -240,10 +237,10 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
     @Test
     public void testRemoteSigner_success() throws Exception {
         // Prepare TBS and algorithm
-        byte[] tbs = new byte[]{0x30, 0x00};
         AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        byte[] tbs = AlgorithmCmdTbsTestData.pkcTbs(algId);
         TbsEnvelope env = TbsEnvelope.builder()
-                .type(CertKind.PKC)
+                .kind(CertKind.PKC)
                 .tbsDerB64(b64(tbs))
                 .sigAlgDerB64(b64(algId.getEncoded()))
                 .build();
@@ -256,30 +253,27 @@ public class AssembleCmdSigningPathsTest extends TestSupport {
         // Start a minimal HTTP server that signs using our local key
         InetSocketAddress addr = new InetSocketAddress("127.0.0.1", 0);
         HttpServer server = HttpServer.create(addr, 0);
-        server.createContext("/sign", new HttpHandler() {
-            @Override
-            public void handle(HttpExchange exchange) throws IOException {
-                try {
-                    byte[] body = exchange.getRequestBody().readAllBytes();
-                    ObjectMapper om = new ObjectMapper();
-                    Map<?,?> m = om.readValue(body, Map.class);
-                    String payloadB64 = (String) m.get("payloadB64");
-                    byte[] toSign = Base64.getDecoder().decode(payloadB64);
-                    // Use same algorithm as provided by envelope (sha256WithRSA)
-                    AlgorithmIdentifier a = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
-                    byte[] sig = SignatureService.sign(toSign, a, key);
-                    Map<String,Object> resp = new HashMap<>();
-                    resp.put("signatureB64", Base64.getEncoder().encodeToString(sig));
-                    resp.put("encoding", "der");
-                    byte[] outJson = om.writeValueAsBytes(resp);
-                    exchange.getResponseHeaders().add("Content-Type", "application/json");
-                    exchange.sendResponseHeaders(200, outJson.length);
-                    try (OutputStream os = exchange.getResponseBody()) { os.write(outJson); }
-                } catch (Exception e) {
-                    byte[] err = ("{"+"\"error\":\""+e.getMessage()+"\"}").getBytes(StandardCharsets.UTF_8);
-                    exchange.sendResponseHeaders(500, err.length);
-                    try (OutputStream os = exchange.getResponseBody()) { os.write(err); }
-                }
+        server.createContext("/sign", exchange -> {
+            try {
+                byte[] body = exchange.getRequestBody().readAllBytes();
+                ObjectMapper om = new ObjectMapper();
+                Map<?,?> m = om.readValue(body, Map.class);
+                String payloadB64 = (String) m.get("payloadB64");
+                byte[] toSign = Base64.getDecoder().decode(payloadB64);
+                // Use same algorithm as provided by envelope (sha256WithRSA)
+                AlgorithmIdentifier a = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+                byte[] sig = SignatureService.sign(toSign, a, key);
+                Map<String,Object> resp = new HashMap<>();
+                resp.put("signatureB64", Base64.getEncoder().encodeToString(sig));
+                resp.put("encoding", "der");
+                byte[] outJson = om.writeValueAsBytes(resp);
+                exchange.getResponseHeaders().add("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, outJson.length);
+                try (OutputStream os = exchange.getResponseBody()) { os.write(outJson); }
+            } catch (Exception e) {
+                byte[] err = ("{"+"\"error\":\""+e.getMessage()+"\"}").getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(500, err.length);
+                try (OutputStream os = exchange.getResponseBody()) { os.write(err); }
             }
         });
         server.start();

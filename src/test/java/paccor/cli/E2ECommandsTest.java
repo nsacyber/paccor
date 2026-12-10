@@ -8,21 +8,24 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
-import org.bouncycastle.asn1.x509.CRLDistPoint;
-import org.bouncycastle.asn1.x509.DistributionPoint;
-import org.bouncycastle.asn1.x509.ReasonFlags;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.x509.Attribute;
+import org.bouncycastle.asn1.x509.CRLDistPoint;
+import org.bouncycastle.asn1.x509.DistributionPoint;
 import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.ReasonFlags;
 import org.bouncycastle.asn1.x509.SubjectDirectoryAttributes;
 import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import paccor.cert.CertKind;
 import paccor.cert.CertSpecVersion;
 import paccor.cert.PlatformCertificate;
+import paccor.cert.TbsEnvelope;
 import paccor.io.EncodedObjectReader;
+import paccor.json.ObjectMapperFactory;
 import paccor.tcg.credential.PlatformConfigurationV2;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TCGObjectIdentifier;
@@ -90,7 +93,7 @@ public class E2ECommandsTest extends TestSupport {
         );
         Assertions.assertEquals(ClientExitCodes.SUCCESS.code(), rc, "certgen should succeed with full options");
         String json = Files.readString(env);
-        Assertions.assertTrue(json.contains("\"type\"") && json.toLowerCase().contains("pkc"), "Envelope should record type PKC");
+        Assertions.assertEquals(CertKind.PKC, ObjectMapperFactory.fromJson(json, TbsEnvelope.class).getKind(), "Envelope should record kind PKC");
 
         // Attempt in-place overwrite without flag should fail
         int rcNoOverwrite = RootCmd.commandLine().execute(
@@ -133,7 +136,7 @@ public class E2ECommandsTest extends TestSupport {
         Assertions.assertEquals(0, rc, "tbsgen should succeed with full options");
         Assertions.assertTrue(Files.exists(env));
         String json = Files.readString(env);
-        Assertions.assertTrue(json.contains("\"type\"") && json.toLowerCase().contains("ac"), "Envelope should record type AC");
+        Assertions.assertEquals(CertKind.AC, ObjectMapperFactory.fromJson(json, TbsEnvelope.class).getKind(), "Envelope should record kind AC");
 
         int rcStub = RootCmd.commandLine().execute(
                 "assemble",
@@ -179,7 +182,7 @@ public class E2ECommandsTest extends TestSupport {
         Assertions.assertEquals(0, rc, "certgen should succeed with full options");
         Assertions.assertTrue(Files.exists(env));
         String json = Files.readString(env);
-        Assertions.assertTrue(json.contains("\"type\"") && json.toLowerCase().contains("ac"), "Envelope should record type AC");
+        Assertions.assertEquals(CertKind.AC, ObjectMapperFactory.fromJson(json, TbsEnvelope.class).getKind(), "Envelope should record kind AC");
 
         int rcStub = RootCmd.commandLine().execute(
                 "assemble",
@@ -225,7 +228,7 @@ public class E2ECommandsTest extends TestSupport {
         Assertions.assertEquals(0, rc, "certgen should succeed with full options");
         Assertions.assertTrue(Files.exists(env));
         String json = Files.readString(env);
-        Assertions.assertTrue(json.contains("\"type\"") && json.toLowerCase().contains("pkc"), "Envelope should record type PKC");
+        Assertions.assertEquals(CertKind.PKC, ObjectMapperFactory.fromJson(json, TbsEnvelope.class).getKind(), "Envelope should record kind PKC");
 
         int rcStub = RootCmd.commandLine().execute(
                 "assemble",
@@ -270,7 +273,7 @@ public class E2ECommandsTest extends TestSupport {
         Assertions.assertEquals(0, rc, "certgen should succeed with v1.0 AC tutorial inputs");
         Assertions.assertTrue(Files.exists(env));
         String json = Files.readString(env);
-        Assertions.assertTrue(json.contains("\"type\"") && json.toLowerCase().contains("ac"), "Envelope should record type AC");
+        Assertions.assertEquals(CertKind.AC, ObjectMapperFactory.fromJson(json, TbsEnvelope.class).getKind(), "Envelope should record kind AC");
 
         int rcAssemble = RootCmd.commandLine().execute(
                 "assemble",
@@ -315,7 +318,7 @@ public class E2ECommandsTest extends TestSupport {
         Assertions.assertEquals(0, rc, "certgen should succeed with v1.0 PKC tutorial inputs");
         Assertions.assertTrue(Files.exists(env));
         String json = Files.readString(env);
-        Assertions.assertTrue(json.contains("\"type\"") && json.toLowerCase().contains("pkc"), "Envelope should record type PKC");
+        Assertions.assertEquals(CertKind.PKC, ObjectMapperFactory.fromJson(json, TbsEnvelope.class).getKind(), "Envelope should record kind PKC");
 
         int rcAssemble = RootCmd.commandLine().execute(
                 "assemble",

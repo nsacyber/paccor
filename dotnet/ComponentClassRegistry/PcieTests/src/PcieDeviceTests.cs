@@ -199,6 +199,74 @@ public class PcieTests {
         Assert.That(device.Valid, Is.False);
     }
 
+    // VPD-R resource (large tag 0x90, little-endian length) holding the given keyword fields.
+    private static byte[] VpdR(params (string keyword, string value)[] fields) {
+        List<byte> body = [];
+        foreach ((string keyword, string value) in fields) {
+            body.AddRange(System.Text.Encoding.ASCII.GetBytes(keyword));
+            body.Add((byte)value.Length);
+            body.AddRange(System.Text.Encoding.ASCII.GetBytes(value));
+        }
+        return [0x90, (byte)body.Count, (byte)(body.Count >> 8), .. body];
+    }
+
+    [Test]
+    public void SmallResourceLengthUsesThreeBits() {
+        // Small resource 0x25: item name 4, length 5. A two-bit length (1) would misread the following bytes.
+        byte[] vpd = [0x25, 0x01, 0x02, 0x03, 0x04, 0x05, .. VpdR(("PN", "PART-1")), 0x78];
+
+        bool valid = PcieDevice.ParseVpd(vpd, out string pn, out _, out _);
+
+        Assert.Multiple(() => {
+            Assert.That(valid, Is.True);
+            Assert.That(pn, Is.EqualTo("PART-1"));
+        });
+    }
+
+    [Test]
+    public void EndTagStopsParsing() {
+        // Small End tag (0x78) followed by bytes that would otherwise parse as a VPD-R resource.
+        byte[] vpd = [0x78, .. VpdR(("PN", "NOT-VPD"))];
+
+        bool valid = PcieDevice.ParseVpd(vpd, out string pn, out _, out _);
+
+        Assert.Multiple(() => {
+            Assert.That(valid, Is.True);
+            Assert.That(pn, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void MalformedKeywordKeepsEarlierKeywords() {
+        byte[] vpd = VpdR(("PN", "PART-1"), ("SN", "SERIAL-1"));
+        vpd[1] -= 2; // Shrink the VPD-R resource so the SN field runs past its end.
+
+        bool valid = PcieDevice.ParseVpd(vpd, out string pn, out _, out string sn);
+
+        Assert.Multiple(() => {
+            Assert.That(valid, Is.False);
+            Assert.That(pn, Is.EqualTo("PART-1"));
+            Assert.That(sn, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void DeviceWithMalformedVpdIsStillListed() {
+        byte[] config = Convert.FromBase64String(RegistryA2Sample2ConfigBase64);
+        byte[] vpd = VpdR(("PN", "PART-1"), ("SN", "SERIAL-1"));
+        vpd[1] -= 2;
+        PcieDevice device = new(config, vpd, true);
+        ManifestV2 manifestV2 = new();
+
+        PcieHardwareManifestPlugin.AddComponentsToManifestV2(CreateDictionary([device]), manifestV2);
+
+        Assert.Multiple(() => {
+            Assert.That(device.Valid, Is.False);
+            Assert.That(manifestV2.COMPONENTS, Has.Count.EqualTo(1));
+            Assert.That(manifestV2.COMPONENTS[0].MODEL, Does.EndWith(":PART-1"));
+        });
+    }
+
     [Test]
     public void SeekDsnStopsAtRepeatedCapability() {
         byte[] config = new byte[13];

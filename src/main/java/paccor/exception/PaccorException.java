@@ -9,7 +9,13 @@ import lombok.Getter;
  */
 @Getter
 public class PaccorException extends Exception {
+    /**
+     * The exit code the command line reports for this error.
+     */
     private final ClientExitCodes exitCode;
+    /**
+     * The message shown to the user.
+     */
     private final String userMessage;
 
     /**

@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -16,9 +15,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class PlatformFirmwareSignatureVerificationTrait extends Trait<PlatformFirmwareSignatureVerification, PlatformFirmwareSignatureVerificationTrait> {
+    /**
+     * Creates a new PlatformFirmwareSignatureVerificationTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public PlatformFirmwareSignatureVerificationTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -72,5 +76,11 @@ public class PlatformFirmwareSignatureVerificationTrait extends Trait<PlatformFi
      * @param <B> Builder type
      */
     public static abstract class PlatformFirmwareSignatureVerificationTraitBuilder<C extends PlatformFirmwareSignatureVerificationTrait, B extends PlatformFirmwareSignatureVerificationTrait.PlatformFirmwareSignatureVerificationTraitBuilder<C, B>> extends TraitBuilder<PlatformFirmwareSignatureVerification, PlatformFirmwareSignatureVerificationTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected PlatformFirmwareSignatureVerificationTraitBuilder() {
+        }
     }
 }

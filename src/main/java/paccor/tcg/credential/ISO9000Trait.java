@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import tools.jackson.databind.JsonNode;
@@ -16,9 +15,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class ISO9000Trait extends Trait<ISO9000Certification, ISO9000Trait> {
+    /**
+     * Creates a new ISO9000Trait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public ISO9000Trait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -72,5 +76,11 @@ public class ISO9000Trait extends Trait<ISO9000Certification, ISO9000Trait> {
      * @param <B> Builder type
      */
     public static abstract class ISO9000TraitBuilder<C extends ISO9000Trait, B extends ISO9000Trait.ISO9000TraitBuilder<C, B>> extends TraitBuilder<ISO9000Certification, ISO9000Trait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected ISO9000TraitBuilder() {
+        }
     }
 }

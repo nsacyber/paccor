@@ -73,99 +73,103 @@ JSON_REFERENCE_OPTIONS_TEMPLATE='{
 JSON_PLATFORM_SPEC_TEMPLATE='
     \"'"$JSON_TCGPLATFORMSPECIFICATION"'\": {
         \"'"$JSON_VERSION"'\": {
-            \"'"$JSON_MAJORVERSION"'\": \"%s\",
-            \"'"$JSON_MINORVERSION"'\": \"%s\",
-            \"'"$JSON_REVISION"'\": \"%s\"
+            \"'"$JSON_MAJORVERSION"'\": %s,
+            \"'"$JSON_MINORVERSION"'\": %s,
+            \"'"$JSON_REVISION"'\": %s
         },
-        \"'"$JSON_PLATFORMCLASS"'\": \"%s\"
+        \"'"$JSON_PLATFORMCLASS"'\": %s
     }'
 JSON_CREDENTIAL_SPEC_TEMPLATE='
     \"'"$JSON_TCGCREDENTIALSPECIFICATION"'\": {
-        \"'"$JSON_MAJORVERSION"'\": \"%s\",
-        \"'"$JSON_MINORVERSION"'\": \"%s\",
-        \"'"$JSON_REVISION"'\": \"%s\"
+        \"'"$JSON_MAJORVERSION"'\": %s,
+        \"'"$JSON_MINORVERSION"'\": %s,
+        \"'"$JSON_REVISION"'\": %s
     }'
 JSON_TBB_ASSERTIONS_TEMPLATE='
     \"'"$JSON_TBBSECURITYASSERTIONS"'\": {
-        \"'"$JSON_VERSION"'\": \"%s\",
-        \"'"$JSON_ISO9000CERTIFIED"'\": \"%s\"%s
+        \"'"$JSON_VERSION"'\": %s,
+        \"'"$JSON_ISO9000CERTIFIED"'\": %s%s
     }'
 JSON_CC_INFO_TEMPLATE='
         \"'"$JSON_CCINFO"'\": {
-            \"'"$JSON_VERSION"'\": \"%s\",
-            \"'"$JSON_ASSURANCELEVEL"'\": \"%s\",
-            \"'"$JSON_EVALUATIONSTATUS"'\": \"%s\",
-            \"'"$JSON_PLUS"'\": \"%s\"%s
+            \"'"$JSON_VERSION"'\": %s,
+            \"'"$JSON_ASSURANCELEVEL"'\": %s,
+            \"'"$JSON_EVALUATIONSTATUS"'\": %s,
+            \"'"$JSON_PLUS"'\": %s%s
         }'
 JSON_STRENGTHOFFUNCTION_TEMPLATE='
-            \"'"$JSON_STRENGTHOFFUNCTION"'\": \"%s\"'
+            \"'"$JSON_STRENGTHOFFUNCTION"'\": %s'
 JSON_PROFILEOID_TEMPLATE='
-            \"'"$JSON_PROFILEOID"'\": \"%s\"'
+            \"'"$JSON_PROFILEOID"'\": %s'
 JSON_TARGETOID_TEMPLATE='
-            \"'"$JSON_TARGETOID"'\": \"%s\"'
+            \"'"$JSON_TARGETOID"'\": %s'
 JSON_FIPS_LEVEL_TEMPLATE='
         \"'"$JSON_FIPSLEVEL"'\": {
-            \"'"$JSON_VERSION"'\": \"%s\",
-            \"'"$JSON_LEVEL"'\": \"%s\",
-            \"'"$JSON_PLUS"'\": \"%s\"
+            \"'"$JSON_VERSION"'\": %s,
+            \"'"$JSON_LEVEL"'\": %s,
+            \"'"$JSON_PLUS"'\": %s
         }'
 JSON_MEASUREMENTROOTTYPE_TEMPLATE='
-        \"'"$JSON_MEASUREMENTROOTTYPE"'\": \"%s\"'
+        \"'"$JSON_MEASUREMENTROOTTYPE"'\": %s'
 JSON_ISO9000CERTIFIED_TEMPLATE='
-        \"'"$JSON_ISO9000CERTIFIED"'\": \"%s\"'
+        \"'"$JSON_ISO9000CERTIFIED"'\": %s'
 JSON_URIREFERENCE_TEMPLATE='
-    \"%s\": {
+    %s: {
         %s
     }'
 
 ### JSON Constructor Aides
+jsonEscape () {
+    # Encode a value as a JSON string, including its surrounding quotes, so no value can change the JSON structure.
+    jq -Rn --arg value "${1-}" '$value'
+}
 toCSV () {
     old="$IFS"
     IFS=','
     value="$*"
-    printf "$value"
+    printf "%s" "$value"
 }
 jsonPlatformSpec() {
-    platformClass=$(printf "$tcgPlatformSpecificationClass" | xxd -r -p | base64 -w 0)
-    printf "$JSON_PLATFORM_SPEC_TEMPLATE" "$tcgPlatformSpecificationMajorVersion" "$tcgPlatformSpecificationMinorVersion" "$tcgPlatformSpecificationRevision" "$platformClass"
+    platformClass=$(printf "%s" "$tcgPlatformSpecificationClass" | xxd -r -p | base64 -w 0)
+    printf "$JSON_PLATFORM_SPEC_TEMPLATE" "$(jsonEscape "$tcgPlatformSpecificationMajorVersion")" "$(jsonEscape "$tcgPlatformSpecificationMinorVersion")" "$(jsonEscape "$tcgPlatformSpecificationRevision")" "$(jsonEscape "$platformClass")"
 }
 jsonCredentialSpec() {
-    printf "$JSON_CREDENTIAL_SPEC_TEMPLATE" "$tcgCredentialSpecificationMajorVersion" "$tcgCredentialSpecificationMinorVersion" "$tcgCredentialSpecificationRevision"
+    printf "$JSON_CREDENTIAL_SPEC_TEMPLATE" "$(jsonEscape "$tcgCredentialSpecificationMajorVersion")" "$(jsonEscape "$tcgCredentialSpecificationMinorVersion")" "$(jsonEscape "$tcgCredentialSpecificationRevision")"
 }
 jsonStrengthOfFunction() {
     if [ -n "$strengthOfFunction" ]; then
-        printf "$JSON_STRENGTHOFFUNCTION_TEMPLATE" "$strengthOfFunction"
+        printf "$JSON_STRENGTHOFFUNCTION_TEMPLATE" "$(jsonEscape "$strengthOfFunction")"
     fi
 }
 jsonProfileOid() {
     if [ -n "$profileOid" ]; then
-        printf "$JSON_PROFILEOID_TEMPLATE" "$profileOid"
+        printf "$JSON_PROFILEOID_TEMPLATE" "$(jsonEscape "$profileOid")"
     fi
 }
 jsonTargetOid() {
     if [ -n "$targetOid" ]; then
-        printf "$JSON_TARGETOID_TEMPLATE" "$targetOid"
+        printf "$JSON_TARGETOID_TEMPLATE" "$(jsonEscape "$targetOid")"
     fi
 }
 jsonMeasurementRootType() {
     if [ -n "$measurementRootType" ]; then
-        printf "$JSON_MEASUREMENTROOTTYPE_TEMPLATE" "$measurementRootType"
+        printf "$JSON_MEASUREMENTROOTTYPE_TEMPLATE" "$(jsonEscape "$measurementRootType")"
     fi
 }
 jsonIso9000Certified() {
-    printf "$JSON_ISO9000CERTIFIED_TEMPLATE" "${1}"
+    printf "$JSON_ISO9000CERTIFIED_TEMPLATE" "$(jsonEscape "${1}")"
 }
 jsonIso9000UriStr() {
-    printf '\"'"$JSON_ISO9000URI"'\": \"%s\"' "${1}"
+    printf '\"'"$JSON_ISO9000URI"'\": %s' "$(jsonEscape "${1}")"
 }
 jsonUri () {
-    printf '\"'"$JSON_URI"'\": \"%s\"' "${1}"
+    printf '\"'"$JSON_URI"'\": %s' "$(jsonEscape "${1}")"
 }
 jsonHashAlg () {
-    printf '\"'"$JSON_HASHALG"'\": \"%s\"' "${1}"
+    printf '\"'"$JSON_HASHALG"'\": %s' "$(jsonEscape "${1}")"
 }
 jsonHashValue () {
-    printf '\"'"$JSON_HASHVALUE"'\": \"%s\"' "${1}"
+    printf '\"'"$JSON_HASHVALUE"'\": %s' "$(jsonEscape "${1}")"
 }
 jsonUriBuilder () {
     ## Usage: Requires 3 parameters.  See below for the assumed hashAlg.
@@ -182,7 +186,7 @@ jsonUriBuilder () {
             tmpHashValueStr=$(jsonHashValue "$tmpHashValue")
             tmpUriDetails="$tmpHashAlgStr"",""$tmpHashValueStr"
         fi
-	printf "$JSON_URIREFERENCE_TEMPLATE" "${1}" "$(toCSV "$tmpUri" "$tmpUriDetails")"
+	printf "$JSON_URIREFERENCE_TEMPLATE" "$(jsonEscape "${1}")" "$(toCSV "$tmpUri" "$tmpUriDetails")"
     fi
 }
 jsonCcInfo() {
@@ -209,7 +213,7 @@ jsonCcInfo() {
             tmpRest="$tmpRest"",""$tmpTargetUri"
         fi
 
-        printf "$JSON_CC_INFO_TEMPLATE" "$commonCriteriaMeasuresVersion" "$assuranceLevel" "$evaluationStatus" "$ccPlus" "${tmpRest}"
+        printf "$JSON_CC_INFO_TEMPLATE" "$(jsonEscape "$commonCriteriaMeasuresVersion")" "$(jsonEscape "$assuranceLevel")" "$(jsonEscape "$evaluationStatus")" "$(jsonEscape "$ccPlus")" "${tmpRest}"
     fi
 }
 jsonFipsLevel() {
@@ -217,7 +221,7 @@ jsonFipsLevel() {
         if [ -z "$fipsPlus" ]; then
             fipsPlus="FALSE"
         fi
-        printf "$JSON_FIPS_LEVEL_TEMPLATE" "$fipsVersion" "$fipsLevel" "$fipsPlus"
+        printf "$JSON_FIPS_LEVEL_TEMPLATE" "$(jsonEscape "$fipsVersion")" "$(jsonEscape "$fipsLevel")" "$(jsonEscape "$fipsPlus")"
     fi
 }
 jsonTbbSecurityAssertions() {
@@ -245,7 +249,7 @@ jsonTbbSecurityAssertions() {
         tmpRest="$tmpRest"",""$tmpIso9000Uri"
     fi
     
-    printf "$JSON_TBB_ASSERTIONS_TEMPLATE" "$tbbSecurityAssertionVersion" "$iso9000Certified" "$tmpRest"
+    printf "$JSON_TBB_ASSERTIONS_TEMPLATE" "$(jsonEscape "$tbbSecurityAssertionVersion")" "$(jsonEscape "$iso9000Certified")" "$tmpRest"
 }
 jsonReferenceOptionsFile() {
     tmpData=$(jsonPlatformSpec)
@@ -261,5 +265,5 @@ jsonReferenceOptionsFile() {
 
 ### Put it all together
 finalData=$(jsonReferenceOptionsFile)
-printf "$finalData""\n"
+printf "%s\n" "$finalData"
 

@@ -12,10 +12,19 @@ package paccor.exception;
  * credentials can catch this type specifically.</p>
  */
 public class MalformedCredentialException extends IllegalArgumentException {
+    /**
+     * Creates the exception.
+     * @param message what is malformed
+     */
     public MalformedCredentialException(String message) {
         super(message);
     }
 
+    /**
+     * Creates the exception with the error that revealed it.
+     * @param message what is malformed
+     * @param cause the underlying error
+     */
     public MalformedCredentialException(String message, Throwable cause) {
         super(message, cause);
     }

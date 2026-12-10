@@ -65,6 +65,11 @@ public enum CertSpecVersion {
         return CertSpecVersion.valueOf(normalized);
     }
 
+    /**
+     * The version of the TCG Platform Certificate Profile a tcgCredentialSpecification attribute declares.
+     * @param version the declared version, possibly null
+     * @return V1_0 for 1.0, V1_1 for 1.1, V2_0 for any 2.x; null for null or any other version
+     */
     public static final CertSpecVersion fromTcgSpecVersion(TCGSpecificationVersion version) {
         if (version == null) {
             return null;

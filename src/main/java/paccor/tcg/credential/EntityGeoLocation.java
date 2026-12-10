@@ -4,14 +4,13 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
+import lombok.extern.java.Log;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1Primitive;
@@ -36,14 +35,13 @@ import org.bouncycastle.asn1.DERTaggedObject;
  *      postalCode [5] IMPLICIT UTF8String (SIZE (1..STRMAX)) OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
+@Log
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class EntityGeoLocation extends ASN1Object {
     private static final int MIN_SEQUENCE_SIZE = 1;
@@ -56,7 +54,43 @@ public class EntityGeoLocation extends ASN1Object {
     private final ASN1UTF8String localityName; // optional, tagged 1
     private final ASN1UTF8String streetAddress; // optional, tagged 2
     private final ASN1PrintableString locationCoords; // optional, tagged 3
-    private final ASN1UTF8String postalCode; // optional, tagged 4
+    private final ASN1UTF8String postalCode; // optional, tagged 5
+
+    /**
+     * Creates a new EntityGeoLocation.
+     * @param countryCode the country code
+     * @param stateOrProvince the state or province; optional, tagged 0
+     * @param localityName the locality name; optional, tagged 1
+     * @param streetAddress the street address; optional, tagged 2
+     * @param locationCoords the location coords; optional, tagged 3
+     * @param postalCode the postal code; optional, tagged 5
+     */
+    public EntityGeoLocation(
+            @NonNull ASN1PrintableString countryCode,
+            ASN1PrintableString stateOrProvince,
+            ASN1UTF8String localityName,
+            ASN1UTF8String streetAddress,
+            ASN1PrintableString locationCoords,
+            ASN1UTF8String postalCode) {
+        this.countryCode = countryCode;
+        this.stateOrProvince = stateOrProvince;
+        this.localityName = localityName;
+        this.streetAddress = streetAddress;
+        this.locationCoords = locationCoords;
+        this.postalCode = postalCode;
+    }
+
+    /**
+     * Creates a new EntityGeoLocation with no fields set. Use {@code builder()} to make one with values.
+     */
+    public EntityGeoLocation() {
+        this.countryCode = null;
+        this.stateOrProvince = null;
+        this.localityName = null;
+        this.streetAddress = null;
+        this.locationCoords = null;
+        this.postalCode = null;
+    }
 
     /**
      * Attempts to cast the provided object.
@@ -96,7 +130,11 @@ public class EntityGeoLocation extends ASN1Object {
                 case 1 -> builder.localityName(ASN1Utils.getUTF8String(value));
                 case 2 -> builder.streetAddress(ASN1Utils.getUTF8String(value));
                 case 3 -> builder.locationCoords(ASN1Utils.getPrintableString(value));
-                case 4, 5 -> builder.postalCode(ASN1Utils.getUTF8String(value));
+                case 4 -> {
+                    log.warning("EntityGeoLocation postalCode is tagged [4]; the specification uses [5]. It will be re-encoded as [5].");
+                    builder.postalCode(ASN1Utils.getUTF8String(value));
+                }
+                case 5 -> builder.postalCode(ASN1Utils.getUTF8String(value));
                 default -> {}
             }
         });

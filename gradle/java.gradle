@@ -34,7 +34,6 @@ test {
 }
 
 startScripts.enabled = false
-run.enabled = false
 
 def insertRequiredJavaCheck = { File script, String marker, String check ->
     def text = script.getText("UTF-8")
@@ -197,4 +196,10 @@ def createScript = { Project project, String mainClassName, String name ->
     }
 }
 
-createScript(project, "paccor.cli.RootCmd", "paccor")
+// The CLI entry point, used by the paccor launcher below and by ./gradlew run (e.g. ./gradlew run --args="view -X cert.pem").
+// startScripts stays disabled; the launcher is the custom script.
+application {
+    mainClass = "paccor.cli.RootCmd"
+}
+
+createScript(project, application.mainClass.get(), "paccor")

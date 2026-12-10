@@ -1,12 +1,32 @@
 package paccor.cli.pv;
 
 import java.text.ParseException;
-import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Date;
+import java.util.Optional;
 import picocli.CommandLine;
 
+/**
+ * Reads a date in {@value #DATE_FORMAT} form, such as {@code 20250228}.
+ */
 public class DateConverter implements CommandLine.ITypeConverter<Date> {
+
+    /**
+     * Creates the converter.
+     */
+    public DateConverter() {
+    }
+
+    /**
+     * The date format the converter reads.
+     */
     public static final String DATE_FORMAT = "yyyyMMdd";
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
 
     @Override
     public Date convert(String value) throws Exception {
@@ -17,15 +37,33 @@ public class DateConverter implements CommandLine.ITypeConverter<Date> {
         }
     }
 
+    /**
+     * Parse a date in {@link #DATE_FORMAT}.
+     * @param value date text
+     * @return the date
+     * @throws ParseException if the value is not exactly a valid date in the format
+     */
     public static final Date dateFromJson(String value) throws ParseException {
-        return new SimpleDateFormat(DATE_FORMAT).parse(value);
+        try {
+            LocalDate date = LocalDate.parse(Optional.ofNullable(value).orElse(""), FORMATTER);
+            return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
+        } catch (DateTimeParseException e) {
+            ParseException pe = new ParseException("Not a valid " + DATE_FORMAT + " date: " + value, e.getErrorIndex());
+            pe.initCause(e);
+            throw pe;
+        }
     }
 
-    public static final Date dateFromJsonSafe(String value) {
-        Date result = null;
+    /**
+     * Reads a date without throwing.
+     * @param value date text
+     * @return the date, or empty if the value is not a valid date in {@link #DATE_FORMAT}
+     */
+    public static final Optional<Date> dateFromJsonSafe(String value) {
         try {
-            result = dateFromJson(value);
-        } catch (Exception ignored) {}
-        return result;
+            return Optional.of(dateFromJson(value));
+        } catch (ParseException e) {
+            return Optional.empty();
+        }
     }
 }

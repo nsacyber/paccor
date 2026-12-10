@@ -6,16 +6,14 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import paccor.crypto.HashAlgorithm;
 import paccor.json.AlgorithmIdentifierDeserializer;
 import paccor.json.schema.ComponentSchema;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
-import paccor.crypto.AlgorithmSupport;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1OctetString;
@@ -24,7 +22,6 @@ import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERSequence;
-import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
@@ -37,14 +34,12 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  *      hashOverSignatureValue OCTET STRING }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 public class HashedCertificateIdentifier extends ASN1Object {
     private static final int SEQUENCE_SIZE = 2;
 
@@ -59,6 +54,26 @@ public class HashedCertificateIdentifier extends ASN1Object {
     @NonNull
     @NotNull
     private final ASN1OctetString hashOverSignatureValue;
+
+    /**
+     * Creates a new HashedCertificateIdentifier.
+     * @param hashAlgorithm the hash algorithm
+     * @param hashOverSignatureValue the hash over signature value
+     */
+    public HashedCertificateIdentifier(
+            @NonNull AlgorithmIdentifier hashAlgorithm,
+            @NonNull ASN1OctetString hashOverSignatureValue) {
+        this.hashAlgorithm = hashAlgorithm;
+        this.hashOverSignatureValue = hashOverSignatureValue;
+    }
+
+    /**
+     * Creates a new HashedCertificateIdentifier with no fields set. Use {@code builder()} to make one with values.
+     */
+    public HashedCertificateIdentifier() {
+        this.hashAlgorithm = null;
+        this.hashOverSignatureValue = null;
+    }
 
     /**
      * Attempts to cast the provided object.
@@ -95,18 +110,31 @@ public class HashedCertificateIdentifier extends ASN1Object {
         return builder.build();
     }
 
+    /**
+     * The identifier of an attribute certificate: SHA-384 over its signature value.
+     * @param ac the certificate
+     * @return the identifier
+     */
     public static final HashedCertificateIdentifier fromAC(X509AttributeCertificateHolder ac) {
-        return HashedCertificateIdentifier.builder()
-                .hashAlgorithm(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha384))
-                .hashOverSignatureValue(new DEROctetString(AlgorithmSupport.sha384(ac.getSignature())))
-                .build();
-
+        return overSignature(ac.getSignature());
     }
 
+    /**
+     * The identifier of a public key certificate: SHA-384 over its signature value.
+     * @param pkc the certificate
+     * @return the identifier
+     */
     public static final HashedCertificateIdentifier fromPKC(X509CertificateHolder pkc) {
+        return overSignature(pkc.getSignature());
+    }
+
+    /**
+     * SHA-384 over a certificate's signature value.
+     */
+    private static HashedCertificateIdentifier overSignature(byte[] signature) {
         return HashedCertificateIdentifier.builder()
-                .hashAlgorithm(new AlgorithmIdentifier(NISTObjectIdentifiers.id_sha384))
-                .hashOverSignatureValue(new DEROctetString(AlgorithmSupport.sha384(pkc.getSignature())))
+                .hashAlgorithm(HashAlgorithm.SHA384.identifier())
+                .hashOverSignatureValue(new DEROctetString(HashAlgorithm.SHA384.digest(signature)))
                 .build();
     }
 

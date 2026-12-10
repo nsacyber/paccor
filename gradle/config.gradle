@@ -11,6 +11,8 @@ ext {
     dotnetRuntimeWin = "win-x64"
     requiredJavaMajorVersion = 25
     tools = ["SmbiosCli", "PcieCli", "StorageCli"]
+    // Producer and SBOM author recorded in paccor's SBOMs; full name, not an acronym, as the SBOM minimum elements ask.
+    sbomProducer = "NSA Cybersecurity Directorate"
 
     buildRpmArch = "X86_64"
     buildDebArch = "amd64"
@@ -31,9 +33,15 @@ ext {
     ]
 
     buildScriptsDir = layout.buildDirectory.dir("scripts")
+    // CycloneDX SBOM of the runtime classpath (see cyclonedxDirectBom in build.gradle), packaged as lib/paccor.cdx.json.
+    runtimeSbomFile = layout.buildDirectory.file("reports/cyclonedx/paccor.cdx.json")
+    runtimeSbom = files(runtimeSbomFile).builtBy("cyclonedxDirectBom")
+    mavenGroupId = "io.github.nsacyber.paccor"
     docsAssetsDir = file("docs/_assets")
     sourceScriptsDir = file("scripts")
-    packageSourceExcludes = ["**/.vs/**", "**/.vscode/**", "**/.idea/**"]
+    // pc_testgen is the demonstration workspace pc_certgen creates under scripts/ (keys, EK certificate, generated
+    // JSON); it must never ship in a distribution.
+    packageSourceExcludes = ["**/.vs/**", "**/.vscode/**", "**/.idea/**", "**/pc_testgen/**"]
     dotnetSourceDir = file("dotnet/ComponentClassRegistry")
     stagedDotnetRootDir = layout.buildDirectory.dir("staged/dotnet")
     ccrCliDistributionsDir = layout.buildDirectory.dir("distributions/ccr")
@@ -42,8 +50,10 @@ ext {
     installLibDir = file("${rootDir}/lib")
     installScriptsDir = file("${rootDir}/scripts")
 
+    // Published .NET tools and the SBOM generated beside each (see dotnetSbom* in dotnet.gradle).
     generatedToolNames = {
-        tools.collectMany { tool -> [tool.toString(), "${tool}.exe".toString()] } as Set
+        tools.collectMany { tool -> [tool.toString(), "${tool}.exe".toString()] }
+                .collectMany { name -> [name, "${name}.cdx.json".toString()] } as Set
     }
 
     packageDotnetPlatform = { String os ->
@@ -56,6 +66,16 @@ ext {
 
     dotnetProject = { String tool ->
         "dotnet/ComponentClassRegistry/${tool}/${tool}.csproj"
+    }
+
+    // The .deps.json a single-file tool was bundled with: the packages inside the published executable.
+    dotnetPublishDeps = { String tool, String runtime ->
+        file("${dotnetSourceDir}/${tool}/obj/${dotnetConfig}/${dotnetFramework}/${runtime}/${tool}.deps.json")
+    }
+
+    // The SBOM beside an artifact: ARTIFACT.cdx.json.
+    sbomFileFor = { File artifact ->
+        file("${artifact}.cdx.json")
     }
 
     dotnetOutput = { String tool, String runtime ->

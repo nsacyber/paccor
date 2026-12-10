@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
@@ -25,10 +24,15 @@ import tools.jackson.databind.JsonNode;
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 @ToString
 public class EntityGeoLocationTrait extends Trait<EntityGeoLocation, EntityGeoLocationTrait> {
+    /**
+     * Creates a new EntityGeoLocationTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public EntityGeoLocationTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -81,5 +85,11 @@ public class EntityGeoLocationTrait extends Trait<EntityGeoLocation, EntityGeoLo
      * @param <B> Builder type
      */
     public static abstract class EntityGeoLocationTraitBuilder<C extends EntityGeoLocationTrait, B extends EntityGeoLocationTrait.EntityGeoLocationTraitBuilder<C, B>> extends TraitBuilder<EntityGeoLocation, EntityGeoLocationTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected EntityGeoLocationTraitBuilder() {
+        }
     }
 }

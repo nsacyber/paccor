@@ -11,6 +11,8 @@ tasks.register("cleanInstall") {
         tools.each { tool ->
             delete file("${installScriptsDir}/${tool}")
             delete file("${installScriptsDir}/${tool}.exe")
+            delete file("${installScriptsDir}/${tool}.cdx.json")
+            delete file("${installScriptsDir}/${tool}.exe.cdx.json")
         }
     }
 }
@@ -22,6 +24,7 @@ tasks.register("installToSource") {
     dependsOn "build"
     dependsOn "requireDotnetArtifacts"
     dependsOn "paccor"
+    dependsOn "cyclonedxDirectBom" // lib/paccor.cdx.json; the copy below runs in doLast, so it is not inferred
 
     doLast {
 
@@ -35,6 +38,7 @@ tasks.register("installToSource") {
         copy {
             from(jar.outputs.files)
             from(configurations.runtimeClasspath)
+            from(runtimeSbom)
             into(installLibDir)
         }
 

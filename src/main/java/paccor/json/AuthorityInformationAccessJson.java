@@ -13,9 +13,17 @@ import org.bouncycastle.asn1.x509.GeneralName;
 import paccor.tcg.credential.ASN1Utils;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the Authority Information Access extension (RFC 5280) from extensions JSON.
+ */
 public final class AuthorityInformationAccessJson {
     private AuthorityInformationAccessJson() {}
 
+    /**
+     * Reads the access descriptions.
+     * @param root a JSON array of access descriptions, possibly null
+     * @return the extension value; empty if the input is not an array
+     */
     public static AuthorityInformationAccess read(JsonNode root) {
         List<AccessDescription> elements = new ArrayList<>();
         if (root == null || !root.isArray()) {

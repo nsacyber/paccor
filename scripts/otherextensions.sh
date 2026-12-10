@@ -50,73 +50,77 @@ JSON_CERTIFICATE_POLICIES_TEMPLATE='
         %s
     ]'
 JSON_POLICY_IDENTIFIER_TEMPLATE='{
-            \"'"$JSON_POLICYIDENTIFIER"'\": \"%s\",
+            \"'"$JSON_POLICYIDENTIFIER"'\": %s,
             \"'"$JSON_POLICYQUALIFIERS"'\": [
                 %s
             ]
         }'
 JSON_POLICY_QUALIFIER_TEMPLATE='{
-                    \"'"$JSON_POLICYQUALIFIERID"'\": \"%s\",
-                    \"'"$JSON_QUALIFIER"'\": \"%s\"
+                    \"'"$JSON_POLICYQUALIFIERID"'\": %s,
+                    \"'"$JSON_QUALIFIER"'\": %s
                 }'
 JSON_AUTHORITY_INFO_ACCESS_TEMPLATE='
     \"'"$JSON_AUTHORITYINFOACCESS"'\": [
         %s
     ]'
 JSON_AUTH_ACCESS_TEMPLATE='{
-            \"'"$JSON_ACCESSMETHOD"'\": \"%s\",
-            \"'"$JSON_ACCESSLOCATION"'\": \"%s\"
+            \"'"$JSON_ACCESSMETHOD"'\": %s,
+            \"'"$JSON_ACCESSLOCATION"'\": %s
         }'
 JSON_CRL_DISTRIBUTION_TEMPLATE='
     \"'"$JSON_CRLDISTRIBUTION"'\": {
         \"'"$JSON_DISTRIBUTIONNAME"'\": {
-            \"'"$JSON_TYPE"'\": \"%s\",
-            \"'"$JSON_NAME"'\": \"%s\"
+            \"'"$JSON_TYPE"'\": %s,
+            \"'"$JSON_NAME"'\": %s
         },
-        \"'"$JSON_REASON"'\": \"%s\",
-        \"'"$JSON_ISSUER"'\": \"%s\"
+        \"'"$JSON_REASON"'\": %s,
+        \"'"$JSON_ISSUER"'\": %s
     }
 '
 JSON_TARGETING_INFORMATION_TEMPLATE='
     \"'"$JSON_TARGETINGINFORMATION"'\": [%s
     ]'
 JSON_TARGETING_INFORMATION_FILE_TEMPLATE='
-        {\"'"$JSON_FILE"'\": \"%s\"}
+        {\"'"$JSON_FILE"'\": %s}
 '
 
 ### JSON Constructor Aides
+jsonEscape () {
+    # Encode a value as a JSON string, including its surrounding quotes, so no value can change the JSON structure.
+    jq -Rn --arg value "${1-}" '$value'
+}
 toCSV () {
     old="$IFS"
     IFS=','
     value="$*"
-    printf "$value"
+    printf "%s" "$value"
 }
 jsonCertificatePolicies() {
     printf "$JSON_CERTIFICATE_POLICIES_TEMPLATE" "$(toCSV "$@")"
 }
 jsonPolicyIdentifier() {
-    printf "$JSON_POLICY_IDENTIFIER_TEMPLATE" "${1}" "${2}"
+    printf "$JSON_POLICY_IDENTIFIER_TEMPLATE" "$(jsonEscape "${1}")" "${2}"
 }
 jsonPolicyQualifierCPS() {
-    printf "$JSON_POLICY_QUALIFIER_TEMPLATE" "$JSON_CPS" "${1}"
+    printf "$JSON_POLICY_QUALIFIER_TEMPLATE" "$(jsonEscape "$JSON_CPS")" "$(jsonEscape "${1}")"
 }
 jsonPolicyQualifierUserNotice() {
-    printf "$JSON_POLICY_QUALIFIER_TEMPLATE" "$JSON_USERNOTICE" "${1}"
+    printf "$JSON_POLICY_QUALIFIER_TEMPLATE" "$(jsonEscape "$JSON_USERNOTICE")" "$(jsonEscape "${1}")"
 }
 jsonAuthInfoAccess() {
     printf "$JSON_AUTHORITY_INFO_ACCESS_TEMPLATE" "$(toCSV "$@")"
 }
 jsonAuthInfoAccessElement() {
-    printf "$JSON_AUTH_ACCESS_TEMPLATE" "${1}" "${2}"
+    printf "$JSON_AUTH_ACCESS_TEMPLATE" "$(jsonEscape "${1}")" "$(jsonEscape "${2}")"
 }
 jsonCRLDist() {
-    printf "$JSON_CRL_DISTRIBUTION_TEMPLATE" "$crlType" "$crlName" "$crlReasonFlags" "$crlIssuer"
+    printf "$JSON_CRL_DISTRIBUTION_TEMPLATE" "$(jsonEscape "$crlType")" "$(jsonEscape "$crlName")" "$(jsonEscape "$crlReasonFlags")" "$(jsonEscape "$crlIssuer")"
 }
 jsonTargetingInformation() {
     targetInfo=()
     targetFileSplit=$(echo "$targetFile" | sed -n 1'p' | tr ',' '\n')
     while read file; do
-        formatted=$(printf "$JSON_TARGETING_INFORMATION_FILE_TEMPLATE" "$file")
+        formatted=$(printf "$JSON_TARGETING_INFORMATION_FILE_TEMPLATE" "$(jsonEscape "$file")")
         targetInfo+=("$formatted")
     done <<< "$targetFileSplit"
     printf "$JSON_TARGETING_INFORMATION_TEMPLATE" "$(toCSV "${targetInfo[@]}")"
@@ -128,7 +132,7 @@ jsonOtherExtensionsFile() {
     qualifier1="$usernotice1"
     if [ -n "$certPolicyQualifierCPS1" ]; then
         cps1=$(jsonPolicyQualifierCPS "$certPolicyQualifierCPS1")
-        qualifier1="$qualifier"",""$cps1"
+        qualifier1="$qualifier1"",""$cps1"
     fi
     policyId1=$(jsonPolicyIdentifier "$certPolicyOid1" "$qualifier1")
     certPolicies=$(jsonCertificatePolicies "$policyId1")
@@ -156,5 +160,5 @@ jsonOtherExtensionsFile() {
 
 ### Put it all together
 finalData=$(jsonOtherExtensionsFile)
-printf "$finalData""\n"
+printf "%s\n" "$finalData"
 

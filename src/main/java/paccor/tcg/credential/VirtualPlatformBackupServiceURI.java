@@ -2,11 +2,9 @@ package paccor.tcg.credential;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.Optional;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.bouncycastle.asn1.ASN1Boolean;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -24,11 +22,9 @@ import org.bouncycastle.asn1.DERSequence;
  *      backupServiceURI IA5String }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
-@NoArgsConstructor(force = true)
 public class VirtualPlatformBackupServiceURI extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 1;
 	private static final int MAX_SEQUENCE_SIZE = 2;
@@ -40,6 +36,26 @@ public class VirtualPlatformBackupServiceURI extends ASN1Object {
 	@NonNull
 	@NotNull
 	private final ASN1IA5String backupServiceURI;
+
+	/**
+	 * Creates a new VirtualPlatformBackupServiceURI.
+	 * @param restoreAllowed the restore allowed; default false
+	 * @param backupServiceURI the backup service URI
+	 */
+	public VirtualPlatformBackupServiceURI(
+			@NonNull ASN1Boolean restoreAllowed,
+			@NonNull ASN1IA5String backupServiceURI) {
+		this.restoreAllowed = restoreAllowed;
+		this.backupServiceURI = backupServiceURI;
+	}
+
+	/**
+	 * Creates a new VirtualPlatformBackupServiceURI with only its defaults set. Use {@code builder()} to make one with values.
+	 */
+	public VirtualPlatformBackupServiceURI() {
+		this.backupServiceURI = null;
+		this.restoreAllowed = ASN1Boolean.FALSE;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

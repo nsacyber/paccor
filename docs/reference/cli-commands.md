@@ -31,8 +31,9 @@ Builds a JSON envelope that contains:
 - the finalized TBS bytes when enough input is available
 - a serialized `PlatformCertificateInformationModel`
 - the signature `AlgorithmIdentifier`
-- If you omit `--sig-profile`, paccor infers the algorithm from `--issuer-cert`, or reuses the algorithm recorded in the envelope passed with `--in`. If neither is available, no signature algorithm is set and the TBS cannot be finalized.
-- Use [Signing Algorithms](signing-algorithms.md) to see the accepted `--sig-profile` values.
+- `--sig-alg` (earlier name `--sig-profile`) chooses the signature algorithm and `--hash-alg` its hash; see [Naming an algorithm](signing-algorithms.md#naming-an-algorithm). If you omit both, paccor infers the algorithm from `--issuer-cert`, or reuses the algorithm recorded in the envelope passed with `--in`. If neither is available, no signature algorithm is set and the TBS cannot be finalized.
+- Use [Signing Algorithms](signing-algorithms.md) to see the profile IDs and the other accepted forms.
+- `--accept-sig-alg`, `--accept-hash-alg` and `--algorithm-policy` (default `ENFORCED`) limit which algorithms `certgen` may choose; see [Accepted algorithm lists](signing-algorithms.md#accepted-algorithm-lists).
 
 What you see when you type `paccor certgen -h`:
 
@@ -83,7 +84,9 @@ Consumes an envelope and produces the signed certificate. You must choose exactl
 - See [Signing Modes](../tutorials/signing-options.md) for sample usage of PKCS#11, remote, detached, and local key signature modes.
 
 - `assemble` will stop if the signature and issuer certificate do not match.
-- If the envelope does not yet contain final TBS data or an algorithm identifier, `assemble` can still write a stub instead of a final credential.
+- Before signing, `assemble` checks the envelope and exits with a validation failure if the TBS data or the signature algorithm is missing, `sha256OfTbs` does not match the TBS data, the TBS data does not parse as the stated certificate type, or the algorithm inside the TBS differs from the envelope's.
+- The envelope's signature algorithm must be accepted (`--accept-sig-alg`, `--accept-hash-alg`, `--algorithm-policy`, default `ENFORCED`); see [Accepted algorithm lists](signing-algorithms.md#accepted-algorithm-lists).
+- Only when no signing mode is given does `assemble` write a stub (the certificate kind) instead of a credential.
 
 What you see when you type `paccor assemble -h`:
 
@@ -113,6 +116,7 @@ Validates a certificate against these groups of checks:
 - certificate profile/specification checks
 - component matching against expected JSON (`--components-json`)
 - For a delta or rebase certificate, pass previous platform certificates with `--prev-pcert`  
+- signature algorithms of the certificate and its trust path against the accepted lists (`--accept-sig-alg`, `--accept-hash-alg`; reported by default, enforced with `--algorithm-policy ENFORCED`; see [Accepted algorithm lists](signing-algorithms.md#accepted-algorithm-lists))
 
 Each check prints its own result line, followed by an overall result. The command exits `0` only when signature and component validation both pass, along with any profile, trust-anchor, or CRL checks that ran. Leaving out `--components-json` is a failure:
 
@@ -241,7 +245,8 @@ Previous-certificate revocation checks are not added.
 For diagnostic details, call `service.validateDetailed(certificate)` **instead of**
 `validate`. Its `Result` contains the same acceptance report plus `evaluationTime`,
 `platformValidity`, optional `signerValidity`, specification details, and `trustChecked` /
-`crlChecked` flags. Unrequested trust/CRL checks have `true` acceptance terms in
+`crlChecked` flags, and `algorithmFindings` (signature algorithms outside the accepted list, whether or not
+`.algorithmPreferences(...)` enforces it; `ValidationReport.algorithmsOk()` is false only when it does). Unrequested trust/CRL checks have `true` acceptance terms in
 `ValidationReport`; the flags distinguish them from checks that actually passed. Observed
 validity statuses remain available even when enforcement is disabled. Failures of participating
 previous certificates also affect component/materialization acceptance.
@@ -346,7 +351,7 @@ Prints a compact summary of the certificate contents without validating against 
 
 The output includes the certificate kind, certificate type, resolved spec version, holder or subject, issuer, serial, platform specification, platform facts, component count, and counts for previous certificates and cryptographic anchors.
 
-Add `--diagnose` to see how paccor read the file. It lists each DER object or PEM block found, which certificate was selected, every attribute and extension with its name, OID, and whether it decoded (with the decoding error when it did not), each subject alternative name entry and whether it is a platform field, the platform identifiers extracted, and the specification check. The diagnostics print even when the certificate cannot be read, which makes them useful for certificates from other tools:
+Add `--diagnose` to see how paccor read the file. It lists each DER object or PEM block found, which certificate was selected, every attribute and extension with its name, OID, and whether it decoded (with the decoding error when it did not), each subject alternative name entry and whether it is a platform field, the platform identifiers extracted, the specification check, and strings in TCG attributes or the subject alternative name that fall outside the specification's `SIZE (1..STRMAX)` bound (`1..URIMAX` for IA5String). The string bounds are informational only: paccor never rejects a value for its length, because values must match what the device reports. The diagnostics print even when the certificate cannot be read, which makes them useful for certificates from other tools:
 
 ```text
 Diagnostics:

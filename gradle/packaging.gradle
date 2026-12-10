@@ -50,6 +50,7 @@ def configureCcrCliZipTask = { task, String tool, String runtime, String os ->
     task.group = "distribution"
     task.description = ccrCliPackageDescription(tool, "${dotnetPlatform} ZIP")
     task.dependsOn "dotnetPublish${dotnetPlatform.capitalize()}${tool}"
+    task.dependsOn "dotnetSbom${dotnetPlatform.capitalize()}${tool}"
     task.archiveFileName.set(ccrCliArtifactFile(tool, runtime, "zip").map { it.asFile.name })
     task.destinationDirectory.set(ccrCliDistributionsDir)
 
@@ -64,6 +65,7 @@ def configureCcrCliLinuxPackageTask = { task, String tool, String packageType, S
     task.group = "distribution"
     task.description = ccrCliPackageDescription(tool, packageType.toUpperCase())
     task.dependsOn "dotnetPublishLinux${tool}"
+    task.dependsOn "dotnetSbomLinux${tool}"
     task.dependsOn "paccor"
     task.packageName = ccrCliPackageName(tool)
     task.version = ccrCliVersion(tool)
@@ -76,6 +78,11 @@ def configureCcrCliLinuxPackageTask = { task, String tool, String packageType, S
     task.from(dotnetOutput(tool, dotnetRuntimeLinux)) {
         filePermissions {
             unix(0755)
+        }
+    }
+    task.from(sbomFileFor(dotnetOutput(tool, dotnetRuntimeLinux))) {
+        filePermissions {
+            unix(0644)
         }
     }
     task.link(ccrCliCommandLink(tool), "${installRoot}/${tool}")

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>paccor-plugin-sbom</AssemblyName>
+    <RootNamespace>PluginSbom</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>paccor-plugin-sbom</ToolCommandName>
+    <Authors>NSA Cybersecurity Directorate</Authors>
+    <PackageId>paccor.PluginSbom</PackageId>
+    <Description>Generates the CycloneDX SBOM for a paccor hardware manifest plugin bundle and verifies a bundle exactly as the plugin manager does.</Description>
+    <Version>0.5.0</Version>
+    <PackageTags>paccor;sbom;cyclonedx;openpgp;plugin;tool</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageIcon>icon.png</PackageIcon>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ToolOptions.cs" Link="src\ToolOptions.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DirectorySbom\DirectorySbom.csproj" />
+    <ProjectReference Include="..\..\HardwareManifestPlugin\HardwareManifestPluginManager\HardwareManifestPluginManager.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\LICENSE.md" Pack="true" PackagePath="LICENSE.md" />
+    <None Include="..\..\..\images\paccorpluginslogoicon.png" Pack="true" PackagePath="icon.png" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+</Project>

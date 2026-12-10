@@ -16,6 +16,9 @@ import java.util.Map;
  */
 public final class BackingClassRegistry {
 
+    /**
+     * The Java class behind each documented field set, by field set ID.
+     */
     public static final Map<String, String> BY_FIELDSET_ID = Map.ofEntries(
             Map.entry("component-fields", "ComponentIdentifierV2"),
             Map.entry("component-class-fields", "ComponentClass"),
@@ -28,6 +31,11 @@ public final class BackingClassRegistry {
 
     private BackingClassRegistry() {}
 
+    /**
+     * The Java class behind a field set.
+     * @param fieldSetId the field set ID, such as {@code component-fields}
+     * @return the class's simple name, or null if the ID is not registered
+     */
     public static String simpleNameFor(String fieldSetId) {
         return BY_FIELDSET_ID.get(fieldSetId);
     }

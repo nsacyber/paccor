@@ -1,7 +1,6 @@
 package paccor.tcg.credential;
 
 import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1UTF8String;
@@ -15,9 +14,14 @@ import tools.jackson.databind.JsonNode;
  * }</pre>
  */
 @EqualsAndHashCode(callSuper = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 public class UTF8StringTrait extends Trait<ASN1UTF8String, UTF8StringTrait> {
+    /**
+     * Creates a new UTF8StringTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public UTF8StringTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -70,5 +74,11 @@ public class UTF8StringTrait extends Trait<ASN1UTF8String, UTF8StringTrait> {
      * @param <B> Builder type
      */
     public static abstract class UTF8StringTraitBuilder<C extends UTF8StringTrait, B extends UTF8StringTraitBuilder<C, B>> extends TraitBuilder<ASN1UTF8String, UTF8StringTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected UTF8StringTraitBuilder() {
+        }
     }
 }

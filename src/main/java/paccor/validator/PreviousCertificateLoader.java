@@ -10,6 +10,7 @@ import lombok.Builder;
 import lombok.extern.java.Log;
 import org.bouncycastle.cert.X509CertificateHolder;
 import paccor.cert.PlatformCertificate;
+import paccor.crypto.AlgorithmPreferences;
 import paccor.crypto.CertificateValidity;
 import paccor.crypto.IssuerCertificateChecker;
 import paccor.tcg.credential.PlatformConfigurationV3;
@@ -26,6 +27,7 @@ final class PreviousCertificateLoader {
     private final List<X509CertificateHolder> trustAnchors;
     @Builder.Default private final Clock clock = Clock.systemUTC();
     @Builder.Default private final ValidityPolicy validityPolicy = ValidityPolicy.INFORMATIONAL;
+    private final AlgorithmPreferences algorithmPreferences;
 
     /**
      * A verified previous platform certificate and its canonical platform configuration.
@@ -93,7 +95,7 @@ final class PreviousCertificateLoader {
     }
 
     private boolean isSignatureValid(LoadedPrevious previous, IssueLog issues) {
-        IssuerCertificateChecker checker = new IssuerCertificateChecker(clock, policy().enforcesTrustPaths());
+        IssuerCertificateChecker checker = new IssuerCertificateChecker(clock, policy().enforcesTrustPaths(), algorithmPreferences);
         boolean signed = candidateIssuers().stream()
                 .anyMatch(issuer -> acceptsFromIssuer(previous.certificate(), issuer, checker));
         if (!signed) {

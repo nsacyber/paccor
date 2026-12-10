@@ -7,7 +7,6 @@ import java.util.List;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -35,7 +34,6 @@ import org.bouncycastle.asn1.DERSequence;
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 public class ComponentClass extends ASN1Object {
     private static final int SEQUENCE_SIZE = 2;
     /**
@@ -49,6 +47,14 @@ public class ComponentClass extends ASN1Object {
     @NonNull
     @NotNull
     private final ASN1OctetString componentClassValue;
+
+    /**
+     * Creates a new ComponentClass with no fields set. Use {@code builder()} to make one with values.
+     */
+    public ComponentClass() {
+        this.componentClassRegistry = null;
+        this.componentClassValue = null;
+    }
 
     /**
      * Attempts to cast the provided object.

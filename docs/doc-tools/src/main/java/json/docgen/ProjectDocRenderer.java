@@ -24,6 +24,12 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class ProjectDocRenderer {
 
+    /**
+     * Creates the renderer.
+     */
+    public ProjectDocRenderer() {
+    }
+
     private static final String ASN1_BLOCKS_FILE = "asn1-blocks.json";
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -43,6 +49,8 @@ public final class ProjectDocRenderer {
      * &lt;outputRoot&gt;/docs/global-asn1-types.md
      * &lt;outputRoot&gt;/graphs/&lt;id&gt;.mmd
      * </pre>
+     * @param outputRoot the directory to write under
+     * @throws IOException if a file cannot be written
      */
     public void writeArtifacts(Path outputRoot) throws IOException {
         Path fieldFragmentDir = outputRoot.resolve("fragments/fields");
@@ -82,6 +90,12 @@ public final class ProjectDocRenderer {
         Files.writeString(outputRoot.resolve("docs/global-asn1-types.md"), renderGlobalAsn1TypesPage());
     }
 
+    /**
+     * Writes each JSON schema and its Markdown page, and an index of the schemas.
+     * @param outputRoot the directory to write under: schemas go to {@code schema-json/}, pages to {@code docs/schemas/}
+     * @param schemas the schemas, by file name
+     * @throws IOException if a file cannot be written
+     */
     public void writeSchemaDocs(Path outputRoot, Map<String, JsonNode> schemas) throws IOException {
         Path docsSchemaDir = outputRoot.resolve("docs/schemas");
         Path schemaJsonDir = outputRoot.resolve("schema-json");

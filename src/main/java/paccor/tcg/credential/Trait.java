@@ -8,9 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -52,14 +50,15 @@ import tools.jackson.databind.JsonNode;
  * @param <TraitValueType> the type of the traitValue
  * @param <TraitType>      the subclass of Trait that has a traitValue of type TraitValueType
  */
-@AllArgsConstructor
 @Getter
 @JsonClassDescription("Polymorphic trait object resolved by traitId, supported alias property names, or traitCategory.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>> extends ASN1Object {
+    /**
+     * The fewest elements a Trait sequence has: traitId, traitCategory, traitRegistry and traitValue.
+     */
     public static final int MIN_SEQUENCE_SIZE = 4;
     private static final int MAX_SEQUENCE_SIZE = 6;
 
@@ -87,6 +86,50 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
     @NotNull
     private final TraitValueType traitValue;
 
+    /**
+     * Creates a new Trait.
+     * @param traitType the trait type
+     * @param traitId the trait ID
+     * @param traitCategory the trait category
+     * @param traitRegistry the trait registry
+     * @param description the description
+     * @param descriptionURI the description URI
+     * @param traitValue the trait value
+     */
+    public Trait(
+            @NonNull Class<TraitType> traitType,
+            @NonNull ASN1ObjectIdentifier traitId,
+            @NonNull ASN1ObjectIdentifier traitCategory,
+            @NonNull ASN1ObjectIdentifier traitRegistry,
+            ASN1UTF8String description,
+            ASN1IA5String descriptionURI,
+            @NonNull TraitValueType traitValue) {
+        this.traitType = traitType;
+        this.traitId = traitId;
+        this.traitCategory = traitCategory;
+        this.traitRegistry = traitRegistry;
+        this.description = description;
+        this.descriptionURI = descriptionURI;
+        this.traitValue = traitValue;
+    }
+
+    /**
+     * Creates a new Trait with no fields set.
+     */
+    public Trait() {
+        this.traitType = null;
+        this.traitId = null;
+        this.traitCategory = null;
+        this.traitRegistry = null;
+        this.description = null;
+        this.descriptionURI = null;
+        this.traitValue = null;
+    }
+
+    /**
+     * Creates a trait from a builder.
+     * @param b the builder
+     */
     protected Trait(TraitBuilder<TraitValueType, TraitType, ?, ?> b) {
         this.traitType = b.traitType;
         this.traitId = b.traitId;
@@ -191,20 +234,24 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
      */
     @Override
     public int hashCode() {
-        final int PRIME = 59;
-        int result = 1;
-        result = result * PRIME + this.getTraitId().hashCode();
-        result = result * PRIME + this.getTraitCategory().hashCode();
-        result = result * PRIME + this.getTraitRegistry().hashCode();
-        final Object description = this.getDescription();
-        result = result * PRIME + (description == null ? 43 : description.hashCode());
-        final Object descriptionURI = this.getDescriptionURI();
-        result = result * PRIME + (descriptionURI == null ? 43 : descriptionURI.hashCode());
-        result = result * PRIME + this.getTraitValue().hashCode();
-        return result;
+        return Objects.hash(getClass(), getTraitId(), getTraitCategory(), getTraitRegistry(), getTraitValue());
     }
 
+    /**
+     * Builds a trait. Subclasses supply the trait type and how its value is read.
+     * @param <TraitValueType> the type of the traitValue
+     * @param <TraitType> the trait class
+     * @param <C> the class being built
+     * @param <B> the builder class
+     */
     public static abstract class TraitBuilder<TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>, C extends Trait<TraitValueType, TraitType>, B extends TraitBuilder<TraitValueType, TraitType, C, B>> {
+
+        /**
+         * Creates the builder.
+         */
+        protected TraitBuilder() {
+        }
+
         private Class<TraitType> traitType;
         private ASN1ObjectIdentifier traitId;
         private ASN1ObjectIdentifier traitCategory;
@@ -282,6 +329,12 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
             return self();
         }
 
+        /**
+         * Reads traitId, traitCategory, traitRegistry, description and descriptionURI from a trait's JSON; absent or blank
+         * ones are left as they are.
+         * @param node the trait's JSON
+         * @return this builder
+         */
         public final B deserializeTraitDescriptors(final JsonNode node) {
             JsonUtils.get(node, false, "traitId")
                     .filter(JsonNode::isString)
@@ -311,69 +364,140 @@ public abstract class Trait<TraitValueType extends ASN1Object, TraitType extends
             return self();
         }
 
+        /**
+         * Sets the trait class.
+         * @param traitType the class
+         * @return this builder
+         */
         public B traitType(@NonNull Class<TraitType> traitType) {
             this.traitType = traitType;
             return self();
         }
 
+        /**
+         * Sets traitId.
+         * @param traitId the OID that specifies the traitValue encoding
+         * @return this builder
+         */
         public B traitId(@NonNull ASN1ObjectIdentifier traitId) {
             this.traitId = traitId;
             return self();
         }
 
+        /**
+         * Sets traitCategory.
+         * @param traitCategory the OID of the information category of the traitValue
+         * @return this builder
+         */
         public B traitCategory(@NonNull ASN1ObjectIdentifier traitCategory) {
             this.traitCategory = traitCategory;
             return self();
         }
 
+        /**
+         * Sets traitRegistry.
+         * @param traitRegistry the OID of the registry used to match against the traitValue
+         * @return this builder
+         */
         public B traitRegistry(@NonNull ASN1ObjectIdentifier traitRegistry) {
             this.traitRegistry = traitRegistry;
             return self();
         }
 
+        /**
+         * Sets description.
+         * @param description the description
+         * @return this builder
+         */
         public B description(ASN1UTF8String description) {
             this.description = description;
             return self();
         }
 
+        /**
+         * Sets description.
+         * @param description the description, as text
+         * @return this builder
+         */
         public B description(String description) {
             return this.description(new DERUTF8String(description));
         }
 
+        /**
+         * Sets descriptionURI.
+         * @param descriptionURI the URI
+         * @return this builder
+         */
         public B descriptionURI(ASN1IA5String descriptionURI) {
             this.descriptionURI = descriptionURI;
             return self();
         }
 
+        /**
+         * Sets descriptionURI.
+         * @param descriptionURI the URI, as text
+         * @return this builder
+         */
         public B descriptionURI(String descriptionURI) {
             return this.descriptionURI(new DERIA5String(descriptionURI));
         }
 
+        /**
+         * Sets traitValue.
+         * @param traitValue the value
+         * @return this builder
+         */
         public B traitValue(@NonNull TraitValueType traitValue) {
             this.traitValue = traitValue;
             return self();
         }
 
+        /**
+         * Sets traitValue from a trait's JSON: the value under {@code traitValue} or a registered alias.
+         * @param node the trait's JSON
+         * @param traitValueType the class to read the value as
+         * @return this builder
+         */
         public B traitValue(JsonNode node, Class<TraitValueType> traitValueType) {
             JsonNode valueNode = TraitDeserializer.checkTraitValueAliases(node);
             this.traitValue(ObjectMapperFactory.fromJsonNode(valueNode, traitValueType));
             return self();
         }
 
+        /**
+         * Sets traitValue from a trait's JSON, reading the value as one class and converting it.
+         * @param node the trait's JSON
+         * @param traitValueType the class to read the value as
+         * @param conversionMethod converts the value to the traitValue type
+         * @return this builder
+         */
         public B traitValue(JsonNode node, Class<?> traitValueType, @NonNull final Function<Object, TraitValueType> conversionMethod) {
             JsonNode valueNode = TraitDeserializer.checkTraitValueAliases(node);
             this.traitValueGetInstance(ObjectMapperFactory.fromJsonNode(valueNode, traitValueType), conversionMethod);
             return self();
         }
 
+        /**
+         * Copies a trait's fields into this builder, for {@code toBuilder()}.
+         * @param instance the trait
+         * @return this builder
+         */
         @SuppressWarnings("unused") // Called by the Lombok builder.
         protected B $fillValuesFrom(C instance) {
             TraitBuilder.$fillValuesFromInstanceIntoBuilder(instance, this);
             return self();
         }
 
+        /**
+         * This builder, as its own class.
+         * @return this builder
+         */
         protected abstract B self();
 
+        /**
+         * Builds the trait.
+         * @return the trait
+         */
         public abstract C build();
 
         public String toString() {

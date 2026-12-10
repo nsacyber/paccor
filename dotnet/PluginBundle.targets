@@ -1,0 +1,100 @@
+<Project>
+  <!--
+    Builds a hardware manifest plugin bundle: the plugin's publish output, without the assemblies the host shares with
+    plugins, plus plugin.cdx.json (a CycloneDX SBOM listing every file with its SHA-384, and the NuGet packages the
+    plugin's .deps.json names, with their dependency graph and the license from PackageLicenseExpression). Sign the SBOM with an armored,
+    detached gpg signature using SHA-512 (see docs/reference/plugin-bundles.md), producing plugin.cdx.json.asc. Pack
+    includes the bundle under content/plugin/<name>/, and build/<PackageId>.targets copies it to plugins/<name>/ of the
+    consuming application's build and publish output.
+
+    A plugin project sets, before importing this file:
+      PluginBundleName     the name the plugin reports (IHardwareManifestPlugin.Name)
+      PluginEntryType      the plugin's full type name
+      PluginBundleExclude  optional; semicolon-separated patterns of files that change at run time (configuration,
+                           generated output) to leave out of the SBOM. Assemblies, libraries and scripts cannot be excluded.
+    Make the bundle with:  dotnet msbuild <project> -t:PluginBundle -p:Configuration=Release
+
+    Safeguards:
+      - PluginBundle refuses to replace a bundle whose SBOM is already signed, unless ReplaceSignedPluginBundle=true.
+      - A Release "dotnet pack" fails when the bundle is missing, unsigned, or no longer matches the build output,
+        unless AllowUnsignedPluginBundle=true (development packages; a missing or unsigned bundle is then a warning).
+      - Packages made by GeneratePackageOnBuild warn instead, so ordinary Release builds keep working.
+  -->
+  <PropertyGroup>
+    <PluginBundleRoot>$(MSBuildProjectDirectory)/bin/bundle/</PluginBundleRoot>
+    <PluginBundleDir>$(PluginBundleRoot)$(PluginBundleName)/</PluginBundleDir>
+    <PluginBundlePublishDir>$(MSBuildProjectDirectory)/bin/bundle-publish/</PluginBundlePublishDir>
+    <PluginSbomProject>$(MSBuildThisFileDirectory)Sbom/PluginSbom/PluginSbom.csproj</PluginSbomProject>
+    <PluginBundleSupplier Condition="'$(PluginBundleSupplier)' == ''">$(Authors)</PluginBundleSupplier>
+    <PluginBundleVersion Condition="'$(PluginBundleVersion)' == ''">$(PackageVersion)</PluginBundleVersion>
+    <AllowUnsignedPluginBundle Condition="'$(AllowUnsignedPluginBundle)' == ''">false</AllowUnsignedPluginBundle>
+    <ReplaceSignedPluginBundle Condition="'$(ReplaceSignedPluginBundle)' == ''">false</ReplaceSignedPluginBundle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Provided by the host; a second copy in the plugin would break type identity. -->
+    <PluginHostSharedAssembly Include="HardwareManifestPlugin;Google.Protobuf;PlatformCertificate.Proto" />
+  </ItemGroup>
+
+  <Target Name="PluginBundle">
+    <Error Condition="'$(PluginBundleName)' == '' Or '$(PluginEntryType)' == ''" Text="Set PluginBundleName and PluginEntryType to build a plugin bundle." />
+    <Error Condition="Exists('$(PluginBundleDir)plugin.cdx.json.asc') And '$(ReplaceSignedPluginBundle)' != 'true'"
+           Text="$(PluginBundleDir) holds a signed SBOM. Pack or move it first, or rebuild with -p:ReplaceSignedPluginBundle=true." />
+    <RemoveDir Directories="$(PluginBundlePublishDir);$(PluginBundleDir)" />
+    <!-- GeneratePackageOnBuild=false: packing belongs after signing, not inside the bundle build. -->
+    <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PluginBundlePublishDir);RuntimeIdentifier=;SelfContained=false;GeneratePackageOnBuild=false" />
+    <ItemGroup>
+      <_PluginPublished Include="$(PluginBundlePublishDir)**/*" Exclude="$(PluginBundlePublishDir)resources/**" />
+      <_PluginShared Include="@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).dll');@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).pdb');@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).xml')" />
+      <_PluginBundleFiles Include="@(_PluginPublished)" Exclude="@(_PluginShared)" />
+      <_PluginBundleExclude Include="$(PluginBundleExclude)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_PluginBundleExcludeArgs>@(_PluginBundleExclude->'--exclude &quot;%(Identity)&quot;', ' ')</_PluginBundleExcludeArgs>
+      <_PluginBundleLicenseArgs Condition="'$(PackageLicenseExpression)' != ''">--license &quot;$(PackageLicenseExpression)&quot;</_PluginBundleLicenseArgs>
+    </PropertyGroup>
+    <Copy SourceFiles="@(_PluginBundleFiles)" DestinationFiles="@(_PluginBundleFiles->'$(PluginBundleDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Exec Command="dotnet run --project &quot;$(PluginSbomProject)&quot; -c $(Configuration) -- generate --bundle &quot;$(PluginBundleDir.TrimEnd('/'))&quot; --name &quot;$(PluginBundleName)&quot; --entry-assembly &quot;$(TargetFileName)&quot; --entry-type &quot;$(PluginEntryType)&quot; --version &quot;$(PluginBundleVersion)&quot; --supplier &quot;$(PluginBundleSupplier)&quot; --purl &quot;pkg:nuget/$(PackageId)@$(PluginBundleVersion)&quot; $(_PluginBundleLicenseArgs) $(_PluginBundleExcludeArgs)" />
+    <Message Importance="high" Text="Plugin bundle: $(PluginBundleDir). Sign plugin.cdx.json before packing a release." />
+  </Target>
+
+  <!-- Runs for every pack, whether or not a bundle exists, so a missing bundle cannot slip through. -->
+  <Target Name="IncludePluginBundleInPackage" BeforeTargets="_GetPackageFiles" Condition="'$(PluginBundleName)' != ''">
+    <PropertyGroup>
+      <_PluginBundleStrict>false</_PluginBundleStrict>
+      <_PluginBundleStrict Condition="'$(Configuration)' == 'Release' And '$(_IsPacking)' == 'true' And '$(AllowUnsignedPluginBundle)' != 'true'">true</_PluginBundleStrict>
+      <_PluginBundleExists>false</_PluginBundleExists>
+      <_PluginBundleExists Condition="Exists('$(PluginBundleDir)plugin.cdx.json')">true</_PluginBundleExists>
+      <_PluginBundleSigned>false</_PluginBundleSigned>
+      <_PluginBundleSigned Condition="Exists('$(PluginBundleDir)plugin.cdx.json.asc')">true</_PluginBundleSigned>
+    </PropertyGroup>
+
+    <Error Condition="'$(_PluginBundleStrict)' == 'true' And '$(_PluginBundleExists)' != 'true'"
+           Text="No plugin bundle at $(PluginBundleDir). Run -t:PluginBundle and sign its SBOM, or pack with -p:AllowUnsignedPluginBundle=true." />
+    <Warning Condition="'$(_PluginBundleStrict)' != 'true' And '$(_PluginBundleExists)' != 'true'"
+             Text="The package has no plugin bundle (none at $(PluginBundleDir))." />
+    <Error Condition="'$(_PluginBundleStrict)' == 'true' And '$(_PluginBundleExists)' == 'true' And '$(_PluginBundleSigned)' != 'true'"
+           Text="The plugin bundle SBOM is not signed: $(PluginBundleDir)plugin.cdx.json.asc is missing. Sign it, or pack with -p:AllowUnsignedPluginBundle=true." />
+    <Warning Condition="'$(_PluginBundleStrict)' != 'true' And '$(_PluginBundleExists)' == 'true' And '$(_PluginBundleSigned)' != 'true'"
+             Text="The plugin bundle in the package is not signed." />
+
+    <!-- The bundle must hold the assembly this build produced; otherwise it is left over from an earlier build. -->
+    <GetFileHash Condition="'$(_PluginBundleExists)' == 'true' And Exists('$(TargetPath)') And Exists('$(PluginBundleDir)$(TargetFileName)')"
+                 Files="$(TargetPath);$(PluginBundleDir)$(TargetFileName)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_PluginBundleEntryHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_PluginBundleHashes>@(_PluginBundleEntryHash->'%(FileHash)'->Distinct())</_PluginBundleHashes>
+    </PropertyGroup>
+    <Error Condition="'$(_PluginBundleStrict)' == 'true' And '$(_PluginBundleExists)' == 'true' And ('$(_PluginBundleHashes)' == '' Or $(_PluginBundleHashes.Contains(';')))"
+           Text="The plugin bundle at $(PluginBundleDir) does not hold this build's $(TargetFileName). Rebuild the bundle and sign it again." />
+    <Warning Condition="'$(_PluginBundleStrict)' != 'true' And '$(_PluginBundleExists)' == 'true' And $(_PluginBundleHashes.Contains(';'))"
+             Text="The plugin bundle at $(PluginBundleDir) does not hold this build's $(TargetFileName)." />
+
+    <ItemGroup Condition="'$(_PluginBundleExists)' == 'true'">
+      <_PluginBundlePackFiles Include="$(PluginBundleDir)**/*" />
+      <None Include="@(_PluginBundlePackFiles)" Pack="true" PackagePath="content/plugin/$(PluginBundleName)/%(RecursiveDir)" />
+      <None Include="$(MSBuildThisFileDirectory)PluginBundleConsumer.targets" Pack="true" PackagePath="build/$(PackageId).targets" />
+    </ItemGroup>
+  </Target>
+</Project>

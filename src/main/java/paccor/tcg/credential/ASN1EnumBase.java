@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import paccor.json.JsonUtils;
-import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
@@ -22,7 +21,6 @@ import tools.jackson.databind.JsonNode;
  * {@link #fromJsonNode}. It can be read from JSON by any ObjectMapper.
  * @param <T> An enum that implements EnumWithValue
  */
-@AllArgsConstructor
 @EqualsAndHashCode(callSuper = false)  // generate standard equals and hashCode
 @Getter
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
@@ -32,6 +30,16 @@ public abstract class ASN1EnumBase<T extends Enum<T> & EnumWithIntegerValue> ext
     private final int value;
     @NonNull
     private final Class<T> enumType;
+
+    /**
+     * Creates a new ASN1EnumBase.
+     * @param value the value
+     * @param enumType the enum type
+     */
+    public ASN1EnumBase(int value, @NonNull Class<T> enumType) {
+        this.value = value;
+        this.enumType = enumType;
+    }
 
     /**
      * Get Instance.

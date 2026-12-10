@@ -14,12 +14,16 @@ import paccor.tcg.credential.OidNames;
  * @param actual values the certificate records, in order
  */
 public record TraitDifference(ASN1ObjectIdentifier category, List<String> expected, List<String> actual) {
+    /**
+     * Copies the value lists, so the difference cannot change after it is made.
+     */
     public TraitDifference {
         expected = List.copyOf(Optional.ofNullable(expected).orElse(List.of()));
         actual = List.copyOf(Optional.ofNullable(actual).orElse(List.of()));
     }
 
     /**
+     * The category's name.
      * @return the category name, such as {@code tcgTrCatComponentSerial}, or its OID when the name is unknown
      */
     public String categoryName() {
@@ -27,6 +31,7 @@ public record TraitDifference(ASN1ObjectIdentifier category, List<String> expect
     }
 
     /**
+     * The difference as one line.
      * @return "category: expected [..], certificate [..]"
      */
     public String detail() {

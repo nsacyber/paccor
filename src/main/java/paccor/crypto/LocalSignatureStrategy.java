@@ -12,10 +12,15 @@ import java.security.PrivateKey;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 
+/**
+ * Signs with a private key file: a PKCS #12 file, or a PEM or DER private key.
+ * @param localKey the key file
+ * @param localKeyPassword the PKCS #12 password, if given on the command line
+ * @param localKeyPasswordFile a file holding the PKCS #12 password
+ */
 public record LocalSignatureStrategy(File localKey, String localKeyPassword, File localKeyPasswordFile) implements SignatureStrategy {
     @Override
     public byte[] sign(byte[] content, AlgorithmIdentifier algId) throws PaccorException {
-        algId = AlgorithmSupport.ensureNullParamsForEcdsa(algId);
         if (looksLikePkcs12(localKey)) {
             return signPkcs12(content, algId);
         }

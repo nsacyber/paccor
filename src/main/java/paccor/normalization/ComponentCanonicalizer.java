@@ -60,20 +60,29 @@ public final class ComponentCanonicalizer {
             TCGObjectIdentifier.tcgTrCatComponentModel
     );
 
-    /** No translation: values compare exactly as encoded. */
+    /**
+     * No translation: values compare exactly as encoded.
+     */
     public static final ComponentCanonicalizer RAW = new ComponentCanonicalizer(List.of());
 
-    /** Synonym, case, whitespace, and PCI ID translation. */
+    /**
+     * Synonym, case, whitespace, and PCI ID translation.
+     */
     public static final ComponentCanonicalizer NORMALIZED = new ComponentCanonicalizer(normalizedTranslators());
 
     private final List<TraitValueTranslator> translators;
     private final Set<ASN1ObjectIdentifier> ignoredCategories;
 
+    /**
+     * Creates a canonicalizer that drops no trait categories.
+     * @param translators value translators, applied in order
+     */
     public ComponentCanonicalizer(List<TraitValueTranslator> translators) {
         this(translators, Set.of());
     }
 
     /**
+     * Creates a canonicalizer.
      * @param translators value translators, applied in order
      * @param ignoredCategories trait categories to drop before comparison, so an ignored trait compares the
      *                          same as an absent one
@@ -91,6 +100,7 @@ public final class ComponentCanonicalizer {
     }
 
     /**
+     * The translators of the normalized comparison.
      * @return a new list of the translators used by {@link #NORMALIZED}: synonym, case, and whitespace
      *         normalization followed by PCI ID translation
      */
@@ -101,6 +111,7 @@ public final class ComponentCanonicalizer {
     }
 
     /**
+     * The value translators.
      * @return the translators, in application order
      */
     public List<TraitValueTranslator> translators() {
@@ -108,6 +119,7 @@ public final class ComponentCanonicalizer {
     }
 
     /**
+     * The trait categories this canonicalizer ignores.
      * @return the trait categories dropped before comparison
      */
     public Set<ASN1ObjectIdentifier> ignoredCategories() {
@@ -115,6 +127,7 @@ public final class ComponentCanonicalizer {
     }
 
     /**
+     * Translates a component's traits for comparison.
      * @param component component traits
      * @return the component with every trait translated and split into hardware and reference traits
      */
@@ -128,6 +141,7 @@ public final class ComponentCanonicalizer {
     }
 
     /**
+     * Translates traits for comparison.
      * @param traits trait map
      * @return every trait that is not in an ignored category, translated, in order
      */

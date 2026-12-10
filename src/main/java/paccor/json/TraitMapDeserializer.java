@@ -23,7 +23,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.node.ObjectNode;
 
+/**
+ * Reads a TraitMap: traits keyed by trait type.
+ */
 public class TraitMapDeserializer extends ValueDeserializer<TraitMap> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public TraitMapDeserializer() {
+    }
+
     @Override
     public TraitMap deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         return Optional.ofNullable(context.readTree(p))

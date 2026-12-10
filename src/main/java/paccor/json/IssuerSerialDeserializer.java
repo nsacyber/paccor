@@ -17,6 +17,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom deserializer for the {@code IssuerSerial} class.
  */
 public class IssuerSerialDeserializer extends ValueDeserializer<IssuerSerial> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public IssuerSerialDeserializer() {
+    }
+
     @Override
     public IssuerSerial deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         return Optional.ofNullable(context.readTree(p))

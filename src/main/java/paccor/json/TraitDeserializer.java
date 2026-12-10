@@ -15,6 +15,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom {@code ValueDeserializer} for the {@code Trait<?, ?>} class.
  */
 public class TraitDeserializer extends ValueDeserializer<Trait<?, ?>>  {
+
+    /**
+     * Creates the deserializer.
+     */
+    public TraitDeserializer() {
+    }
+
     @Override
     public Trait<?, ?> deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);
@@ -74,6 +81,12 @@ public class TraitDeserializer extends ValueDeserializer<Trait<?, ?>>  {
                 .orElse(ASN1ObjectTrait.class);
     }
 
+    /**
+     * The trait value of a trait's JSON: under the first registered alias present, else under the default key.
+     * @param node the trait's JSON, possibly null
+     * @param defaultValueKey the key to use when no alias is present
+     * @return the value, or null if there is none
+     */
     public static final JsonNode checkTraitValueAliases(JsonNode node, String defaultValueKey) {
         return Optional.ofNullable(node)
                 .filter(n -> !n.isNull())
@@ -86,6 +99,11 @@ public class TraitDeserializer extends ValueDeserializer<Trait<?, ?>>  {
                 .orElse(null);
     }
 
+    /**
+     * The trait value of a trait's JSON, under a registered alias or {@code traitValue}.
+     * @param node the trait's JSON, possibly null
+     * @return the value, or null if there is none
+     */
     public static final JsonNode checkTraitValueAliases(JsonNode node) {
         return checkTraitValueAliases(node, "traitValue");
     }

@@ -352,6 +352,52 @@ public class StorageTests {
         });
     }
 
+    // Builds a page 0x83 from designation descriptors (designator type, designator bytes).
+    private static byte[] Page83(params (byte type, byte[] designator)[] descriptors) {
+        List<byte> body = [];
+        foreach ((byte type, byte[] designator) in descriptors) {
+            body.AddRange([0x01, type, 0x00, (byte)designator.Length]);
+            body.AddRange(designator);
+        }
+        return [0x00, 0x83, (byte)(body.Count >> 8), (byte)body.Count, .. body];
+    }
+
+    private static readonly byte[] Naa5Designator = [0x50, 0x00, 0xC5, 0x00, 0x12, 0x34, 0x56, 0x78];
+
+    [Test]
+    public void TestScsiVpdDiUniqueIdSkipsZeroLengthDesignator() {
+        byte[] page = Page83((3, []), (3, Naa5Designator));
+        Assert.That(StorageHardwareManifestPlugin.SPC_VPD_DI_UNIQUEID_String(page), Is.EqualTo("012345678"));
+    }
+
+    [Test]
+    public void TestScsiVpdDiUniqueIdKeepsDescriptorsBeforeAMalformedOne() {
+        byte[] good = Page83((3, Naa5Designator));
+        // A trailing descriptor whose designator length runs past the page, and one with an incomplete header.
+        byte[] overrun = [.. good, 0x01, 0x03, 0x00, 0x40, 0xAA];
+        overrun[3] = (byte)(overrun.Length - 4);
+        byte[] shortHeader = [.. good, 0x01, 0x03, 0x00];
+        shortHeader[3] = (byte)(shortHeader.Length - 4);
+
+        Assert.Multiple(() => {
+            Assert.That(StorageHardwareManifestPlugin.SPC_VPD_DI_UNIQUEID_String(overrun), Is.EqualTo("012345678"));
+            Assert.That(StorageHardwareManifestPlugin.SPC_VPD_DI_UNIQUEID_String(shortHeader), Is.EqualTo("012345678"));
+        });
+    }
+
+    [Test]
+    public void TestScsiVpdDiUniqueIdHandlesMoreThan255Designators() {
+        (byte, byte[])[] descriptors = Enumerable.Repeat(((byte)3, Naa5Designator), 300).ToArray();
+        Assert.That(StorageHardwareManifestPlugin.SPC_VPD_DI_UNIQUEID_String(Page83(descriptors)), Is.EqualTo("012345678"));
+    }
+
+    [Test]
+    public void TestScsiVpdDiUniqueIdRejectsPageLongerThanBuffer() {
+        byte[] page = Page83((3, Naa5Designator));
+        page[2] = 0x80; // PAGE LENGTH 0x80xx: larger than the buffer, and negative if read as signed
+        Assert.That(StorageHardwareManifestPlugin.SPC_VPD_DI_UNIQUEID_String(page), Is.Empty);
+    }
+
     [Test]
     public void TestRegistryA41Sample2() {
         byte[] idCtrlData = Convert.FromBase64String(RegistryA41NvmeComponentSample1IdentifyControllerBase64);

@@ -26,8 +26,8 @@ $STORAGE_REGISTRY_UTILITY="$APP_HOME/../StorageCli.exe"
 If(!(New-Object Security.Principal.WindowsPrincipal(
         [Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole(
             [Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Write-Output "Please run as admin"
-	exit
+    [Console]::Error.WriteLine("Please run as admin")
+    exit 1
 }
 
 ### JSON
@@ -49,21 +49,32 @@ Write-Progress -Id 1 -Activity "Gathering component details" -PercentComplete 10
 $platformList=$(parseSystemData)
 $platformObject=$(jsonPlatformObject "$platformList")
 $tcgRegistryData=""
+function failCollection ([string]$message) {
+    # Diagnostics go to stderr; the caller (pc_certgen.ps1 or the paccor_scripts plugin) reports them.
+    [Console]::Error.WriteLine($message)
+    exit 1
+}
 function collectRegistryComponents ([bool]$include, [string]$utility) {
     if (!$include) {
         return ""
     }
-    if (!(Test-Path -Path "$utility")) {
-        Write-Warning "Registry utility not found, skipping: $utility"
-        return ""
+    if (!(Test-Path -Path "$utility" -PathType Leaf)) {
+        failCollection "Registry utility not found: $utility"
     }
-    return $(& "$utility" "--components-only")
+    $output = & "$utility" "--components-only"
+    if ($LASTEXITCODE -ne 0) {
+        failCollection "Registry utility failed with exit code ${LASTEXITCODE}: $utility"
+    }
+    return $output
 }
 $smbiosRegistryData=$(collectRegistryComponents $INCLUDE_SMBIOS_REGISTRY "$SMBIOS_REGISTRY_UTILITY")
 $pcieRegistryData=$(collectRegistryComponents $INCLUDE_PCIE_REGISTRY "$PCIE_REGISTRY_UTILITY")
 $storageRegistryData=$(collectRegistryComponents $INCLUDE_STORAGE_REGISTRY "$STORAGE_REGISTRY_UTILITY")
 if ($INCLUDE_TCG_REGISTRY) {
     $tcgRegistryData=$(collectOldTcgRegistryComponents)
+}
+if ([string]::IsNullOrWhiteSpace("$smbiosRegistryData$pcieRegistryData$storageRegistryData$tcgRegistryData")) {
+    failCollection "No components were collected."
 }
 $componentArray=$(jsonComponentArray "$smbiosRegistryData" "$pcieRegistryData" "$storageRegistryData" "$tcgRegistryData")
 

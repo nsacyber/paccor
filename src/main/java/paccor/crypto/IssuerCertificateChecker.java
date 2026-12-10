@@ -14,6 +14,7 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 import lombok.extern.java.Log;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.cert.CertException;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.path.CertPath;
@@ -39,32 +40,68 @@ import paccor.tcg.credential.OidNames;
 public final class IssuerCertificateChecker {
     private final Clock clock;
     private final boolean enforcePathValidity;
+    private final AlgorithmPreferences algorithmPreferences;
 
+    /**
+     * Creates a checker that evaluates validity windows at the current time.
+     */
     public IssuerCertificateChecker() {
         this(Clock.systemUTC());
     }
 
-    /** Uses the supplied clock for issuer, intermediate, and trust-anchor validity windows. */
+    /**
+     * Uses the supplied clock for issuer, intermediate, and trust-anchor validity windows.
+     * @param clock source of the evaluation instant for validity windows
+     */
     public IssuerCertificateChecker(Clock clock) {
         this(clock, true);
     }
 
     /**
+     * Creates a checker with the default algorithm lists, under the INFORMATIONAL policy.
      * @param clock source of the evaluation instant for validity windows
      * @param enforcePathValidity if false, certificates in the path are accepted outside their validity windows
      */
     public IssuerCertificateChecker(Clock clock, boolean enforcePathValidity) {
-        this.clock = Objects.requireNonNull(clock, "clock");
-        this.enforcePathValidity = enforcePathValidity;
+        this(clock, enforcePathValidity, AlgorithmPreferences.defaults(AlgorithmPolicy.INFORMATIONAL));
     }
 
+    /**
+     * Creates a checker.
+     * @param clock source of the evaluation instant for validity windows
+     * @param enforcePathValidity if false, certificates in the path are accepted outside their validity windows
+     * @param algorithmPreferences accepted signature algorithms for checked certificates and path links (not for a
+     *                             trust anchor's own self-signature); null means the default list, INFORMATIONAL
+     */
+    public IssuerCertificateChecker(Clock clock, boolean enforcePathValidity, AlgorithmPreferences algorithmPreferences) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.enforcePathValidity = enforcePathValidity;
+        this.algorithmPreferences = Optional.ofNullable(algorithmPreferences)
+                .orElseGet(() -> AlgorithmPreferences.defaults(AlgorithmPolicy.INFORMATIONAL));
+    }
+
+    /**
+     * Reports an algorithm outside the accepted list and says whether it may be used.
+     */
+    private boolean algorithmAccepted(AlgorithmIdentifier algId, String subject) {
+        algorithmPreferences.check(algId, subject).ifPresent(log::warning);
+        return algorithmPreferences.accepts(algId);
+    }
+
+    /**
+     * Verifies a platform certificate's signature with an issuer's key, after checking the signature algorithm against
+     * the algorithm lists.
+     * @param platform the platform certificate
+     * @param issuer the issuer's certificate
+     * @return true if the algorithm is accepted and the issuer's key verifies the signature
+     */
     public boolean validateSignature(PlatformCertificate platform, X509CertificateHolder issuer) {
         try {
-            if (platform != null && AlgorithmSupport.isSha1Signature(platform.extractSignatureAlgorithm())) {
-                log.warning("WARNING: Validating a certificate that uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
+            if (platform == null || !algorithmAccepted(platform.extractSignatureAlgorithm(), "The platform certificate signature")) {
+                return false;
             }
             ContentVerifierProvider verifier = SignatureService.buildWithDefault(issuer);
-            return platform != null && platform.isSignatureValid(verifier);
+            return platform.isSignatureValid(verifier);
         } catch (OperatorCreationException | CertException | RuntimeException e) {
             log.log(Level.FINE, "Issuer Certificate Checker validate signature check threw", e);
             return false;
@@ -72,16 +109,16 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Verifies a certificate's signature with an issuer's key, after checking the signature algorithm.
      * @param subject any X.509 certificate
      * @param issuer candidate issuer
      * @return true if the issuer's key verifies the subject's signature
      */
     public boolean validateSignature(X509CertificateHolder subject, X509CertificateHolder issuer) {
         try {
-            if (subject != null && AlgorithmSupport.isSha1Signature(subject.getSignatureAlgorithm())) {
-                log.warning("WARNING: Validating a certificate that uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
-            }
-            return subject != null && issuer != null && subject.isSignatureValid(SignatureService.buildWithDefault(issuer));
+            return subject != null && issuer != null
+                    && algorithmAccepted(subject.getSignatureAlgorithm(), "The signature of " + describe(subject))
+                    && subject.isSignatureValid(SignatureService.buildWithDefault(issuer));
         } catch (OperatorCreationException | CertException | RuntimeException e) {
             log.log(Level.FINE, "Issuer Certificate Checker validate signature check threw", e);
             return false;
@@ -89,6 +126,7 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Finds the certificate that signed a platform certificate.
      * @param platform platform certificate
      * @param candidates possible issuers, in order of preference
      * @return the first candidate whose key verifies the platform certificate's signature
@@ -101,6 +139,7 @@ public final class IssuerCertificateChecker {
     }
 
     /**
+     * Finds the certificate that signed a certificate.
      * @param subject any X.509 certificate
      * @param candidates possible issuers, in order of preference
      * @return the first candidate named as the subject's issuer whose key verifies the subject's signature
@@ -113,6 +152,13 @@ public final class IssuerCertificateChecker {
                 .findFirst());
     }
 
+    /**
+     * Builds and validates a path from the issuer to a trust anchor.
+     * @param issuer the platform certificate's issuer
+     * @param trustStoreCertificates trust anchors and intermediate certificates
+     * @return true if a valid path was found
+     * @see #validateTrustPathDetailed
+     */
     public boolean validateTrustPath(X509CertificateHolder issuer, List<X509CertificateHolder> trustStoreCertificates) {
         return validateTrustPathDetailed(issuer, trustStoreCertificates).ok();
     }
@@ -137,11 +183,12 @@ public final class IssuerCertificateChecker {
             return TrustPathResult.rejected(List.of(), List.of("No self-signed trust anchor was supplied."));
         }
         Set<String> notes = new LinkedHashSet<>();
-        return findPath(start, certificates, anchors, new ArrayList<>(), new HashSet<>(), clock.instant(), notes)
+        Set<String> algorithmNotes = new LinkedHashSet<>();
+        return findPath(start, certificates, anchors, new ArrayList<>(), new HashSet<>(), clock.instant(), notes, algorithmNotes)
                 .map(IssuerCertificateChecker::validatePath)
-                .orElseGet(() -> TrustPathResult.rejected(List.of(), List.copyOf(notes.isEmpty()
+                .orElseGet(() -> new TrustPathResult(false, List.of(), List.copyOf(notes.isEmpty()
                         ? Set.of("No path from " + start.getSubject() + " to a supplied trust anchor.")
-                        : notes)));
+                        : notes), List.copyOf(algorithmNotes)));
     }
 
     /**
@@ -162,7 +209,7 @@ public final class IssuerCertificateChecker {
                             .orElseGet(() ->
                                     findSigner(leaf, certificates)
                                             .map(signer -> validateTrustPathDetailed(signer, certificates))
-                                            .map(result -> new TrustPathResult(result.ok(), prepend(leaf, result.path()), result.issues()))
+                                            .map(result -> new TrustPathResult(result.ok(), prepend(leaf, result.path()), result.issues(), result.algorithmFindings()))
                                             .orElseGet(() -> TrustPathResult.rejected(
                                                     List.of(leaf),
                                                     List.of("No supplied certificate named " + leaf.getIssuer()
@@ -205,7 +252,8 @@ public final class IssuerCertificateChecker {
             List<X509CertificateHolder> path,
             Set<X509CertificateHolder> seen,
             Instant instant,
-            Set<String> notes) {
+            Set<String> notes,
+            Set<String> algorithmNotes) {
         Optional<String> validity = validityProblem(current, instant);
         if (validity.isPresent()) {
             notes.add(validity.get());
@@ -228,8 +276,8 @@ public final class IssuerCertificateChecker {
             notes.add("No supplied certificate named " + current.getIssuer() + " to issue " + describe(current) + ".");
         }
         Optional<List<X509CertificateHolder>> found = named.stream()
-                .filter(parent -> verifies(parent, current, notes))
-                .map(parent -> findPath(parent, certificates, anchors, path, seen, instant, notes))
+                .filter(parent -> verifies(parent, current, notes, algorithmNotes))
+                .map(parent -> findPath(parent, certificates, anchors, path, seen, instant, notes, algorithmNotes))
                 .flatMap(Optional::stream)
                 .findFirst();
         if (found.isEmpty()) {
@@ -239,7 +287,14 @@ public final class IssuerCertificateChecker {
         return found;
     }
 
-    private static boolean verifies(X509CertificateHolder parent, X509CertificateHolder child, Set<String> notes) {
+    private boolean verifies(X509CertificateHolder parent, X509CertificateHolder child, Set<String> notes, Set<String> algorithmNotes) {
+        Optional<String> finding = algorithmPreferences.check(child.getSignatureAlgorithm(), "The signature of " + describe(child));
+        finding.ifPresent(log::warning);
+        if (!algorithmPreferences.accepts(child.getSignatureAlgorithm())) {
+            finding.ifPresent(notes::add);
+            finding.ifPresent(algorithmNotes::add);
+            return false;
+        }
         try {
             boolean valid = child.isSignatureValid(SignatureService.buildWithDefault(parent));
             if (!valid) {

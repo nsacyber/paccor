@@ -5,11 +5,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Optional;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1Boolean;
@@ -43,17 +41,63 @@ import org.bouncycastle.asn1.DERTaggedObject;
  * Version ::= INTEGER { v1(0) }
  * }</pre>
  */
-@AllArgsConstructor
 @Jacksonized
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 public class TPMSecurityAssertions extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 0;
 	private static final int MAX_SEQUENCE_SIZE = 9;
+
+	/**
+	 * Creates a new TPMSecurityAssertions.
+	 * @param version the version; default 0
+	 * @param fieldUpgradable the field upgradable; default false
+	 * @param ekGenerationType the EK generation type; optional, tagged 0
+	 * @param ekGenerationLocation the EK generation location; optional, tagged 1
+	 * @param ekCertificateGenerationLocation the EK certificate generation location; optional, tagged 2
+	 * @param ccInfo the CC info; optional, tagged 3
+	 * @param fipsLevel the FIPS level; optional, tagged 4
+	 * @param iso9000Certified the ISO 9000 certified; default false
+	 * @param iso9000Uri the ISO 9000 URI; optional, not tagged
+	 */
+	public TPMSecurityAssertions(
+			@NonNull ASN1Integer version,
+			@NonNull ASN1Boolean fieldUpgradable,
+			EKGenerationType ekGenerationType,
+			EKGenerationLocation ekGenerationLocation,
+			EKCertificateGenerationLocation ekCertificateGenerationLocation,
+			CommonCriteriaMeasures ccInfo,
+			FIPSLevel fipsLevel,
+			@NonNull ASN1Boolean iso9000Certified,
+			ASN1IA5String iso9000Uri) {
+		this.version = version;
+		this.fieldUpgradable = fieldUpgradable;
+		this.ekGenerationType = ekGenerationType;
+		this.ekGenerationLocation = ekGenerationLocation;
+		this.ekCertificateGenerationLocation = ekCertificateGenerationLocation;
+		this.ccInfo = ccInfo;
+		this.fipsLevel = fipsLevel;
+		this.iso9000Certified = iso9000Certified;
+		this.iso9000Uri = iso9000Uri;
+	}
+
+	/**
+	 * Creates a new TPMSecurityAssertions with only its defaults set. Use {@code builder()} to make one with values.
+	 */
+	public TPMSecurityAssertions() {
+		this.ekGenerationType = null;
+		this.ekGenerationLocation = null;
+		this.ekCertificateGenerationLocation = null;
+		this.ccInfo = null;
+		this.fipsLevel = null;
+		this.iso9000Uri = null;
+		this.version = new ASN1Integer(0);
+		this.fieldUpgradable = ASN1Boolean.FALSE;
+		this.iso9000Certified = ASN1Boolean.FALSE;
+	}
 
 	@Builder.Default
 	@NonNull

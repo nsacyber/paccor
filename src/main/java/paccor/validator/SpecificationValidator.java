@@ -8,9 +8,18 @@ import java.util.Optional;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TCGSpecificationVersion;
 
+/**
+ * Checks that a platform certificate follows the version of the TCG Platform Certificate Profile it declares in its
+ * tcgCredentialSpecification attribute.
+ */
 public final class SpecificationValidator {
     private SpecificationValidator() {}
 
+    /**
+     * Checks a certificate against the specification it declares.
+     * @param certificate the certificate, possibly null
+     * @return the report
+     */
     public static SpecificationValidationReport validate(PlatformCertificate certificate) {
         if (certificate == null) {
             return validate(null, null, Optional.empty());

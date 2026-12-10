@@ -44,11 +44,16 @@ $COMPCLASS_GFX="00050002"
 If(!(New-Object Security.Principal.WindowsPrincipal(
         [Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole(
             [Security.Principal.WindowsBuiltInRole]::Administrator)) {
-	Write-Output "Please run as admin"
-	exit
+	[Console]::Error.WriteLine("Please run as admin")
+	exit 1
 }
 
 function parseSystemData() {
+	if ($null -eq $smbios -or $null -eq $smbios["$SMBIOS_TYPE_SYSTEM"]) {
+		# Without the system structure every platform field would be "Not Specified".
+		[Console]::Error.WriteLine("SMBIOS system information (type $SMBIOS_TYPE_SYSTEM) was not found.")
+		exit 1
+	}
 	Write-Progress -Id 2 -ParentId 1 -Activity "Gathering platform information" -CurrentOperation "Collecting data from SMBIOS" -PercentComplete 0
 	### Gather platform details for the subject alternative name
 	Write-Progress -Id 3 -ParentId 2 -Activity "Collecting system data" -CurrentOperation "Collecting manufacturer" -PercentComplete 0
@@ -660,6 +665,10 @@ function collectProperties () {
 
 if (![string]::IsNullOrEmpty($printoutfile)) {
     $componentList=$(collectOldTcgRegistryComponents)
+    if ([string]::IsNullOrWhiteSpace("$componentList")) {
+        [Console]::Error.WriteLine("No components were collected.")
+        exit 1
+    }
 
     $output=$componentList
     if (!$componentsonly) {

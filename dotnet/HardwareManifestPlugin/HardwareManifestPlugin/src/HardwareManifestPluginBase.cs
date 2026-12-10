@@ -39,5 +39,17 @@ namespace HardwareManifestPlugin {
         public virtual IReadOnlyList<ComponentEvidence> GatherComponentEvidence(byte[] nonce) {
             return [];
         }
+
+        /// <summary>
+        /// The context the host passed to <see cref="Initialize"/>, or null when the plugin was constructed directly.
+        /// </summary>
+        protected IPluginContext? Context {
+            get;
+            private set;
+        }
+
+        public virtual void Initialize(IPluginContext context) {
+            Context = context;
+        }
     }
 }

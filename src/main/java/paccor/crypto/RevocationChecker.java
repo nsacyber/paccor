@@ -28,10 +28,17 @@ import paccor.cert.PlatformCertificate;
 public final class RevocationChecker {
     private final Clock clock;
 
+    /**
+     * Creates a checker that evaluates CRLs at the current time.
+     */
     public RevocationChecker() {
         this(Clock.systemUTC());
     }
 
+    /**
+     * Creates a checker.
+     * @param clock source of the evaluation instant for CRL validity
+     */
     public RevocationChecker(Clock clock) {
         this.clock = Objects.requireNonNull(clock, "clock");
     }

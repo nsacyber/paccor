@@ -4,11 +4,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
 import org.bouncycastle.asn1.ASN1EncodableVector;
@@ -32,14 +30,12 @@ import org.bouncycastle.asn1.DERSequence;
  *      revision INTEGER }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 public class TPMSpecification extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 3;
 
@@ -52,6 +48,27 @@ public class TPMSpecification extends ASN1Object {
 	@NonNull
 	@NotNull
 	private final ASN1Integer revision;
+
+	/**
+	 * Creates a new TPMSpecification.
+	 * @param family the family
+	 * @param level the level
+	 * @param revision the revision
+	 */
+	public TPMSpecification(@NonNull ASN1UTF8String family, @NonNull ASN1Integer level, @NonNull ASN1Integer revision) {
+		this.family = family;
+		this.level = level;
+		this.revision = revision;
+	}
+
+	/**
+	 * Creates a new TPMSpecification with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public TPMSpecification() {
+		this.family = null;
+		this.level = null;
+		this.revision = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

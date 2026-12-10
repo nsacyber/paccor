@@ -8,10 +8,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 import lombok.Builder;
+import lombok.extern.java.Log;
 import org.bouncycastle.cert.X509CRLHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
 import paccor.cert.PlatformCertificate;
+import paccor.crypto.AlgorithmPolicy;
+import paccor.crypto.AlgorithmPreferences;
 import paccor.crypto.CertificateValidity;
 import paccor.crypto.IssuerCertificateChecker;
 import paccor.crypto.RevocationChecker;
@@ -21,6 +25,7 @@ import paccor.json.HardwareManifestJsonHelper;
 /**
  * Validation steps for platform certificates.
  */
+@Log
 public final class PlatformCertificateValidationService {
     private final X509CertificateHolder issuerCertificate;
     private final List<X509CertificateHolder> issuerCandidates;
@@ -34,6 +39,7 @@ public final class PlatformCertificateValidationService {
     private final ComponentMatcher componentMatcher;
     private final boolean skipComponentValidation;
     private final ValidityPolicy validityPolicy;
+    private final AlgorithmPreferences algorithmPreferences;
     private final boolean checkTrust;
     private final boolean checkRevocation;
     private final Clock clock;
@@ -56,6 +62,8 @@ public final class PlatformCertificateValidationService {
      *                         precedence over componentMatcherName
      * @param skipComponentValidation bypass component checks
      * @param validityPolicy how validity affects acceptance; defaults to {@link ValidityPolicy#INFORMATIONAL}
+     * @param algorithmPreferences accepted signature algorithms for the certificate, its trust path and previous
+     *                             certificates
      * @param checkTrust request a trust check even if the supplied trust list is empty
      * @param checkRevocation request a CRL check even if the supplied CRL list is empty
      * @param clock source of the evaluation instant
@@ -69,7 +77,8 @@ public final class PlatformCertificateValidationService {
             List<File> previousPlatformCertificates, List<PlatformCertificate> previousCertificates,
             File componentsJson, HardwareManifestJsonHelper componentsManifest,
             String componentMatcherName, ComponentMatcher componentMatcher, boolean skipComponentValidation,
-            ValidityPolicy validityPolicy, boolean checkTrust, boolean checkRevocation, Clock clock) {
+            ValidityPolicy validityPolicy, AlgorithmPreferences algorithmPreferences, boolean checkTrust,
+            boolean checkRevocation, Clock clock) {
         if (skipComponentValidation && (componentsJson != null || componentsManifest != null)) {
             throw new IllegalArgumentException("skipComponentValidation cannot be combined with componentsJson or componentsManifest.");
         }
@@ -88,6 +97,8 @@ public final class PlatformCertificateValidationService {
         this.componentMatcher = componentMatcher;
         this.skipComponentValidation = skipComponentValidation;
         this.validityPolicy = ValidityPolicy.orDefault(validityPolicy);
+        this.algorithmPreferences = Optional.ofNullable(algorithmPreferences)
+                .orElseGet(() -> AlgorithmPreferences.defaults(AlgorithmPolicy.INFORMATIONAL));
         this.checkTrust = checkTrust || !this.trustAnchors.isEmpty();
         this.checkRevocation = checkRevocation || !this.crls.isEmpty();
         this.clock = clock == null ? Clock.systemUTC() : clock;
@@ -118,13 +129,15 @@ public final class PlatformCertificateValidationService {
         Objects.requireNonNull(certificate, "certificate");
         Instant evaluationTime = clock.instant();
         Clock evaluationClock = Clock.fixed(evaluationTime, ZoneOffset.UTC);
-        IssuerCertificateChecker issuerChecker = new IssuerCertificateChecker(evaluationClock, validityPolicy.enforcesTrustPaths());
+        IssuerCertificateChecker issuerChecker = new IssuerCertificateChecker(evaluationClock, validityPolicy.enforcesTrustPaths(), algorithmPreferences);
+        IssuerCertificateChecker signatureChecker = new IssuerCertificateChecker(evaluationClock, validityPolicy.enforcesTrustPaths(),
+                algorithmPreferences.withPolicy(AlgorithmPolicy.IGNORED));
         RevocationChecker revocationChecker = new RevocationChecker(evaluationClock);
         List<String> issues = new ArrayList<>();
 
         Optional<X509CertificateHolder> signer = Optional.ofNullable(issuerCertificate)
-                .filter(issuer -> issuerChecker.validateSignature(certificate, issuer))
-                .or(() -> issuerChecker.findSigner(certificate, issuerCandidates));
+                .filter(issuer -> signatureChecker.validateSignature(certificate, issuer))
+                .or(() -> signatureChecker.findSigner(certificate, issuerCandidates));
         Optional<X509CertificateHolder> reportedSigner = signer.or(() -> Optional.ofNullable(issuerCertificate));
         if (signer.isEmpty()) {
             issues.add(issuerCertificate == null && issuerCandidates.isEmpty()
@@ -159,6 +172,13 @@ public final class PlatformCertificateValidationService {
         components.ifPresent(result -> issues.addAll(result.issues()));
         boolean componentsOk = components.map(ComponentValidationResult::ok).orElse(true);
 
+        List<String> algorithmFindings = algorithmFindings(certificate, trust);
+        algorithmFindings.forEach(log::warning);
+        boolean algorithmsOk = algorithmPreferences.policy() != AlgorithmPolicy.ENFORCED || algorithmFindings.isEmpty();
+        if (!algorithmsOk) {
+            issues.addAll(algorithmFindings);
+        }
+
         boolean validityOk = !validityPolicy.enforcesCertificates() || (platformValidity == CertificateValidity.OK
                 && signerValidity.filter(validity -> validity == CertificateValidity.OK).isPresent());
         if (!validityOk) {
@@ -173,9 +193,24 @@ public final class PlatformCertificateValidationService {
                 .specificationOk(specification.ok())
                 .componentsOk(componentsOk)
                 .validityOk(validityOk)
+                .algorithmsOk(algorithmsOk)
                 .build();
         return new Result(report, evaluationTime, platformValidity, signerValidity,
-                specification, checkTrust, checkRevocation, signer, trust, components, issues);
+                specification, checkTrust, checkRevocation, signer, trust, components, algorithmFindings, issues);
+    }
+
+    /**
+     * Signature algorithms outside the accepted list: the current certificate's, and those of the certificates in its
+     * trust path except self-signed anchors, whose own signatures are not relied on.
+     */
+    private List<String> algorithmFindings(PlatformCertificate certificate, Optional<TrustPathResult> trust) {
+        Stream<Optional<String>> current = Stream.of(
+                algorithmPreferences.check(certificate.extractSignatureAlgorithm(), "The platform certificate signature"));
+        Stream<Optional<String>> path = trust.map(TrustPathResult::path).orElse(List.of()).stream()
+                .filter(link -> !link.getSubject().equals(link.getIssuer()))
+                .map(link -> algorithmPreferences.check(link.getSignatureAlgorithm(), "The signature of " + link.getSubject()));
+        Stream<Optional<String>> rejectedLinks = trust.map(TrustPathResult::algorithmFindings).orElse(List.of()).stream().map(Optional::of);
+        return Stream.of(current, path, rejectedLinks).flatMap(findings -> findings).flatMap(Optional::stream).distinct().toList();
     }
 
     private ComponentValidationResult validateComponents(PlatformCertificate certificate,
@@ -189,6 +224,7 @@ public final class PlatformCertificateValidationService {
                 .componentMatcher(componentMatcher)
                 .clock(evaluationClock)
                 .validityPolicy(validityPolicy)
+                .algorithmPreferences(algorithmPreferences)
                 .build();
         return Optional.ofNullable(componentsManifest)
                 .map(manifest -> service.validateDetailed(certificate, manifest))
@@ -213,6 +249,7 @@ public final class PlatformCertificateValidationService {
      * @param signer the issuer certificate whose key verified the signature, if any
      * @param trust the trust path result, when trust validation was requested
      * @param components the component validation result, unless component validation was skipped
+     * @param algorithmFindings signature algorithms outside the accepted list, whether or not the policy enforces it
      * @param issues every problem found, across all checks, in the order checked
      */
     public record Result(
@@ -226,8 +263,13 @@ public final class PlatformCertificateValidationService {
             Optional<X509CertificateHolder> signer,
             Optional<TrustPathResult> trust,
             Optional<ComponentValidationResult> components,
+            List<String> algorithmFindings,
             List<String> issues) {
+        /**
+         * Copies the lists, so the result cannot change after it is made.
+         */
         public Result {
+            algorithmFindings = List.copyOf(Optional.ofNullable(algorithmFindings).orElse(List.of()));
             issues = List.copyOf(Optional.ofNullable(issues).orElse(List.of()));
         }
     }

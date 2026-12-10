@@ -60,5 +60,14 @@ namespace HardwareManifestPlugin {
         /// <param name="nonce">Nonce issued by the verifier. Some formats require a specific length.</param>
         /// <returns>Evidence for each component that could respond. Empty if none could.</returns>
         IReadOnlyList<ComponentEvidence> GatherComponentEvidence(byte[] nonce) => [];
+
+        /// <summary>
+        /// Called by the host once, after construction and before any other member is used, with what the host
+        /// knows about the plugin's directory. Plugins that read files shipped beside them should keep the context
+        /// and read those files through <see cref="IPluginContext.ReadVerifiedFile"/>.
+        /// </summary>
+        /// <param name="context">The plugin's directory and verified files.</param>
+        void Initialize(IPluginContext context) {
+        }
     }
 }

@@ -61,16 +61,36 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+/**
+ * Generates the JSON schemas of paccor's JSON inputs (attributes, components and extensions JSON), with the shared
+ * ASN.1 type definitions in {@code global-definitions.json}.
+ */
 public class SchemaUtils {
+
+    /**
+     * Creates the generator.
+     */
+    public SchemaUtils() {
+    }
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String GLOBAL_DEFINITIONS_FILE = "global-definitions.json";
     private static final List<String> TRAIT_VALUE_ALIASES = TraitId.getRegisteredAliases().stream().toList();
 
+    /**
+     * Generates the schemas.
+     * @param args not used
+     * @throws IOException if a schema cannot be written
+     */
     public static void main(String[] args) throws IOException {
         new SchemaUtils().generateSchemas();
     }
 
+    /**
+     * Generates and checks the schemas, and writes them to the directory the {@code schema.output.dir} system property
+     * or the {@code SCHEMA_OUTPUT_DIR} environment variable names; without either, nothing is written.
+     * @throws IOException if a schema cannot be written
+     */
     public void generateSchemas() throws IOException {
         SchemaGenerator generator = createGenerator();
         ObjectNode mergedDefs = MAPPER.createObjectNode();

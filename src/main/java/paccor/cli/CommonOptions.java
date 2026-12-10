@@ -12,6 +12,13 @@ import picocli.CommandLine.Option;
 @Command
 @Log
 public class CommonOptions {
+
+    /**
+     * Creates the options; picocli sets them from the command line.
+     */
+    public CommonOptions() {
+    }
+
     @Option(names = CliOptionNames.LOG_LEVEL_LONG, description = "Options: " + LogBootstrap.AVAILABLE_LEVELS, defaultValue = "INFO")
     String logLevel;
     @Option(names = CliOptionNames.LOG_FILE_LONG, description = "Path to save rotating logs. If null or omitted, file logging is disabled.")

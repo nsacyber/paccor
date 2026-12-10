@@ -9,7 +9,18 @@ import java.util.logging.Logger;
 import paccor.exception.PaccorException;
 import picocli.CommandLine;
 
+/**
+ * Turns an exception from a command into an exit code: a PaccorException's own code, and RUNTIME_ERROR for anything
+ * else. The error is logged, with its stack trace when logging to a file.
+ */
 public class RootCmdExceptionHandler implements CommandLine.IExecutionExceptionHandler {
+
+    /**
+     * Creates the handler.
+     */
+    public RootCmdExceptionHandler() {
+    }
+
     @Override
     public int handleExecutionException(Exception ex, CommandLine cmd, CommandLine.ParseResult pr) {
         CommonOptions opts = RootCmd.extractCommonOptions(cmd, pr);

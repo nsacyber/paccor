@@ -33,6 +33,12 @@ import org.bouncycastle.util.encoders.Base64;
 public class CertificateResolver {
 
     /**
+     * Not instantiated: the class has only static members.
+     */
+    private CertificateResolver() {
+    }
+
+    /**
      * Infer the certificate profile from a holder/subject certificate file.
      * Returns null if the file doesn't exist or can't be read.
      *
@@ -67,7 +73,7 @@ public class CertificateResolver {
         CertKind resolved = Optional.ofNullable(certKind)
                 .orElseGet(() -> inferKind(holderCertFile));
         if (resolved == null) {
-            resolved = Optional.ofNullable(env != null ? env.getType() : null).orElse(CertKind.AC);
+            resolved = Optional.ofNullable(env != null ? env.getKind() : null).orElse(CertKind.AC);
         }
         return resolved;
     }
@@ -287,6 +293,8 @@ public class CertificateResolver {
 
     /**
      * Read a DER or PEM SubjectPublicKeyInfo without requiring an X.509 certificate.
+     * @param subjectKeyFile the public key file, or null
+     * @return the public key, or null if there is no file or it holds no public key
      */
     public static SubjectPublicKeyInfo resolveSubjectPublicKeyInfo(File subjectKeyFile) {
         return Optional.ofNullable(subjectKeyFile)

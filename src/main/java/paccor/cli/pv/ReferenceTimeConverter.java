@@ -7,8 +7,17 @@ import java.time.format.DateTimeParseException;
 import java.util.regex.Pattern;
 import picocli.CommandLine;
 
-/** Parses Internet timestamps with an explicit UTC designator or numeric offset. */
+/**
+ * Parses Internet timestamps with an explicit UTC designator or numeric offset.
+ */
 public final class ReferenceTimeConverter implements CommandLine.ITypeConverter<Instant> {
+
+    /**
+     * Creates the converter.
+     */
+    public ReferenceTimeConverter() {
+    }
+
     private static final Pattern RFC_3339 = Pattern.compile(
             "[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}"
                     + "(?:\\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})");

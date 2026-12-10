@@ -1,7 +1,7 @@
 #!/bin/bash
 lshwParse () {
     type="${1}"
-    str=$(lshw -c "$type" -numeric)
+    str=$(tcgRun lshw -c "$type" -numeric)
     numLines=$(printf "%s" "$str" | wc -l)
     items=()
     busitems=()

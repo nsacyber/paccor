@@ -146,12 +146,18 @@ internal class PciWinCfgMgr {
     }
 
     public static bool CreateMockConfigBufferFromPciDeviceInstanceId(out byte[] config, out bool isLittleEndian, string deviceInstanceId) {
+        return CreateMockConfigBufferFromPciDeviceInstanceId(out config, out isLittleEndian, out _, deviceInstanceId);
+    }
+
+    /// <param name="present">False if the device instance is not present (for example, hardware that was removed).</param>
+    public static bool CreateMockConfigBufferFromPciDeviceInstanceId(out byte[] config, out bool isLittleEndian, out bool present, string deviceInstanceId) {
         config = [];
         isLittleEndian = BitConverter.IsLittleEndian;
 
         CfgConstants.ConfigRet response = CfgImports.CM_Locate_DevNode(out IntPtr devNodePtr, deviceInstanceId,
             CfgConstants.CM_LOCATE_DEVNODE_NORMAL);
 
+        present = response != CfgConstants.ConfigRet.CR_NO_SUCH_DEVNODE;
         if (response != CfgConstants.ConfigRet.CR_SUCCESS) {
             return false;
         }

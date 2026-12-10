@@ -54,6 +54,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read every block of the input, decoding DER input as the given type.
      * @param bytes DER or PEM input
      * @param derType how to decode input that is not PEM
      * @return the blocks in input order; empty if the input is empty or nothing could be decoded
@@ -72,6 +73,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read every block of a file, decoding DER input as the given type.
      * @param file DER or PEM file
      * @param derType how to decode input that is not PEM
      * @return the blocks in input order; a single failed block if the file cannot be read
@@ -81,6 +83,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read the first public key certificate of a file.
      * @param file DER or PEM file
      * @return the first public key certificate in the file
      */
@@ -89,6 +92,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read the first attribute certificate of a file.
      * @param file DER or PEM file
      * @return the first attribute certificate in the file
      */
@@ -97,6 +101,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read the first private key of a file.
      * @param file DER or PEM file holding a PKCS#8, RSA, EC, or DSA private key
      * @return the first private key in the file
      */
@@ -105,6 +110,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read the first public key of a file.
      * @param file DER or PEM file holding a SubjectPublicKeyInfo
      * @return the first public key in the file
      */
@@ -113,6 +119,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read every public key certificate of several files.
      * @param files DER or PEM files; unreadable files are skipped
      * @return every public key certificate in the files, in order
      */
@@ -121,6 +128,7 @@ public final class EncodedObjectReader {
     }
 
     /**
+     * Read every CRL of several files.
      * @param files DER or PEM files; unreadable files are skipped
      * @return every CRL in the files, in order
      */

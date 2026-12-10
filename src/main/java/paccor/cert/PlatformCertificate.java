@@ -29,6 +29,7 @@ import lombok.extern.java.Log;
 import lombok.Getter;
 import lombok.NonNull;
 import paccor.crypto.AlgorithmSupport;
+import paccor.crypto.HashAlgorithm;
 import paccor.model.CertificateReference;
 import paccor.io.DecodedBlock;
 import paccor.io.EncodedObjectReader;
@@ -142,6 +143,7 @@ public final class PlatformCertificate {
     }
 
     /**
+     * Whether a public key certificate is a platform key certificate.
      * @param pkc public key certificate
      * @return true if the certificate carries TCG platform attributes in its subject directory attributes
      *         or a TCG platform key purpose
@@ -192,6 +194,12 @@ public final class PlatformCertificate {
         }
     }
 
+    /**
+     * Loads a platform certificate from a file, without throwing.
+     * @param file a DER or PEM file
+     * @return the certificate, or null if the file cannot be read or holds no platform certificate
+     * @see #load(File)
+     */
     public static PlatformCertificate loadSafe(@NonNull File file) {
         try {
             return load(file);
@@ -199,6 +207,12 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * Loads a platform certificate from DER or PEM bytes, without throwing.
+     * @param bytes DER or PEM input
+     * @return the certificate, or null if the input holds no platform certificate
+     * @see #load(byte[])
+     */
     public static PlatformCertificate loadSafe(@NotNull byte[] bytes) {
         try {
             return load(bytes);
@@ -207,6 +221,7 @@ public final class PlatformCertificate {
     }
 
     /**
+     * Reads the first attribute certificate of the input.
      * @param bytes DER or PEM input
      * @return the first attribute certificate in the input as a platform certificate, or null if there is none
      */
@@ -221,6 +236,7 @@ public final class PlatformCertificate {
     }
 
     /**
+     * Reads a public key certificate of the input.
      * @param bytes DER or PEM input
      * @return the preferred public key certificate in the input as a platform certificate (see {@link #load(byte[])}),
      *         or null if there is none
@@ -235,26 +251,51 @@ public final class PlatformCertificate {
         return inspect(file, CertKind.PKC, null, pkc);
     }
 
+    /**
+     * Whether this is a platform attribute certificate.
+     * @return true for an attribute certificate
+     */
     public boolean isAttributeCertificate() {
         return attributeCertificate != null;
     }
 
+    /**
+     * Whether this is a platform key certificate (a public key certificate).
+     * @return true for a public key certificate
+     */
     public boolean isPublicKeyCertificate() {
         return publicKeyCertificate != null;
     }
 
+    /**
+     * The kind of certificate.
+     * @return AC or PKC
+     */
     public CertKind certKind() {
         return certKind;
     }
 
+    /**
+     * The specification version used to read this certificate: the declared version, else the one its content follows.
+     * @return the version, or null if it is not known
+     */
     public CertSpecVersion resolvedSpecVersion() {
         return certSpecVersion;
     }
 
+    /**
+     * A reference to this certificate, without a trait category.
+     * @return the reference
+     */
     public CertificateReference toReference() {
         return toReference(null);
     }
 
+    /**
+     * A reference to this certificate.
+     * @param traitCategory the trait category that identifies the certificate's type, or null
+     * @return the reference
+     */
     public CertificateReference toReference(ASN1ObjectIdentifier traitCategory) {
         return CertificateReference.builder()
                 .file(file != null ? file.getPath() : null)
@@ -267,12 +308,22 @@ public final class PlatformCertificate {
                 .build();
     }
 
+    /**
+     * The certificate's serial number.
+     * @return the serial number
+     */
     public BigInteger serialNumber() {
         return isAttributeCertificate()
                 ? attributeCertificate.getSerialNumber()
                 : publicKeyCertificate.getSerialNumber();
     }
 
+    /**
+     * An attribute of the certificate: from the attribute certificate's attributes, or from a public key certificate's
+     * subject directory attributes.
+     * @param oid the attribute type
+     * @return the attribute, or null if the certificate has none of that type
+     */
     public Attribute getAttribute(@NonNull ASN1ObjectIdentifier oid) {
         if (isAttributeCertificate()) {
             return getAttributeFromAttributeCertificate(attributeCertificate, oid);
@@ -283,12 +334,24 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * Whether the certificate has an attribute with a value.
+     * @param oid the attribute type
+     * @return true if the attribute is present and has a first value
+     */
     public boolean hasAttribute(@NonNull ASN1ObjectIdentifier oid) {
         Attribute attribute = getAttribute(oid);
         return attribute != null && attribute.getAttrValues() != null && attribute.getAttrValues().size() > 0
                 && attribute.getAttrValues().getObjectAt(0) != null;
     }
 
+    /**
+     * Decodes the first value of an attribute.
+     * @param <T> the decoded type
+     * @param oid the attribute type
+     * @param decoder decodes the value, such as a class's {@code getInstance}
+     * @return the decoded value, or null if the attribute is absent or does not decode
+     */
     public <T> T attributeValue(ASN1ObjectIdentifier oid, Function<Object, T> decoder) {
         Attribute attribute = getAttribute(oid);
         if (attribute == null || attribute.getAttrValues() == null || attribute.getAttrValues().size() == 0) {
@@ -331,22 +394,43 @@ public final class PlatformCertificate {
         return attributeValue(TCGObjectIdentifier.tcgAtTcgCredentialType, TCGCredentialType::getInstance);
     }
 
+    /**
+     * The tcgCredentialSpecification attribute: the version of the TCG Platform Certificate Profile the certificate
+     * declares.
+     * @return the declared version, or null if the attribute is absent or does not decode
+     */
     public TCGSpecificationVersion declaredSpecification() {
         return attributeValue(TCGObjectIdentifier.tcgAtTcgCredentialSpecification, TCGSpecificationVersion::getInstance);
     }
 
+    /**
+     * Whether the certificate carries a version 1 platform configuration (Platform Certificate Profile 1.0).
+     * @return true if the tcg-at-platformConfiguration-v1 attribute is present
+     */
     public boolean hasPcv1() {
         return hasAttribute(TCGObjectIdentifier.tcgAtPlatformConfigurationV1);
     }
 
+    /**
+     * Whether the certificate carries a version 2 platform configuration (Platform Certificate Profile 1.1).
+     * @return true if the tcg-at-platformConfiguration-v2 attribute is present
+     */
     public boolean hasPcv2() {
         return hasAttribute(TCGObjectIdentifier.tcgAtPlatformConfigurationV2);
     }
 
+    /**
+     * Whether the certificate carries a version 3 platform configuration (Platform Certificate Profile 2.0).
+     * @return true if the tcg-at-platformConfiguration-v3 attribute is present
+     */
     public boolean hasPcv3() {
         return hasAttribute(TCGObjectIdentifier.tcgAtPlatformConfigurationV3);
     }
 
+    /**
+     * The specification version the certificate's content follows, by its platform configuration attribute.
+     * @return the version, or null if there is no platform configuration
+     */
     public CertSpecVersion actualSpecVersion() {
         if (hasPcv1()) return CertSpecVersion.V1_0;
         if (hasPcv2()) return CertSpecVersion.V1_1;
@@ -354,6 +438,11 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * An extension of the certificate.
+     * @param oid the extension's OID
+     * @return the extension, or null if the certificate has none with that OID
+     */
     public Extension getExtension(@NonNull ASN1ObjectIdentifier oid) {
         if (publicKeyCertificate != null) {
             return publicKeyCertificate.getExtension(oid);
@@ -364,6 +453,10 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * The subject alternative name, which carries the platform identifiers.
+     * @return the names, or null if the extension is absent or does not decode
+     */
     public GeneralNames subjectAlternativeNames() {
         ASN1Primitive parsed = Optional.ofNullable(getExtension(ExtensionContext.subjectAlternativeName.getOid()))
                 .map(Extension::getParsedValue)
@@ -379,14 +472,27 @@ public final class PlatformCertificate {
         }
     }
 
+    /**
+     * The tcgPlatformSpecification attribute.
+     * @return the platform specification, or null if the attribute is absent or does not decode
+     */
     public TCGPlatformSpecification platformSpecification() {
         return attributeValue(TCGObjectIdentifier.tcgAtTcgPlatformSpecification, TCGPlatformSpecification::getInstance);
     }
 
+    /**
+     * The platformConfigUri attribute.
+     * @return the URI reference, or null if the attribute is absent or does not decode
+     */
     public URIReference platformConfigUri() {
         return attributeValue(TCGObjectIdentifier.tcgAtPlatformConfigUri, URIReference::getInstance);
     }
 
+    /**
+     * An attribute whose value is a TraitMap (Platform Certificate Profile 2.0).
+     * @param oid the attribute type
+     * @return the trait map, or null if the attribute is absent or does not decode
+     */
     public TraitMap traitMap(@NonNull ASN1ObjectIdentifier oid) {
         return attributeValue(oid, TraitMap::getInstance);
     }
@@ -416,6 +522,10 @@ public final class PlatformCertificate {
         return Optional.ofNullable(configuration).orElseGet(() -> PlatformConfigurationV3.builder().build());
     }
 
+    /**
+     * The certificates listed in the previousPlatformCertificates attribute.
+     * @return the certificate identifier traits; empty if the attribute is absent
+     */
     public List<CertificateIdentifierTrait> previousPlatformCertificateTraits() {
         Attribute attr = getAttribute(TCGObjectIdentifier.tcgAtPreviousPlatformCertificates);
         boolean proceed = Optional.ofNullable(attr)
@@ -435,6 +545,11 @@ public final class PlatformCertificate {
         return TraitMap.fromASN1Sequence(sequence).get(CertificateIdentifierTrait.class);
     }
 
+    /**
+     * Whether validation needs the previous platform certificates: they are listed, or this is a delta or rebase
+     * certificate.
+     * @return true if previous platform certificates are needed
+     */
     public boolean requiresPreviousPlatformCertificates() {
         if (!previousPlatformCertificateTraits().isEmpty()) {
             return true;
@@ -442,10 +557,20 @@ public final class PlatformCertificate {
         return certType == CertType.DELTA || certType == CertType.REBASE;
     }
 
+    /**
+     * Whether this is a delta platform certificate.
+     * @return true for a delta certificate
+     */
     public boolean isDelta() {
         return certType == CertType.DELTA;
     }
 
+    /**
+     * Verifies the certificate's signature.
+     * @param verifierProvider verifier for the issuer's key
+     * @return true if the signature verifies
+     * @throws CertException if the signature cannot be checked
+     */
     public boolean isSignatureValid(ContentVerifierProvider verifierProvider) throws CertException {
         if (publicKeyCertificate != null) {
             return publicKeyCertificate.isSignatureValid(verifierProvider);
@@ -456,6 +581,10 @@ public final class PlatformCertificate {
         return false;
     }
 
+    /**
+     * The certificate's signature value.
+     * @return the signature bytes, or null if there is no certificate
+     */
     public byte[] signatureBytes() {
         if (isAttributeCertificate()) {
             return attributeCertificate.getSignature();
@@ -466,6 +595,11 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * Whether the certificate's issuer is among the given names.
+     * @param issuer names to look for
+     * @return true if one of them names this certificate's issuer
+     */
     public boolean containsIssuer(GeneralNames issuer) {
         List<X500Name> thisIssuerNames = isAttributeCertificate()
                 ? Arrays.asList(attributeCertificate.getIssuer().getNames())
@@ -476,6 +610,12 @@ public final class PlatformCertificate {
                 .anyMatch(thisIssuerNames::contains);
     }
 
+    /**
+     * Whether a CertificateIdentifier identifies this certificate: a hashed identifier must match the hash over the
+     * signature, and a generic identifier (IssuerSerial) must match the issuer and serial number.
+     * @param trait the identifier, possibly null
+     * @return true if every identifier it gives matches
+     */
     public boolean identifies(CertificateIdentifier trait) {
         return Optional.ofNullable(trait)
                 .filter(identifier -> identifier.getHashedCertIdentifier() != null
@@ -492,7 +632,7 @@ public final class PlatformCertificate {
     private boolean matches(HashedCertificateIdentifier identifier) {
         try {
             ASN1ObjectIdentifier hashAlgorithm = identifier.getHashAlgorithm().getAlgorithm();
-            if (AlgorithmSupport.isSha1Digest(hashAlgorithm)) {
+            if (HashAlgorithm.SHA1.getOid().equals(hashAlgorithm)) {
                 log.warning("WARNING: A certificate identifier uses SHA-1; SHA-1 is deprecated and should only be used for legacy compatibility.");
             }
             byte[] expected = identifier.getHashOverSignatureValue().getOctets();
@@ -507,14 +647,26 @@ public final class PlatformCertificate {
         return identifier.getSerial().hasValue(serialNumber()) && containsIssuer(identifier.getIssuer());
     }
 
+    /**
+     * The version 1 platform configuration attribute.
+     * @return the configuration, or null if the attribute is absent or does not decode
+     */
     public PlatformConfiguration platformConfigurationV1() {
         return attributeValue(TCGObjectIdentifier.tcgAtPlatformConfigurationV1, PlatformConfiguration::getInstance);
     }
 
+    /**
+     * The version 2 platform configuration attribute.
+     * @return the configuration, or null if the attribute is absent or does not decode
+     */
     public PlatformConfigurationV2 platformConfigurationV2() {
         return attributeValue(TCGObjectIdentifier.tcgAtPlatformConfigurationV2, PlatformConfigurationV2::getInstance);
     }
 
+    /**
+     * The version 3 platform configuration attribute.
+     * @return the configuration, or null if the attribute is absent or does not decode
+     */
     public PlatformConfigurationV3 platformConfigurationV3() {
         return attributeValue(TCGObjectIdentifier.tcgAtPlatformConfigurationV3, PlatformConfigurationV3::getInstance);
     }
@@ -547,6 +699,10 @@ public final class PlatformCertificate {
                 pkc);
     }
 
+    /**
+     * The start of the validity window.
+     * @return notBefore, or null if there is no certificate
+     */
     public Date extractNotBefore() {
         if (isPublicKeyCertificate()) {
             return getPublicKeyCertificate().getNotBefore();
@@ -557,6 +713,10 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * The end of the validity window.
+     * @return notAfter, or null if there is no certificate
+     */
     public Date extractNotAfter() {
         if (isPublicKeyCertificate()) {
             return getPublicKeyCertificate().getNotAfter();
@@ -567,6 +727,10 @@ public final class PlatformCertificate {
         return null;
     }
 
+    /**
+     * The signature algorithm of the certificate.
+     * @return the algorithm, or null if there is no certificate
+     */
     public AlgorithmIdentifier extractSignatureAlgorithm() {
         return isPublicKeyCertificate()
                 ? getPublicKeyCertificate().getSignatureAlgorithm()
@@ -575,6 +739,10 @@ public final class PlatformCertificate {
                     : null;
     }
 
+    /**
+     * The certificate's extensions.
+     * @return the extensions, or null if there are none
+     */
     public Extensions extractExtensions() {
         return isPublicKeyCertificate()
                 ? getPublicKeyCertificate().getExtensions()

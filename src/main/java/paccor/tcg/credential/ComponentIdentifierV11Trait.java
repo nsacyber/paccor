@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
@@ -25,10 +24,15 @@ import tools.jackson.databind.JsonNode;
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor
 @SuperBuilder(toBuilder = true)
 @ToString
 public class ComponentIdentifierV11Trait extends Trait<ComponentIdentifierV2, ComponentIdentifierV11Trait> {
+    /**
+     * Creates a new ComponentIdentifierV11Trait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public ComponentIdentifierV11Trait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -63,6 +67,11 @@ public class ComponentIdentifierV11Trait extends Trait<ComponentIdentifierV2, Co
                 .build();
     }
 
+    /**
+     * Wraps a version 2 component identifier as a trait, registered with its component class registry.
+     * @param v2 the component identifier
+     * @return the trait
+     */
     public static final ComponentIdentifierV11Trait fromComponentIdentifierV2(ComponentIdentifierV2 v2) {
         return ComponentIdentifierV11Trait.builder()
                 .traitValue(v2)
@@ -89,5 +98,11 @@ public class ComponentIdentifierV11Trait extends Trait<ComponentIdentifierV2, Co
      * @param <B> Builder type
      */
     public static abstract class ComponentIdentifierV11TraitBuilder<C extends ComponentIdentifierV11Trait, B extends ComponentIdentifierV11TraitBuilder<C, B>> extends TraitBuilder<ComponentIdentifierV2, ComponentIdentifierV11Trait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected ComponentIdentifierV11TraitBuilder() {
+        }
     }
 }

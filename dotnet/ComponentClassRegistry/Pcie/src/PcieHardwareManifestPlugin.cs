@@ -21,7 +21,7 @@ public sealed class PcieHardwareManifestPlugin : HardwareManifestPluginBase {
         PcieData pcie = PcieData.Collect();
 
         if (!pcie.Valid) {
-            return false;
+            throw new InvalidDataException("PCI devices could not be collected.");
         }
 
         AddComponentsToManifestV2(pcie.Devices, ManifestV2);
@@ -34,9 +34,7 @@ public sealed class PcieHardwareManifestPlugin : HardwareManifestPluginBase {
 
         foreach (int type in devices.Keys) {
             foreach (PcieDevice device in devices[type]) {
-                if (!device.Valid) {
-                    continue;
-                }
+                // A device with malformed VPD is still listed, with the VPD keywords read before the malformed item.
                 ComponentIdentifier component = new() {
                     COMPONENTCLASS = new ComponentClass {
                         COMPONENTCLASSREGISTRY = pcieRegistryOid,

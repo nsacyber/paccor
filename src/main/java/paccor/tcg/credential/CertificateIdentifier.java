@@ -6,11 +6,9 @@ import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -37,7 +35,6 @@ import paccor.json.schema.ComponentSchema;
  *      genericCertIdentifier [1] IMPLICIT IssuerSerial OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -45,7 +42,6 @@ import paccor.json.schema.ComponentSchema;
 @JsonClassDescription("Certificate identifier containing either a hashed certificate reference, an issuer/serial reference, or both.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class CertificateIdentifier extends ASN1Object {
     private static final int MIN_SEQUENCE_SIZE = 0;
@@ -58,6 +54,24 @@ public class CertificateIdentifier extends ASN1Object {
     @JsonProperty(ComponentSchema.GENERIC_CERT_IDENTIFIER)
     @JsonPropertyDescription("Issuer/serial form of certificate identification.")
     private final IssuerSerial genericCertIdentifier; // optional, tagged 1
+
+    /**
+     * Creates a new CertificateIdentifier.
+     * @param hashedCertIdentifier Hashed certificate identifier form
+     * @param genericCertIdentifier Issuer/serial form of certificate identification
+     */
+    public CertificateIdentifier(HashedCertificateIdentifier hashedCertIdentifier, IssuerSerial genericCertIdentifier) {
+        this.hashedCertIdentifier = hashedCertIdentifier;
+        this.genericCertIdentifier = genericCertIdentifier;
+    }
+
+    /**
+     * Creates a new CertificateIdentifier with no fields set. Use {@code builder()} to make one with values.
+     */
+    public CertificateIdentifier() {
+        this.hashedCertIdentifier = null;
+        this.genericCertIdentifier = null;
+    }
 
     /**
      * Attempts to cast the provided object to CertificateIdentifier.

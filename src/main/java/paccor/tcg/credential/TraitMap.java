@@ -19,11 +19,9 @@ import java.util.stream.Collectors;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import paccor.json.ObjectMapperFactory;
 import paccor.json.TraitMapDeserializer;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import org.bouncycastle.asn1.ASN1Object;
@@ -39,7 +37,6 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * <?> ::= SEQUENCE(SIZE(1..MAX)) OF Trait
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -47,15 +44,38 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 @JsonClassDescription("Collection of Trait entries. Stored in a map to group traits by type.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?, ?>>, List<Trait<?, ?>>> {
+    /**
+     * The fewest elements a TraitMap sequence has.
+     */
     public static final int MIN_SEQUENCE_SIZE = 0;
 
     @JsonPropertyDescription("Traits are indexed by type.")
     @Size(min = 1)
     private final Map<Class<? extends Trait<?, ?>>, List<Trait<?, ?>>> traits;
 
+    /**
+     * Creates a new TraitMap.
+     * @param traits the traits
+     */
+    public TraitMap(Map<Class<? extends Trait<?, ?>>, List<Trait<?, ?>>> traits) {
+        this.traits = traits;
+    }
+
+    /**
+     * Creates a new TraitMap with no fields set. Use {@code builder()} to make one with values.
+     */
+    public TraitMap() {
+        this.traits = null;
+    }
+
+    /**
+     * Casts or parses an object as a TraitMap.
+     * @param obj a TraitMap, or its ASN.1 sequence, possibly tagged
+     * @return the map; null for null
+     * @throws IllegalArgumentException if the object is neither
+     */
     public static TraitMap getInstance(Object obj) {
         if (obj == null || obj instanceof TraitMap) {
             return (TraitMap) obj;
@@ -66,6 +86,12 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         throw new IllegalArgumentException("Illegal argument in getInstance: " + obj.getClass().getName());
     }
 
+    /**
+     * Parses a sequence of traits, each read as the class its traitId registers.
+     * @param seq the sequence
+     * @return the map
+     * @throws IllegalArgumentException if the sequence is malformed or has too many elements
+     */
     public static final TraitMap fromASN1Sequence(@NonNull ASN1Sequence seq) {
         if (seq.size() < TraitMap.MIN_SEQUENCE_SIZE) {
             throw new IllegalArgumentException("Bad sequence size: " + seq.size());
@@ -76,6 +102,11 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         return builder.build();
     }
 
+    /**
+     * A map of traits.
+     * @param traits the traits; null for none
+     * @return the map
+     */
     public static final TraitMap fromTraits(List<? extends Trait<?, ?>> traits) {
         TraitMapBuilder builder = TraitMap.builder();
         if (traits != null) {
@@ -84,6 +115,14 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         return builder.build();
     }
 
+    /**
+     * Checks a map's trait types and categories, adding a message to {@code issues} for each problem.
+     * @param traits the map; nothing is checked if it is null or empty
+     * @param context the name of the attribute, for messages
+     * @param allowedTypes the trait classes allowed; null to allow any
+     * @param requiredCategories trait categories that must be present; null for none
+     * @param issues where problems are added
+     */
     public static final void validateTraitMap(
             TraitMap traits,
             String context,
@@ -108,11 +147,22 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         });
     }
 
+    /**
+     * All the traits, grouped by class.
+     * @return the traits
+     */
     public final List<Trait<?, ?>> flattenTraits() {
         if (traits == null) return List.of();
         return traits.values().stream().filter(Objects::nonNull).flatMap(Collection::stream).toList();
     }
 
+    /**
+     * The value of the first trait of a class.
+     * @param <TraitValueType> the type of the traitValue
+     * @param <TraitType> the trait class
+     * @param traitType the class
+     * @return the value, if there is such a trait
+     */
     public final <TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>> Optional<TraitValueType> firstTraitValue(Class<TraitType> traitType) {
         return Optional.ofNullable(traits)
                 .map(m -> m.get(traitType))
@@ -121,6 +171,12 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
                 .map(TraitType::getTraitValue);
     }
 
+    /**
+     * The first trait of a class.
+     * @param <T> the trait class
+     * @param traitType the class
+     * @return the trait, if there is one
+     */
     public final <T extends Trait<?, ?>> Optional<T> firstTrait(Class<T> traitType) {
         return Optional.ofNullable(traits)
                 .map(m -> m.get(traitType))
@@ -128,10 +184,24 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
                 .map(traitType::cast);
     }
 
+    /**
+     * The value of the first trait of a class.
+     * @param <TraitValueType> the type of the traitValue
+     * @param <TraitType> the trait class
+     * @param traitType the class
+     * @return the value, or null if there is no such trait
+     */
     public final <TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>> TraitValueType firstValueOfType(Class<TraitType> traitType) {
         return firstTraitValue(traitType).orElse(null);
     }
 
+    /**
+     * The traits of a class.
+     * @param <TraitValueType> the type of the traitValue
+     * @param <TraitType> the trait class
+     * @param traitType the class
+     * @return the traits; empty if there are none
+     */
     public final <TraitValueType extends ASN1Object, TraitType extends Trait<TraitValueType, TraitType>> List<TraitType> get(Class<TraitType> traitType) {
         return Optional.ofNullable(traits)
                 .map(m -> m.get(traitType))
@@ -139,6 +209,11 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
                 .orElseGet(List::of);
     }
 
+    /**
+     * The traits of the allowed classes.
+     * @param allowedTypes the trait classes to keep
+     * @return the new map
+     */
     public final TraitMap filter(Set<Class<? extends Trait<?, ?>>> allowedTypes) {
         TraitMapBuilder builder = TraitMap.builder();
         flattenTraits().stream()
@@ -163,6 +238,10 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         return traits != null && traits.containsKey(key);
     }
 
+    /**
+     * The number of trait classes in the map.
+     * @return the count
+     */
     public int typeCount() {
         return keySet().size();
     }
@@ -210,6 +289,11 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         map.forEach(this::put);
     }
 
+    /**
+     * Replaces the traits of a trait's class with that trait.
+     * @param trait the trait
+     * @throws UnsupportedOperationException if the map cannot be changed
+     */
     public void setSingleTrait(@NonNull Trait<?, ?> trait) {
         if (traits == null) {
             throw new UnsupportedOperationException("Internal traits map is immutable");
@@ -244,14 +328,34 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
         return new DERSequence(ASN1Utils.toASN1EncodableVector(flattenTraits()));
     }
 
+    /**
+     * Builds a TraitMap, keeping traits in the order they are added.
+     */
     public static class TraitMapBuilder {
+
+        /**
+         * Creates an empty builder. Start with {@code TraitMap.builder()}.
+         */
+        TraitMapBuilder() {
+        }
+
         private Map<Class<? extends Trait<?, ?>>, List<Trait<?, ?>>> traits = new LinkedHashMap<>();
 
+        /**
+         * Adds a trait.
+         * @param traitObj the trait
+         * @return this builder
+         */
         public TraitMapBuilder trait(Trait<?, ?> traitObj) {
             traits.computeIfAbsent(traitObj.getTraitType(), _ -> new ArrayList<>()).add(traitObj);
             return this;
         }
 
+        /**
+         * Adds the traits of a sequence, each read as the class its traitId registers.
+         * @param seq the sequence
+         * @throws IllegalArgumentException if the sequence has too many elements
+         */
         public final void traitsFromSequence(@NonNull ASN1Sequence seq) {
             Definitions.checkCollectionSize(seq);
             Arrays.stream(seq.toArray())
@@ -268,6 +372,10 @@ public class TraitMap extends ASN1Object implements Map<Class<? extends Trait<?,
                     });
         }
 
+        /**
+         * Adds the traits of a TraitMap's JSON.
+         * @param refNode the JSON
+         */
         public final void traitsFromJson(@NonNull JsonNode refNode) {
             ObjectMapperFactory.fromJsonNode(refNode, TraitMap.class).flattenTraits()
                     .forEach(this::trait);

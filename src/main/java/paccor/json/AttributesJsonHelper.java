@@ -35,6 +35,8 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  * @param platformConfigUri {@link URIReference}
  * @param previousPlatformCertificates Traits
  * @param cryptographicAnchors Traits
+ * @param platformOwnership platformOwnership traits
+ * @param manufacturingAssertions manufacturingAssertions traits
  */
 @Builder(toBuilder = true)
 @Jacksonized

@@ -10,20 +10,25 @@
 Function Get-SMBiosStructures() {
   $structs = @{}
   $data = (Get-WmiObject -Class MSSMBios_RawSMBiosTables -Namespace root\wmi -ErrorAction SilentlyContinue).SMBiosData
+  if ($null -eq $data -or $data.Length -lt 4) {
+    throw "Could not read the SMBIOS tables (MSSMBios_RawSMBiosTables)."
+  }
   $i = 0
-  while (($data[$i+1] -ne $null) -and ($data[$i+1] -ne 0)) { # While the structure has non-0 length
+  while (($i + 1 -lt $data.Length) -and ($data[$i+1] -ge 4)) { # While the structure has a valid length (at least the 4-byte header)
     $i0 = $i
     $n = $data[$i]   # Structure type
     $l = $data[$i+1] # Structure length
     $i += $l # Count bytes from the start of the structure to the beginning of the strings section
+    if ($i -ge $data.Length) { break } # The formatted section runs past the table; stop parsing
     if ($data[$i] -eq 0) {$i++} # If there's no trailing string, count the extra NUL
 	$strings=@()
-    while ($data[$i] -ne 0) { # Count the size of the string section
+    while ($i -lt $data.Length -and $data[$i] -ne 0) { # Count the size of the string section
       $s = ""
-      while ($data[$i] -ne 0) { $s += [char]$data[$i++] } # Count the byte length of each string
+      while ($i -lt $data.Length -and $data[$i] -ne 0) { $s += [char]$data[$i++] } # Count the byte length of each string
 	  $strings += $s
       $i++ # Count the string terminator NUL
     }
+    if ($i -ge $data.Length) { break } # Unterminated string section; stop parsing
     $i1 = $i
 	
 	$obj=[pscustomobject]@{

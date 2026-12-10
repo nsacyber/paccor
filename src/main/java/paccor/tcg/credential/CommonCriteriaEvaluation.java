@@ -5,11 +5,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -35,14 +33,12 @@ import org.bouncycastle.asn1.DERTaggedObject;
  * }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class CommonCriteriaEvaluation extends ASN1Object {
     private static final int MIN_SEQUENCE_SIZE = 3;
@@ -61,6 +57,42 @@ public class CommonCriteriaEvaluation extends ASN1Object {
     private final ASN1UTF8String evaluationScheme; // optional, tagged 0
     private final ASN1GeneralizedTime cCCertificateIssuanceDate; // optional, tagged 1
     private final ASN1GeneralizedTime cCCertificateExpiryDate; // optional, tagged 2
+
+    /**
+     * Creates a new CommonCriteriaEvaluation.
+     * @param cCMeasures the c cmeasures
+     * @param cCCertificateNumber the c ccertificate number
+     * @param cCCertificateAuthority the c ccertificate authority
+     * @param evaluationScheme the evaluation scheme; optional, tagged 0
+     * @param cCCertificateIssuanceDate the c ccertificate issuance date; optional, tagged 1
+     * @param cCCertificateExpiryDate the c ccertificate expiry date; optional, tagged 2
+     */
+    public CommonCriteriaEvaluation(
+            @NonNull CommonCriteriaMeasures cCMeasures,
+            @NonNull ASN1UTF8String cCCertificateNumber,
+            @NonNull ASN1UTF8String cCCertificateAuthority,
+            ASN1UTF8String evaluationScheme,
+            ASN1GeneralizedTime cCCertificateIssuanceDate,
+            ASN1GeneralizedTime cCCertificateExpiryDate) {
+        this.cCMeasures = cCMeasures;
+        this.cCCertificateNumber = cCCertificateNumber;
+        this.cCCertificateAuthority = cCCertificateAuthority;
+        this.evaluationScheme = evaluationScheme;
+        this.cCCertificateIssuanceDate = cCCertificateIssuanceDate;
+        this.cCCertificateExpiryDate = cCCertificateExpiryDate;
+    }
+
+    /**
+     * Creates a new CommonCriteriaEvaluation with no fields set. Use {@code builder()} to make one with values.
+     */
+    public CommonCriteriaEvaluation() {
+        this.cCMeasures = null;
+        this.cCCertificateNumber = null;
+        this.cCCertificateAuthority = null;
+        this.evaluationScheme = null;
+        this.cCCertificateIssuanceDate = null;
+        this.cCCertificateExpiryDate = null;
+    }
 
     /**
      * Attempts to cast the provided object.

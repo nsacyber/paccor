@@ -16,9 +16,17 @@ import org.bouncycastle.asn1.x509.ReasonFlags;
 import paccor.tcg.credential.ASN1Utils;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Reads the CRL Distribution Points extension (RFC 5280) from extensions JSON.
+ */
 public final class CrlDistributionPointsJson {
     private CrlDistributionPointsJson() {}
 
+    /**
+     * Reads the distribution points.
+     * @param root a JSON array of distribution points, possibly null
+     * @return the extension value
+     */
     public static CRLDistPoint read(JsonNode root) {
         List<DistributionPoint> points = new ArrayList<>();
         if (root != null && root.isArray()) {

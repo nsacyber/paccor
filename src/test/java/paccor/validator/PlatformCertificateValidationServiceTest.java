@@ -27,6 +27,8 @@ import paccor.cert.PlatformCertificate;
 import paccor.cli.ClientExitCodes;
 import paccor.cli.RootCmd;
 import paccor.cli.TestSupport;
+import paccor.crypto.AlgorithmPolicy;
+import paccor.crypto.AlgorithmPreferences;
 import paccor.crypto.CertificateValidity;
 import paccor.json.HardwareManifestJsonHelper;
 import paccor.io.EncodedObjectReader;
@@ -278,6 +280,7 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
         ComponentValidationResult components = inMemory.components().orElseThrow();
         Assertions.assertTrue(components.ok());
         Assertions.assertTrue(components.platformIdentifiersOk());
+        Assertions.assertEquals(manifest.platformTraits() != null, components.platformIdentifiersChecked());
         Assertions.assertTrue(components.materialized().isPresent());
         Assertions.assertTrue(components.comparison().orElseThrow().ok());
 
@@ -409,6 +412,37 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
         Assertions.assertNull(HardwareManifestJsonHelper.fromJson(" "));
         Assertions.assertNull(HardwareManifestJsonHelper.fromJson(null));
         Assertions.assertNull(HardwareManifestJsonHelper.fromJson("{not json"));
+    }
+
+    @Test
+    void algorithmOutsideTheListIsReportedOrRejectedByPolicy() throws Exception {
+        PlatformCertificate certificate = PlatformCertificate.load(issue("algorithms", "ac", "20240101", "20300101", COMPONENTS, null).toFile());
+        AlgorithmPreferences mlDsaOnly = AlgorithmPreferences.parse(List.of("ML-DSA-65"), null, AlgorithmPolicy.INFORMATIONAL);
+
+        PlatformCertificateValidationService.Result informational = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).componentsJson(COMPONENTS).clock(CLOCK).algorithmPreferences(mlDsaOnly).build()
+                .validateDetailed(certificate);
+        Assertions.assertTrue(informational.report().ok(), informational.issues().toString());
+        Assertions.assertEquals(1, informational.algorithmFindings().size());
+        Assertions.assertTrue(informational.issues().isEmpty());
+
+        PlatformCertificateValidationService.Result enforced = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).componentsJson(COMPONENTS).clock(CLOCK)
+                .algorithmPreferences(mlDsaOnly.withPolicy(AlgorithmPolicy.ENFORCED)).build()
+                .validateDetailed(certificate);
+        Assertions.assertTrue(enforced.report().signatureOk(), "the signature itself still verifies");
+        Assertions.assertFalse(enforced.report().algorithmsOk());
+        Assertions.assertFalse(enforced.report().ok());
+        Assertions.assertEquals(enforced.algorithmFindings(), enforced.issues());
+
+        Assertions.assertTrue(service(false).validateDetailed(certificate).algorithmFindings().isEmpty(),
+                "rsa-sha256 is in the default list");
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), RootCmd.commandLine().execute("validate",
+                "-X", certificate.getFile().toString(), "--issuer-cert", CA_CERT, "--components-json", COMPONENTS.toString(),
+                "--reference-time", NOW.toString(), "--accept-sig-alg", "ML-DSA-65", "--algorithm-policy", "enforced"));
+        Assertions.assertEquals(0, RootCmd.commandLine().execute("validate",
+                "-X", certificate.getFile().toString(), "--issuer-cert", CA_CERT, "--components-json", COMPONENTS.toString(),
+                "--reference-time", NOW.toString(), "--accept-sig-alg", "ML-DSA-65"));
     }
 
     private PlatformCertificateValidationService service(boolean enforceValidity) {

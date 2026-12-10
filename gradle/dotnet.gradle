@@ -97,6 +97,47 @@ tools.each { tool ->
     }
 }
 
+// dotnetSbom{Linux|Win}: the SBOM of each published single-file tool (TOOL.cdx.json beside it), recording its digest and
+// the packages bundled in it, from the .deps.json it was bundled with. Distributions carry it beside the tool, and each
+// distribution's SBOM links to it.
+def distSbomProject = "dotnet/Sbom/DistSbom/DistSbom.csproj"
+
+tasks.register("buildDistSbomTool", Exec) {
+    onlyIf { dotnetExecutable() != null }
+    doFirst {
+        executable = dotnetExecutable()
+    }
+    args "build", distSbomProject, "-c", dotnetConfig, "--nologo", "-v", "q"
+}
+
+tools.each { tool ->
+    ["Linux": dotnetRuntimeLinux, "Win": dotnetRuntimeWin].each { platform, runtime ->
+        def artifact = dotnetOutput(tool, runtime)
+        def deps = dotnetPublishDeps(tool, runtime)
+        tasks.register("dotnetSbom${platform}${tool}", Exec) {
+            dependsOn "dotnetPublish${platform}${tool}", "buildDistSbomTool"
+            onlyIf { dotnetExecutable() != null && artifact.exists() && deps.exists() }
+            doFirst {
+                executable = dotnetExecutable()
+            }
+            inputs.files(artifact, deps).withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.files(fileTree("dotnet/Sbom") {
+                include "**/*.cs", "**/*.csproj"
+                exclude "**/bin/**", "**/obj/**", "SbomTests/**"
+            }).withPropertyName("sbomTool").withPathSensitivity(PathSensitivity.RELATIVE)
+            outputs.file(sbomFileFor(artifact))
+            def cliName = ccrCliPackageName(tool)
+            def cliVersion = ccrCliVersion(tool)
+            args "run", "--project", distSbomProject, "-c", dotnetConfig, "--no-build", "--",
+                    "generate", "--artifact", artifact, "--deps-json", deps,
+                    "--name", cliName, "--version", cliVersion, "--type", "application",
+                    "--supplier", sbomProducer, "--license", "Apache-2.0",
+                    "--purl", "pkg:generic/${cliName}@${cliVersion}?platform=${runtime}",
+                    "--require-complete"
+        }
+    }
+}
+
 // dotnetPublish
 tasks.register("dotnetPublish") {
     group = "build"
@@ -112,6 +153,7 @@ tasks.register("dotnetPublish") {
 // stageDotnet
 tasks.register("stageDotnet") {
     dependsOn "dotnetPublish"
+    dependsOn tools.collectMany { tool -> ["dotnetSbomLinux${tool}", "dotnetSbomWin${tool}"] }
 
     doLast {
         def outDir = stagedDotnetRootDir.get().asFile
@@ -150,6 +192,22 @@ tasks.register("stageDotnet") {
 
         def missingOutputs = []
 
+        // The SBOM generated beside each published tool is staged beside it, as a regular (not executable) file.
+        def stageSbom = { File published, File stageDir ->
+            def toolSbom = sbomFileFor(published)
+            if (toolSbom.exists()) {
+                copy {
+                    from toolSbom
+                    into stageDir
+                    filePermissions {
+                        unix(0644)
+                    }
+                }
+            } else {
+                missingOutputs.add(toolSbom)
+            }
+        }
+
         tools.each { tool ->
 
             def linux = dotnetOutput(tool, dotnetRuntimeLinux)
@@ -175,6 +233,9 @@ tasks.register("stageDotnet") {
             } else {
                 missingOutputs.add(win)
             }
+
+            stageSbom(linux, linuxOutDir)
+            stageSbom(win, winOutDir)
         }
 
         if (!missingOutputs.isEmpty()) {

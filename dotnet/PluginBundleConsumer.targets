@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Packed as build/<PackageId>.targets in each paccor plugin package. Copies the package's signed plugin bundle to
+    plugins/<name>/ of the consuming application's build and publish output, unchanged (any change would fail SBOM
+    verification). Every plugin package defines the same targets; each adds its own files to the item list.
+  -->
+  <ItemGroup>
+    <PaccorPluginBundleFile Include="$(MSBuildThisFileDirectory)../content/plugin/**/*" />
+  </ItemGroup>
+
+  <Target Name="CopyPaccorPluginBundles" AfterTargets="Build" Condition="'@(PaccorPluginBundleFile)' != ''">
+    <Copy SourceFiles="@(PaccorPluginBundleFile)" DestinationFiles="@(PaccorPluginBundleFile->'$(OutDir)plugins/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishPaccorPluginBundles" AfterTargets="Publish" Condition="'@(PaccorPluginBundleFile)' != ''">
+    <Copy SourceFiles="@(PaccorPluginBundleFile)" DestinationFiles="@(PaccorPluginBundleFile->'$(PublishDir)plugins/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

@@ -4,7 +4,7 @@ publishing {
         create("mavenJava", MavenPublication) {
             from(components.java as SoftwareComponent)
 
-            groupId = 'io.github.nsacyber.paccor'
+            groupId = mavenGroupId
             artifactId = 'paccor'
             version = project.version
 

@@ -7,11 +7,9 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigInteger;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -35,7 +33,6 @@ import org.bouncycastle.asn1.DERSequence;
  *      revision INTEGER }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -43,7 +40,6 @@ import org.bouncycastle.asn1.DERSequence;
 @JsonClassDescription("Three-part version number consisting of major, minor, and revision integers.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class TCGSpecificationVersion extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 3;
@@ -60,6 +56,30 @@ public class TCGSpecificationVersion extends ASN1Object {
 	@NotNull
 	@NonNull
 	private final ASN1Integer revision;
+
+	/**
+	 * Creates a new TCGSpecificationVersion.
+	 * @param majorVersion Major version number
+	 * @param minorVersion Minor version number
+	 * @param revision the revision
+	 */
+	public TCGSpecificationVersion(
+			@NonNull ASN1Integer majorVersion,
+			@NonNull ASN1Integer minorVersion,
+			@NonNull ASN1Integer revision) {
+		this.majorVersion = majorVersion;
+		this.minorVersion = minorVersion;
+		this.revision = revision;
+	}
+
+	/**
+	 * Creates a new TCGSpecificationVersion with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public TCGSpecificationVersion() {
+		this.majorVersion = null;
+		this.minorVersion = null;
+		this.revision = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.
@@ -108,6 +128,10 @@ public class TCGSpecificationVersion extends ASN1Object {
 		return new DERSequence(vec);
 	}
 
+	/**
+	 * The version as text.
+	 * @return major.minor.revision
+	 */
 	public String describe() {
 		BigInteger major = this.majorVersion.getValue();
 		BigInteger minor = this.minorVersion.getValue();

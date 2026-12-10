@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import lombok.extern.jackson.Jacksonized;
@@ -21,10 +20,15 @@ import tools.jackson.databind.JsonNode;
 @Jacksonized
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @SuperBuilder(toBuilder = true)
 @ToString
 public class ASN1ObjectTrait extends Trait<ASN1Object, ASN1ObjectTrait> {
+    /**
+     * Creates a new ASN1ObjectTrait with no fields set. Use {@code builder()} to make one with values.
+     */
+    public ASN1ObjectTrait() {
+    }
+
     /**
      * Attempts to convert the provided object into an instance of this trait.
      * @param obj the object to convert
@@ -75,5 +79,11 @@ public class ASN1ObjectTrait extends Trait<ASN1Object, ASN1ObjectTrait> {
      * @param <B> Builder type
      */
     public static abstract class ASN1ObjectTraitBuilder<C extends ASN1ObjectTrait, B extends ASN1ObjectTraitBuilder<C, B>> extends TraitBuilder<ASN1Object, ASN1ObjectTrait, C, B> {
+
+        /**
+         * Creates the builder.
+         */
+        protected ASN1ObjectTraitBuilder() {
+        }
     }
 }

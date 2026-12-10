@@ -5,6 +5,8 @@ import java.math.BigInteger;
 import java.util.Date;
 import lombok.Builder;
 import org.bouncycastle.cert.X509CertificateHolder;
+import paccor.crypto.AlgorithmPreferences;
+import paccor.crypto.AlgorithmReference;
 
 /**
  * Inputs for generating a to-be-signed platform certificate envelope.
@@ -23,8 +25,10 @@ import org.bouncycastle.cert.X509CertificateHolder;
  * @param serial serial number, or null
  * @param notBefore start of validity, or null
  * @param notAfter end of validity, or null
- * @param sigProfile signature profile name, or null
+ * @param signatureAlgorithm signature algorithm reference, or null to use the issuer key's algorithm
+ * @param hashAlgorithm hash algorithm reference, or null
  * @param finalizeTbs whether to require a complete to-be-signed certificate
+ * @param algorithmPreferences accepted signature algorithms, or null for the default list, ENFORCED
  */
 @Builder
 public record CertGenRequest(
@@ -43,5 +47,7 @@ public record CertGenRequest(
         BigInteger serial,
         Date notBefore,
         Date notAfter,
-        String sigProfile,
-        boolean finalizeTbs) {}
+        AlgorithmReference signatureAlgorithm,
+        AlgorithmReference hashAlgorithm,
+        boolean finalizeTbs,
+        AlgorithmPreferences algorithmPreferences) {}

@@ -123,6 +123,17 @@ $JSON_URIREFERENCE_TEMPLATE="
     }}"
 
 ### JSON Constructor Aides
+function jsonInner ([AllowEmptyString()][string] $value) {
+    # Escape a configured value for use inside a JSON string literal, so a quote or backslash cannot change the structure.
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $value.ToCharArray()) {
+        if ($ch -eq [char]'"') { [void]$sb.Append('\"') }
+        elseif ($ch -eq [char]'\') { [void]$sb.Append('\\') }
+        elseif ([int]$ch -lt 0x20) { [void]$sb.Append(('\u{0:x4}' -f [int]$ch)) }
+        else { [void]$sb.Append($ch) }
+    }
+    return $sb.ToString()
+}
 function toCSV() {
     if ($args.Length -ne 0) {
         for ($i=0; $i -lt $args[0].Length; $i++) {
@@ -153,45 +164,45 @@ function HexToByteArray { # Powershell doesn't have a built in BinToHex function
 
 function jsonPlatformSpec() {
     $platformClass=([System.Convert]::ToBase64String($(HexToByteArray $(echo "$tcgPlatformSpecificationClass"))))
-    echo ("$JSON_PLATFORM_SPEC_TEMPLATE" -f "$tcgPlatformSpecificationMajorVersion","$tcgPlatformSpecificationMinorVersion","$tcgPlatformSpecificationRevision","$platformClass")
+    echo ("$JSON_PLATFORM_SPEC_TEMPLATE" -f (jsonInner "$tcgPlatformSpecificationMajorVersion"),(jsonInner "$tcgPlatformSpecificationMinorVersion"),(jsonInner "$tcgPlatformSpecificationRevision"),(jsonInner "$platformClass"))
 }
 function jsonCredentialSpec() {
-    echo ("$JSON_CREDENTIAL_SPEC_TEMPLATE" -f "$tcgCredentialSpecificationMajorVersion","$tcgCredentialSpecificationMinorVersion","$tcgCredentialSpecificationRevision")
+    echo ("$JSON_CREDENTIAL_SPEC_TEMPLATE" -f (jsonInner "$tcgCredentialSpecificationMajorVersion"),(jsonInner "$tcgCredentialSpecificationMinorVersion"),(jsonInner "$tcgCredentialSpecificationRevision"))
 }
 function jsonStrengthOfFunction() {
     if ($strengthOfFunction) {
-        echo ("$JSON_STRENGTHOFFUNCTION_TEMPLATE" -f "$strengthOfFunction")
+        echo ("$JSON_STRENGTHOFFUNCTION_TEMPLATE" -f (jsonInner "$strengthOfFunction"))
     }
 }
 function jsonProfileOid() {
     if ($profileOid) {
-        echo ("$JSON_PROFILEOID_TEMPLATE" -f "$profileOid")
+        echo ("$JSON_PROFILEOID_TEMPLATE" -f (jsonInner "$profileOid"))
     }
 }
 function jsonTargetOid() {
     if ($targetOid) {
-        echo ("$JSON_TARGETOID_TEMPLATE" -f "$targetOid")
+        echo ("$JSON_TARGETOID_TEMPLATE" -f (jsonInner "$targetOid"))
     }
 }
 function jsonMeasurementRootType() {
     if ($measurementRootType) {
-        echo ("$JSON_MEASUREMENTROOTTYPE_TEMPLATE" -f "$measurementRootType")
+        echo ("$JSON_MEASUREMENTROOTTYPE_TEMPLATE" -f (jsonInner "$measurementRootType"))
     }
 }
 function jsonIso9000Certified() {
-    echo ("$JSON_ISO9000CERTIFIED_TEMPLATE" -f "$($args[0])")
+    echo ("$JSON_ISO9000CERTIFIED_TEMPLATE" -f (jsonInner "$($args[0])"))
 }
 function jsonIso9000UriStr() {
-    echo ("`"$JSON_ISO9000URI`": `"{0}`"" -f "$($args[0])")
+    echo ("`"$JSON_ISO9000URI`": `"{0}`"" -f (jsonInner "$($args[0])"))
 }
 function jsonUri () {
-    echo ("`"$JSON_URI`": `"{0}`"" -f "$($args[0])")
+    echo ("`"$JSON_URI`": `"{0}`"" -f (jsonInner "$($args[0])"))
 }
 function jsonHashAlg () {
-    echo ("`"$JSON_HASHALG`": `"{0}`"" -f "$($args[0])")
+    echo ("`"$JSON_HASHALG`": `"{0}`"" -f (jsonInner "$($args[0])"))
 }
 function jsonHashValue () {
-    echo ("`"$JSON_HASHVALUE`": `"{0}`"" -f "$($args[0])")
+    echo ("`"$JSON_HASHVALUE`": `"{0}`"" -f (jsonInner "$($args[0])"))
 }
 function jsonUriBuilder () {
     ## Usage: Requires 3 parameters.  See below for the assumed hashAlg.
@@ -213,7 +224,7 @@ function jsonUriBuilder () {
 }
 function jsonCcInfo() {
     if ($commonCriteriaMeasuresVersion -and $assuranceLevel -and $evaluationStatus) {
-        if ($ccPlus) {
+        if (-not $ccPlus) {
             $ccPlus="FALSE"
         }
         $tmpRest=""
@@ -235,7 +246,7 @@ function jsonCcInfo() {
             $tmpRest+="," + "$tmpTargetUri"
         }
 
-        echo ("$JSON_CC_INFO_TEMPLATE" -f "$commonCriteriaMeasuresVersion","$assuranceLevel","$evaluationStatus","$ccPlus","$tmpRest")
+        echo ("$JSON_CC_INFO_TEMPLATE" -f (jsonInner "$commonCriteriaMeasuresVersion"),(jsonInner "$assuranceLevel"),(jsonInner "$evaluationStatus"),(jsonInner "$ccPlus"),"$tmpRest")
     }
 }
 function jsonFipsLevel() {
@@ -243,7 +254,7 @@ function jsonFipsLevel() {
         if (-not $fipsPlus) {
             $fipsPlus="FALSE"
         }
-        echo ("$JSON_FIPS_LEVEL_TEMPLATE" -f "$fipsVersion","$fipsLevel","$fipsPlus")
+        echo ("$JSON_FIPS_LEVEL_TEMPLATE" -f (jsonInner "$fipsVersion"),(jsonInner "$fipsLevel"),(jsonInner "$fipsPlus"))
     }
 }
 function jsonTbbSecurityAssertions() {
@@ -260,7 +271,7 @@ function jsonTbbSecurityAssertions() {
     }
     $finalFipsLevel=(jsonFipsLevel)
     if ($finalFipsLevel) {
-        $tmpRest=","+ "$finalFipsLevel"
+        $tmpRest+="," + "$finalFipsLevel"
     }
     if ($measurementRootType) {
         $tmpRtmType=(jsonMeasurementRootType)
@@ -271,7 +282,7 @@ function jsonTbbSecurityAssertions() {
         $tmpRest+="," + "$tmpIso9000Uri"
     }
     
-    echo ("$JSON_TBB_ASSERTIONS_TEMPLATE" -f "$tbbSecurityAssertionVersion","$iso9000Certified","$tmpRest")
+    echo ("$JSON_TBB_ASSERTIONS_TEMPLATE" -f (jsonInner "$tbbSecurityAssertionVersion"),(jsonInner "$iso9000Certified"),"$tmpRest")
 }
 function jsonReferenceOptionsFile() {
     $tmpData=(jsonPlatformSpec)

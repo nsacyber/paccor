@@ -8,11 +8,9 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import paccor.json.schema.ComponentSchema;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -38,7 +36,6 @@ import tools.jackson.databind.annotation.JsonDeserialize;
  *      status [0] IMPLICIT AttributeStatus OPTIONAL }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -46,7 +43,6 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 @JsonClassDescription("Single platform property entry with name, value, and optional change status.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class PlatformPropertiesV2 extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 2;
@@ -67,6 +63,30 @@ public class PlatformPropertiesV2 extends ASN1Object {
     @JsonProperty(ComponentSchema.PROPERTY_STATUS)
 	@JsonPropertyDescription("Optional attribute status indicating whether the property was added, modified, or removed.")
 	private final AttributeStatus status; // optional, tagged 0
+
+	/**
+	 * Creates a new PlatformPropertiesV2.
+	 * @param propertyName Property name
+	 * @param propertyValue Property value
+	 * @param status the status; Optional attribute status indicating whether the property was added, modified, or removed
+	 */
+	public PlatformPropertiesV2(
+			@NonNull ASN1UTF8String propertyName,
+			@NonNull ASN1UTF8String propertyValue,
+			AttributeStatus status) {
+		this.propertyName = propertyName;
+		this.propertyValue = propertyValue;
+		this.status = status;
+	}
+
+	/**
+	 * Creates a new PlatformPropertiesV2 with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public PlatformPropertiesV2() {
+		this.propertyName = null;
+		this.propertyValue = null;
+		this.status = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

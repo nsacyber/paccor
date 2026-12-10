@@ -13,6 +13,13 @@ import tools.jackson.databind.ValueDeserializer;
  * Custom deserializer for the {@code ASN1Boolean} class.
  */
 public class ASN1BooleanDeserializer extends ValueDeserializer<ASN1Boolean> {
+
+    /**
+     * Creates the deserializer.
+     */
+    public ASN1BooleanDeserializer() {
+    }
+
     @Override
     public ASN1Boolean deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);

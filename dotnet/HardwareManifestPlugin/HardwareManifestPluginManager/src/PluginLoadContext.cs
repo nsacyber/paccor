@@ -1,7 +1,11 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.Loader;
 
 namespace HardwareManifestPluginManager {
+    /// <summary>
+    /// Loads an unverified plugin from its path (the loader used before SBOM verification, kept for IGNORED and
+    /// INFORMATIONAL policies).
+    /// </summary>
     class PluginLoadContext : AssemblyLoadContext {
         private readonly AssemblyDependencyResolver _resolver;
 
@@ -10,8 +14,8 @@ namespace HardwareManifestPluginManager {
         }
 
         protected override Assembly? Load(AssemblyName assemblyName) {
-                string? assemblyPath = _resolver.ResolveAssemblyToPath(assemblyName);
-                return assemblyPath != null ? LoadFromAssemblyPath(assemblyPath) : null;
+            string? assemblyPath = _resolver.ResolveAssemblyToPath(assemblyName);
+            return assemblyPath != null ? LoadFromAssemblyPath(assemblyPath) : null;
         }
 
         protected override IntPtr LoadUnmanagedDll(string unmanagedDllName) {

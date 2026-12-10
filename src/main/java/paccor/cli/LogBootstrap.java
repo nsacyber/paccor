@@ -21,6 +21,9 @@ import java.util.logging.StreamHandler;
  * Configures Java Util Logging for the application by setting levels and handlers for console and optional rotating file output.
  */
 public final class LogBootstrap {
+    /**
+     * The logging levels {@link #parseLevel(String)} accepts, for help text.
+     */
     public static final String AVAILABLE_LEVELS =
             "ALL, FINEST, FINER, FINE, CONFIG, INFO, WARNING, SEVERE, OFF";
 
@@ -83,6 +86,12 @@ public final class LogBootstrap {
         }
     }
 
+    /**
+     * Reads a logging level, ignoring case.
+     * @param s the level's name, possibly null
+     * @return the level; INFO when none is given
+     * @throws IllegalArgumentException if the name is not a level
+     */
     public static Level parseLevel(String s) {
         return Optional.ofNullable(s)
                 .map(String::trim)

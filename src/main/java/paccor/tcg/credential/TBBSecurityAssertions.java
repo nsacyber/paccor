@@ -8,11 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import lombok.ToString;
 import lombok.extern.jackson.Jacksonized;
@@ -65,7 +63,6 @@ import org.bouncycastle.asn1.DERTaggedObject;
  *
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
@@ -73,7 +70,6 @@ import org.bouncycastle.asn1.DERTaggedObject;
 @JsonClassDescription("Security assertions associated with the trusted building block, including CC, FIPS, RTM, and ISO 9000 statements.")
 @JsonFormat(with = JsonFormat.Feature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
 @JsonIgnoreProperties(ignoreUnknown = true)
-@NoArgsConstructor(force = true)
 @ToString
 public class TBBSecurityAssertions extends ASN1Object {
 	private static final int MIN_SEQUENCE_SIZE = 0;
@@ -86,6 +82,27 @@ public class TBBSecurityAssertions extends ASN1Object {
 	@NonNull
 	private final TraitMap traits;
 
+	/**
+	 * Creates a new TBBSecurityAssertions.
+	 * @param version the version
+	 * @param traits the traits
+	 */
+	public TBBSecurityAssertions(ASN1Integer version, @NonNull TraitMap traits) {
+		this.version = version;
+		this.traits = traits;
+	}
+
+	/**
+	 * Creates a new TBBSecurityAssertions with only its defaults set. Use {@code builder()} to make one with values.
+	 */
+	public TBBSecurityAssertions() {
+		this.traits = null;
+		this.version = new ASN1Integer(0);
+	}
+
+	/**
+	 * The trait types a version 2.0 tBBSecurityAssertions attribute (TBBSecurityAssertions-v3) may include.
+	 */
 	public static final Set<Class<? extends Trait<?, ?>>> ALLOWED_TRAIT_TYPES = Set.of(
 			CommonCriteriaTrait.class,
 			FIPSLevelTrait.class,
@@ -191,23 +208,39 @@ public class TBBSecurityAssertions extends ASN1Object {
 		return traits.filter(ALLOWED_TRAIT_TYPES);
 	}
 
+	/**
+	 * The Common Criteria measures (ccInfo).
+	 * @return the measures, if a Common Criteria trait is present
+	 */
 	@JsonPropertyDescription("Optional Common Criteria assertions.")
 	public Optional<CommonCriteriaMeasures> getCcInfo() {
 		return traits.firstTraitValue(CommonCriteriaTrait.class)
 				.map(CommonCriteriaEvaluation::getCCMeasures);
 	}
 
+	/**
+	 * The FIPS level (fipsLevel).
+	 * @return the level, if a FIPS level trait is present
+	 */
 	@JsonPropertyDescription("Optional FIPS level statement.")
 	public Optional<FIPSLevel> getFipsLevel() {
 		return traits.firstTraitValue(FIPSLevelTrait.class);
 	}
 
+	/**
+	 * The measurement root type (rtmType).
+	 * @return the type, if an RTM trait is present
+	 */
 	@JsonPropertyDescription("Optional measurement root type.")
 	public Optional<MeasurementRootType> getRtmType() {
 		return traits.firstTraitValue(RTMTrait.class)
 				.map(types -> new MeasurementRootType(types.getValue()));
 	}
 
+	/**
+	 * Whether ISO 9000 certification is asserted (iso9000Certified).
+	 * @return the assertion; FALSE when there is no ISO 9000 trait
+	 */
 	@JsonPropertyDescription("Whether ISO 9000 certification is asserted. Defaults to false.")
 	public ASN1Boolean getIso9000Certified() {
 		return traits.firstTraitValue(ISO9000Trait.class)
@@ -215,20 +248,43 @@ public class TBBSecurityAssertions extends ASN1Object {
 				.orElse(ASN1Boolean.FALSE);
 	}
 
+	/**
+	 * The URI of the ISO 9000 certification details (iso9000Uri).
+	 * @return the URI, if given
+	 */
 	@JsonPropertyDescription("Optional URI providing ISO 9000 certification details.")
 	public Optional<ASN1IA5String> getIso9000Uri() {
 		return traits.firstTraitValue(ISO9000Trait.class)
 				.map(ISO9000Certification::getIso9000Uri);
 	}
 
+	/**
+	 * The version of a version 1.x attribute.
+	 * @return the version, if set
+	 */
 	public Optional<ASN1Integer> getVersion() {
 		return Optional.ofNullable(version);
 	}
 
+	/**
+	 * Builds TBBSecurityAssertions. The version 1.x fields are kept as the traits of the version 2.0 form.
+	 */
 	public static class TBBSecurityAssertionsBuilder {
+
+		/**
+		 * Creates an empty builder. Start with {@code TBBSecurityAssertions.builder()}.
+		 */
+		TBBSecurityAssertionsBuilder() {
+		}
+
 		private ASN1Integer version = new ASN1Integer(0);
 		private final TraitMap traits = new TraitMap(new LinkedHashMap<>());
 
+		/**
+		 * Sets the version; ignored if null.
+		 * @param version the version
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder version(ASN1Integer version) {
 			if (version != null) {
 				this.version = version;
@@ -236,6 +292,11 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return this;
 		}
 
+		/**
+		 * Adds traits; ignored if null.
+		 * @param traits the traits
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder traits(TraitMap traits) {
 			if (traits != null) {
 				this.traits.putAll(traits);
@@ -243,6 +304,11 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return this;
 		}
 
+		/**
+		 * Sets the Common Criteria measures; ignored if null.
+		 * @param ccInfo the measures
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder ccInfo(CommonCriteriaMeasures ccInfo) {
 			Optional.ofNullable(ccInfo).ifPresent(info ->
 					traits.setSingleTrait(CommonCriteriaTrait.builder()
@@ -256,6 +322,11 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return this;
 		}
 
+		/**
+		 * Sets the FIPS level; ignored if null.
+		 * @param fipsLevel the level
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder fipsLevel(FIPSLevel fipsLevel) {
 			Optional.ofNullable(fipsLevel).ifPresent(level ->
 					traits.setSingleTrait(FIPSLevelTrait.builder().traitValue(level).build())
@@ -263,6 +334,11 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return this;
 		}
 
+		/**
+		 * Sets the measurement root type; ignored if null.
+		 * @param rtmType the type
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder rtmType(MeasurementRootType rtmType) {
 			Optional.ofNullable(rtmType).ifPresent(rtm ->
 					traits.setSingleTrait(RTMTrait.builder().traitValue(new RTMTypes(rtm.getValue())).build())
@@ -270,6 +346,11 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return this;
 		}
 
+		/**
+		 * Sets whether ISO 9000 certification is asserted.
+		 * @param certified the assertion
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder iso9000Certified(ASN1Boolean certified) {
 			ISO9000Certification updated = getIso9000Certification()
 					.map(current -> current.toBuilder().iso9000Certified(certified).build())
@@ -277,6 +358,11 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return iso9000Certification(updated);
 		}
 
+		/**
+		 * Sets the URI of the ISO 9000 certification details.
+		 * @param uri the URI
+		 * @return this builder
+		 */
 		public TBBSecurityAssertionsBuilder iso9000Uri(ASN1IA5String uri) {
 			ISO9000Certification updated = getIso9000Certification()
 					.map(current -> current.toBuilder().iso9000Uri(uri).build())
@@ -293,6 +379,10 @@ public class TBBSecurityAssertions extends ASN1Object {
 			return traits.firstTrait(ISO9000Trait.class).map(Trait::getTraitValue);
 		}
 
+		/**
+		 * Builds the assertions.
+		 * @return the assertions
+		 */
 		public TBBSecurityAssertions build() {
 			return new TBBSecurityAssertions(version, traits);
 		}

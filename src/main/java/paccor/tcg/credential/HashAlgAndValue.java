@@ -2,11 +2,9 @@ package paccor.tcg.credential;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import lombok.NonNull;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1Object;
@@ -24,11 +22,9 @@ import org.bouncycastle.asn1.DERSequence;
  *      hashValue OCTET STRING }
  * }</pre>
  */
-@AllArgsConstructor
 @Builder(toBuilder = true)
 @EqualsAndHashCode(callSuper = false)
 @Getter
-@NoArgsConstructor(force = true)
 public class HashAlgAndValue extends ASN1Object {
 	private static final int SEQUENCE_SIZE = 2;
 
@@ -38,6 +34,24 @@ public class HashAlgAndValue extends ASN1Object {
 	@NonNull
 	@NotNull
 	private final ASN1OctetString hashValue;
+
+	/**
+	 * Creates a new HashAlgAndValue.
+	 * @param hashAlg the hash alg
+	 * @param hashValue the hash value
+	 */
+	public HashAlgAndValue(@NonNull ASN1ObjectIdentifier hashAlg, @NonNull ASN1OctetString hashValue) {
+		this.hashAlg = hashAlg;
+		this.hashValue = hashValue;
+	}
+
+	/**
+	 * Creates a new HashAlgAndValue with no fields set. Use {@code builder()} to make one with values.
+	 */
+	public HashAlgAndValue() {
+		this.hashAlg = null;
+		this.hashValue = null;
+	}
 
 	/**
 	 * Attempts to cast the provided object.

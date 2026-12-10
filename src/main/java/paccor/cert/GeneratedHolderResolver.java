@@ -19,6 +19,7 @@ public final class GeneratedHolderResolver {
     private GeneratedHolderResolver() {}
 
     /**
+     * Sets the holder of an attribute certificate, or the subject of a public key certificate, from the holder certificate.
      * @param pi platform model to update
      * @param profile specification version and output kind
      * @param holderCert EK certificate, or the previous platform certificate for a delta or rebase

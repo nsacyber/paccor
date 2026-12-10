@@ -12,6 +12,13 @@ import org.bouncycastle.asn1.ASN1String;
  */
 @Log
 public class Definitions {
+
+    /**
+     * Not instantiated: the class has only static members.
+     */
+    private Definitions() {
+    }
+
 	/**
 	 * URIMAX is a constant used to provide an upper bound on the length of a URI included in the platform certificate.
 	 */
@@ -95,18 +102,22 @@ public class Definitions {
 	}
 
 	/**
-	 * Validates whether the length of the provided {@code ASN1String} is greater than 1
-	 * and less than or equal to the specified maximum length.
+	 * Checks a string against a specification bound {@code SIZE (1..max)}. paccor reports this in
+	 * {@code view --diagnose} only; it never rejects a value, because values must match what the device reports.
 	 *
-	 * @param str the {@code ASN1String} to validate; must not be null
-	 * @param max the maximum allowed length for the {@code ASN1String}
-	 * @return {@code true} if the length of the string is greater than 1 and less than
-	 *         or equal to the specified maximum length; {@code false} otherwise
+	 * @param str the {@code ASN1String} to check; must not be null
+	 * @param max the upper bound from the specification
+	 * @return {@code true} if the string has at least 1 and at most {@code max} characters
 	 */
 	public static final boolean testStringLength(@NonNull ASN1String str, int max) {
-		return (str.getString().length() > 1 && str.getString().length() <= max);
+		return (str.getString().length() >= 1 && str.getString().length() <= max);
 	}
 
+	/**
+	 * Checks that a sequence has no more elements than paccor reads ({@link #MAX_COLLECTION_ELEMENTS}).
+	 * @param seq the sequence
+	 * @throws IllegalArgumentException if it has more
+	 */
 	public static void checkCollectionSize(@NonNull ASN1Sequence seq) {
 		if (!Definitions.checkMAX_COLLECTION_ELEMENTS().test(seq)) {
 			throw new IllegalArgumentException("Too many collection elements: " + seq.size()

@@ -88,6 +88,17 @@ $JSON_TARGETING_INFORMATION_FILE_TEMPLATE="
         {{ `"$JSON_FILE`": {0}}}" # {0} is not in quotes because the files will be escaped for JSON by powershell
 
 ### JSON Constructor Aides
+function jsonInner ([AllowEmptyString()][string] $value) {
+    # Escape a configured value for use inside a JSON string literal, so a quote or backslash cannot change the structure.
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($ch in $value.ToCharArray()) {
+        if ($ch -eq [char]'"') { [void]$sb.Append('\"') }
+        elseif ($ch -eq [char]'\') { [void]$sb.Append('\\') }
+        elseif ([int]$ch -lt 0x20) { [void]$sb.Append(('\u{0:x4}' -f [int]$ch)) }
+        else { [void]$sb.Append($ch) }
+    }
+    return $sb.ToString()
+}
 function toCSV() {
     if ($args.Length -ne 0) {
 	        $value = @()
@@ -105,22 +116,22 @@ function jsonCertificatePolicies() {
     echo ("$JSON_CERTIFICATE_POLICIES_TEMPLATE" -f "$(toCSV($args))")
 }
 function jsonPolicyIdentifier() {
-    echo ("$JSON_POLICY_IDENTIFIER_TEMPLATE" -f "$($args[0])","$($args[1])")
+    echo ("$JSON_POLICY_IDENTIFIER_TEMPLATE" -f (jsonInner "$($args[0])"),"$($args[1])")
 }
 function jsonPolicyQualifierCPS() {
-    echo ("$JSON_POLICY_QUALIFIER_TEMPLATE" -f "$JSON_CPS","$($args[0])")
+    echo ("$JSON_POLICY_QUALIFIER_TEMPLATE" -f "$JSON_CPS",(jsonInner "$($args[0])"))
 }
 function jsonPolicyQualifierUserNotice() {
-    echo ("$JSON_POLICY_QUALIFIER_TEMPLATE" -f "$JSON_USERNOTICE","$($args[0])")
+    echo ("$JSON_POLICY_QUALIFIER_TEMPLATE" -f "$JSON_USERNOTICE",(jsonInner "$($args[0])"))
 }
 function jsonAuthInfoAccess() {
     echo ("$JSON_AUTHORITY_INFO_ACCESS_TEMPLATE" -f "$(toCSV($args))")
 }
 function jsonAuthInfoAccessElement() {
-    echo ("$JSON_AUTH_ACCESS_TEMPLATE" -f "$($args[0])","$($args[1])")
+    echo ("$JSON_AUTH_ACCESS_TEMPLATE" -f (jsonInner "$($args[0])"),(jsonInner "$($args[1])"))
 }
 function jsonCRLDist() {
-    echo ("$JSON_CRL_DISTRIBUTION_TEMPLATE" -f "$crlType","$crlName","$crlReasonFlags","$crlIssuer")
+    echo ("$JSON_CRL_DISTRIBUTION_TEMPLATE" -f (jsonInner "$crlType"),(jsonInner "$crlName"),(jsonInner "$crlReasonFlags"),(jsonInner "$crlIssuer"))
 }
 function jsonTargetingInformation() {
     $targetInfo= @()

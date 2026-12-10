@@ -8,7 +8,17 @@ import java.nio.file.NoSuchFileException;
 import picocli.CommandLine;
 import picocli.CommandLine.TypeConversionException;
 
+/**
+ * Reads an input file path, checking that the file can be read.
+ */
 public class ReadableFileConverter implements CommandLine.ITypeConverter<File> {
+
+    /**
+     * Creates the converter.
+     */
+    public ReadableFileConverter() {
+    }
+
     @Override
     public File convert(String value) throws TypeConversionException {
         File file = new File(value);
