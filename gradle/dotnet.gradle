@@ -121,6 +121,10 @@ tools.each { tool ->
                 executable = dotnetExecutable()
             }
             inputs.files(artifact, deps).withPathSensitivity(PathSensitivity.RELATIVE)
+            inputs.files(fileTree("dotnet/Sbom") {
+                include "**/*.cs", "**/*.csproj"
+                exclude "**/bin/**", "**/obj/**", "SbomTests/**"
+            }).withPropertyName("sbomTool").withPathSensitivity(PathSensitivity.RELATIVE)
             outputs.file(sbomFileFor(artifact))
             def cliName = ccrCliPackageName(tool)
             def cliVersion = ccrCliVersion(tool)

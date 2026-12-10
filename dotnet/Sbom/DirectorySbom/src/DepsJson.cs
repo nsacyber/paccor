@@ -98,6 +98,19 @@ internal static class DepsJson {
     }
 
     /// <summary>
+    /// The SHA-512 of a package as NuGet recorded it when it extracted the package into the global packages folder
+    /// (<c>ID.VERSION.nupkg.sha512</c>). It is the digest a .deps.json gives for a package, used when the .deps.json
+    /// gives none, as for runtime packs.
+    /// </summary>
+    /// <returns>The digest as lowercase hex, or null when the package or its digest file is not in the folder.</returns>
+    public static string? PackageSha512(string packagesFolder, string name, string version) {
+        string id = name.ToLowerInvariant();
+        string lowerVersion = version.ToLowerInvariant();
+        string file = Path.Combine(packagesFolder, id, lowerVersion, id + "." + lowerVersion + ".nupkg.sha512");
+        return File.Exists(file) ? Sha512Hex("sha512-" + File.ReadAllText(file).Trim()) : null;
+    }
+
+    /// <summary>
     /// The producer (the package's authors) and license recorded in a package's .nuspec in the global packages folder.
     /// </summary>
     /// <returns>Nulls for what the .nuspec does not give, or when the package is not in the folder.</returns>

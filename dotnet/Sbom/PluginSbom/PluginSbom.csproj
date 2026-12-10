@@ -12,7 +12,7 @@
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.PluginSbom</PackageId>
     <Description>Generates the CycloneDX SBOM for a paccor hardware manifest plugin bundle and verifies a bundle exactly as the plugin manager does.</Description>
-    <PackageVersion>1.0.0</PackageVersion>
+    <Version>0.5.0</Version>
     <PackageTags>paccor;sbom;cyclonedx;openpgp;plugin;tool</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

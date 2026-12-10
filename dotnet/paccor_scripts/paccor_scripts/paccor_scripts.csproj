@@ -8,7 +8,7 @@
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.paccor_scripts</PackageId>
     <Description>Hardware manifest plugin that runs paccor's component gathering shell scripts on Windows and Linux.</Description>
-    <PackageVersion>2.7.0</PackageVersion>
+    <PackageVersion>2.8.0</PackageVersion>
     <PackageTags>paccor;platform;certificate;hardware;manifest;scripts;component;class;registry;evidence;collection</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

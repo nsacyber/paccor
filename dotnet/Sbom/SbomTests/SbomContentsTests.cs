@@ -109,6 +109,30 @@ namespace SbomTests {
         }
 
         [Test]
+        public void PackageDigestComesFromThePackagesFolderWhenTheDepsJsonHasNone() {
+            // Runtime packs, and packages restored without a lock file entry, have an empty "sha512" in the .deps.json.
+            // NuGet writes the package's SHA-512 (base64) beside it when it extracts it into the global packages folder.
+            string bundle = Path.Combine(root, "bundle");
+            Write("bundle/Plugin.deps.json", DepsJson);
+            Write("bundle/Plugin.dll", "plugin");
+            Write("bundle/Own.Project.dll", "own");
+            Write("bundle/Lib.A.dll", "a");
+            Write("bundle/Lib.B.dll", "b");
+            string packages = NuGetFolder();
+            Write("nuget/lib.b/2.0.0/lib.b.2.0.0.nupkg.sha512", Convert.ToBase64String(Enumerable.Range(0, 64).Select(i => (byte)(63 - i)).ToArray()));
+
+            DirectorySbomDocument sbom = SbomGenerator.Generate(bundle, new SbomMetadata("plugin", "1.0.0", Supplier, "pkg:nuget/plugin@1.0.0") {
+                License = "Apache-2.0", NuGetPackages = packages, HashedFile = "Plugin.dll"
+            });
+
+            SbomComponent b = sbom.Components.Single(c => c.Name == "Lib.B");
+            Assert.Multiple(() => {
+                Assert.That(b.Hashes[DigestAlgorithms.Sha512], Does.StartWith("3f3e3d3c"));
+                Assert.That(b.Unknown, Is.EqualTo(new[] { "producer", "license" }));
+            });
+        }
+
+        [Test]
         public void DepsJsonPackagesBecomeComponentsWithProducerLicenseHashAndGraph() {
             string bundle = Path.Combine(root, "bundle");
             Write("bundle/Plugin.deps.json", DepsJson);
@@ -138,7 +162,8 @@ namespace SbomTests {
                 Assert.That(a.Hashes[DigestAlgorithms.Sha512], Does.StartWith("000102030405"));
                 Assert.That(a.FilePaths, Is.EqualTo(new[] { "Lib.A.dll" }));
                 Assert.That(a.DependsOn, Is.EqualTo(new[] { b.BomRef }));
-                Assert.That(b.Unknown, Is.EqualTo(new[] { "producer", "license" }), "no .nuspec: unknown, not omitted silently");
+                Assert.That(b.Hashes, Is.Empty);
+                Assert.That(b.Unknown, Is.EqualTo(new[] { "hash", "producer", "license" }), "no digest or .nuspec: unknown, not omitted silently");
                 Assert.That(b.FilePaths, Is.EqualTo(new[] { "Lib.B.dll" }));
 
                 Assert.That(sbom.DependsOn, Is.EqualTo(new[] { a.BomRef }), "projects built with the plugin are part of it");

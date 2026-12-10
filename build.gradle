@@ -9,13 +9,14 @@ plugins {
 
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import java.security.MessageDigest
 import org.cyclonedx.Version
 import org.cyclonedx.model.Component
 import org.cyclonedx.model.License
 import org.cyclonedx.model.LicenseChoice
 import org.cyclonedx.model.OrganizationalEntity
 
-version = "2.0r19"
+version = "2.0r20"
 
 // Build is split up into multiple files.
 
@@ -45,13 +46,39 @@ tasks.named("cyclonedxDirectBom") {
 
     // The plugin records the license above as that of the SBOM document (metadata.licenses) and gives paccor's purl a
     // project_path qualifier. Record paccor's own producer, license and the lifecycle phase on metadata.component, and
-    // use the purl paccor is published under.
+    // use the purl paccor is published under, with the digests of the paccor jar (the plugin hashes only libraries). A
+    // library's producer, hash or license that the plugin could not find is marked unknown (paccor:sbom:unknown) rather
+    // than left silent, as the .NET SBOMs do. The plugin resolves the whole runtime classpath and fails on anything
+    // unresolved, so the inventory and the dependency graph are complete.
+    def paccorJar = tasks.named("jar").flatMap { it.archiveFile }
+    inputs.file(paccorJar).withPropertyName("paccorJar")
     doLast {
         def sbomFile = runtimeSbomFile.get().asFile
         def bom = new JsonSlurper().parseText(sbomFile.getText("UTF-8").replace("?project_path=%3A", ""))
         bom.metadata.lifecycles = [[phase: "build"]]
         bom.metadata.component.manufacturer = [name: sbomProducer]
         bom.metadata.component.licenses = [[license: [id: "Apache-2.0"]]]
+        def jarBytes = paccorJar.get().asFile.bytes
+        bom.metadata.component.hashes = ["SHA-256", "SHA-384", "SHA-512"].collect { alg ->
+            [alg: alg, content: MessageDigest.getInstance(alg).digest(jarBytes).encodeHex().toString()]
+        }
+        bom.components.each { component ->
+            def unknown = []
+            if (!(component["manufacturer"] || component["supplier"] || component["authors"] || component["publisher"])) {
+                unknown << "producer"
+            }
+            if (!component["hashes"]) {
+                unknown << "hash" // a POM-only component, such as a Maven BOM, has no executable artifact to hash
+            }
+            if (!component["licenses"]) {
+                unknown << "license"
+            }
+            if (unknown) {
+                component["properties"] = (component["properties"] ?: []) + [[name: "paccor:sbom:unknown", value: unknown.join(",")]]
+            }
+        }
+        def ref = bom.metadata.component["bom-ref"]
+        bom.compositions = [[aggregate: "complete", assemblies: [ref]], [aggregate: "complete", dependencies: [ref]]]
         sbomFile.setText(JsonOutput.prettyPrint(JsonOutput.toJson(bom)) + "\n", "UTF-8")
     }
 }

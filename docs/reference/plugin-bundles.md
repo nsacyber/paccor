@@ -59,14 +59,15 @@ loader does not depend on any of it:
 - The SBOM author (`metadata.manufacturer`), the tool and its version (`metadata.tools`), the lifecycle phase
   (`metadata.lifecycles`, `post-build`), and on `metadata.component` the producer (`manufacturer`), the license (from
   the project's `PackageLicenseExpression`) and the entry assembly's digest.
-- Each NuGet package the plugin's `.deps.json` names, as a `library` component with its purl, the package's SHA-512, and
-  the producer (authors) and license from its `.nuspec` in the NuGet global packages folder. Package assemblies in the
+- Each NuGet package the plugin's `.deps.json` names, as a `library` component with its purl, the package's SHA-512
+  (from the `.deps.json`, or for runtime packs, which it leaves empty, the `.nupkg.sha512` NuGet wrote in the global
+  packages folder), and the producer (authors) and license from its `.nuspec` in that folder. Package assemblies in the
   bundle are nested under their package; projects built with the plugin are part of the plugin itself. Packages the
   host provides (the plugin contract and its dependencies) are listed without files.
 - `dependencies` (the graph from the `.deps.json`) and `compositions`, which state that the file inventory and the
   dependency graph are complete.
-- `paccor:sbom:unknown` on a component lists elements its producer does not give, such as a package without a
-  `.nuspec` license.
+- `paccor:sbom:unknown` on a component lists the elements that are unknown (`producer`, `license` or `hash`), such
+  as a package whose `.nuspec` gives no license. See [paccor extensions](release-sboms.md#paccor-extensions-and-why).
 
 `plugin.cdx.json.asc` is a detached OpenPGP signature over the exact bytes of `plugin.cdx.json` (binary document
 signature, SHA-256 or stronger). The signing key must be RSA of at least 2048 bits, ECDSA on NIST P-256, P-384 or P-521

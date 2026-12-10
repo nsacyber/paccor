@@ -12,7 +12,7 @@
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.DistSbom</PackageId>
     <Description>Generates and verifies signed CycloneDX SBOMs for release artifacts: each archive or package with its digest and an inventory of its contents.</Description>
-    <PackageVersion>1.0.0</PackageVersion>
+    <Version>0.5.0</Version>
     <PackageTags>paccor;sbom;cyclonedx;openpgp;release;distribution;tool</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

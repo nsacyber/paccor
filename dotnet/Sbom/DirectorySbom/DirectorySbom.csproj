@@ -7,7 +7,7 @@
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.DirectorySbom</PackageId>
     <Description>Generates a CycloneDX SBOM that inventories every file in a directory with its digests, and verifies a directory against such an SBOM and its detached OpenPGP signature. Used by the paccor hardware manifest plugin manager to load only signed plugins.</Description>
-    <PackageVersion>1.0.0</PackageVersion>
+    <Version>0.5.0</Version>
     <PackageTags>paccor;sbom;cyclonedx;openpgp;plugin;verification</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

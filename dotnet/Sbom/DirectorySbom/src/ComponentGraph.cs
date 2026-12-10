@@ -78,10 +78,13 @@ internal static class ComponentGraph {
                 if (!packages.TryGetValue(key, out Builder? builder)) {
                     (string? producer, SbomLicense? license) = DepsJson.PackageMetadata(packagesFolder, library.Name, library.Version);
                     Dictionary<string, string> hashes = new(StringComparer.Ordinal);
-                    if (library.Sha512 != null) {
-                        hashes[DigestAlgorithms.Sha512] = library.Sha512;
-                    }
+                    string? sha512 = library.Sha512 ?? DepsJson.PackageSha512(packagesFolder, library.Name, library.Version);
                     List<string> unknown = [];
+                    if (sha512 != null) {
+                        hashes[DigestAlgorithms.Sha512] = sha512;
+                    } else {
+                        unknown.Add("hash");
+                    }
                     if (producer == null) {
                         unknown.Add("producer");
                     }
