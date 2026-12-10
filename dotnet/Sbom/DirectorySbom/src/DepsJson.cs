@@ -1,6 +1,6 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Xml.Linq;
 
 namespace DirectorySbom;
 
@@ -116,27 +116,30 @@ internal static class DepsJson {
     /// <returns>Nulls for what the .nuspec does not give, or when the package is not in the folder.</returns>
     public static (string? Producer, SbomLicense? License) PackageMetadata(string packagesFolder, string name, string version) {
         string id = name.ToLowerInvariant();
-        string nuspec = Path.Combine(packagesFolder, id, version.ToLowerInvariant(), id + ".nuspec");
-        if (!File.Exists(nuspec)) {
+        string nuspecPath = Path.Combine(packagesFolder, id, version.ToLowerInvariant(), id + ".nuspec");
+        if (!File.Exists(nuspecPath)) {
             return (null, null);
         }
-        XElement? metadata;
-        try {
-            metadata = XDocument.Load(nuspec).Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "metadata");
-        } catch (System.Xml.XmlException) {
-            return (null, null);
+        using FileStream stream = File.OpenRead(nuspecPath);
+        Nuspec? nuspec = Nuspec.Read(stream, name, version);
+        return (nuspec?.Authors, nuspec?.License);
+    }
+
+    /// <summary>
+    /// A package released alongside the artifact, read from its <c>ID.VERSION.nupkg</c> in the given directory: the
+    /// producer and license from its .nuspec, and the SHA-512 of the .nupkg.
+    /// </summary>
+    /// <returns>Null when the directory holds no such package.</returns>
+    public static (string? Producer, SbomLicense? License, string Sha512)? LocalPackage(string directory, string name, string version) {
+        string fileName = name + "." + version + ".nupkg";
+        string? nupkg = Directory.Exists(directory)
+            ? Directory.EnumerateFiles(directory, "*.nupkg").FirstOrDefault(f => string.Equals(Path.GetFileName(f), fileName, StringComparison.OrdinalIgnoreCase))
+            : null;
+        if (nupkg == null) {
+            return null;
         }
-        string? Value(string element) => metadata?.Elements().FirstOrDefault(e => e.Name.LocalName == element)?.Value.Trim() is { Length: > 0 } v ? v : null;
-        XElement? licenseElement = metadata?.Elements().FirstOrDefault(e => e.Name.LocalName == "license");
-        string? licenseUrl = Value("licenseUrl");
-        SbomLicense? license = licenseElement?.Attribute("type")?.Value switch {
-            "expression" when licenseElement.Value.Trim().Length > 0 => SbomLicense.Spdx(licenseElement.Value.Trim()),
-            "file" => new SbomLicense(null, "License file " + licenseElement.Value.Trim() + " in the NuGet package",
-                "https://www.nuget.org/packages/" + name + "/" + version + "/license"),
-            _ => licenseUrl != null && !licenseUrl.Contains("aka.ms/deprecateLicenseUrl", StringComparison.OrdinalIgnoreCase)
-                ? new SbomLicense(null, "License at " + licenseUrl, licenseUrl)
-                : null
-        };
-        return (Value("authors"), license);
+        Nuspec? nuspec = Nuspec.FromPackage(nupkg, name, version);
+        using FileStream stream = File.OpenRead(nupkg);
+        return (nuspec?.Authors, nuspec?.License, Convert.ToHexStringLower(SHA512.HashData(stream)));
     }
 }

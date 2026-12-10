@@ -20,6 +20,8 @@
 #   SBOM_FIRST_PARTY      whitespace-separated patterns of code the artifacts provide themselves (scripts, the paccor jar)
 #   SBOM_NAME_FROM_FILE   "true" to take an archive's name and version from a file name NAME-VERSION-RUNTIME.zip, for a
 #                         directory of several products (the CCR CLI release)
+#   SBOM_DEPS_JSON        whitespace-separated ID=FILE pairs: the .deps.json a library package with that NuGet ID was built
+#                         with, for its dependency graph (a library package does not carry one)
 set -euo pipefail
 
 dir="$1"
@@ -37,6 +39,11 @@ for pattern in ${SBOM_FIRST_PARTY:-}; do
     firstParty+=(--first-party "$pattern")
 done
 
+declare -A depsJson=()
+for mapping in ${SBOM_DEPS_JSON:-}; do
+    depsJson["${mapping%%=*}"]="${mapping#*=}"
+done
+
 project=dotnet/Sbom/DistSbom/DistSbom.csproj
 dotnet build "$project" -c Release --nologo -v q
 tool=(dotnet run --project "$project" -c Release --no-build --)
@@ -52,6 +59,7 @@ for artifact in "$dir"/*.{zip,jar,rpm,deb,nupkg,snupkg,msi,tar.gz,tgz}; do
     artifactLicense="$license"
     type=application
     contents=()
+    graph=()
     purl=()
     if [ -n "${SBOM_PURL:-}" ]; then
         purl=(--purl "$SBOM_PURL")
@@ -84,6 +92,9 @@ for artifact in "$dir"/*.{zip,jar,rpm,deb,nupkg,snupkg,msi,tar.gz,tgz}; do
             artifactLicense="${nuspecLicense:-$license}"
             type=library
             purl=(--purl "pkg:nuget/$artifactName@$artifactVersion")
+            if [ -n "${depsJson[$artifactName]:-}" ]; then
+                graph=(--deps-json "${depsJson[$artifactName]}")
+            fi
             ;;
         *.zip)
             if [ "${SBOM_NAME_FROM_FILE:-}" = "true" ]; then
@@ -98,7 +109,7 @@ for artifact in "$dir"/*.{zip,jar,rpm,deb,nupkg,snupkg,msi,tar.gz,tgz}; do
     esac
 
     "${tool[@]}" generate --artifact "$artifact" --name "$artifactName" --version "$artifactVersion" \
-        --supplier "$supplier" --license "$artifactLicense" --type "$type" "${purl[@]}" "${contents[@]}" \
+        --supplier "$supplier" --license "$artifactLicense" --type "$type" "${purl[@]}" "${contents[@]}" "${graph[@]}" \
         "${firstParty[@]}" --require-complete
     gpg --batch --yes --pinentry-mode loopback --passphrase-file "$GPG_PASSPHRASE_FILE" --local-user "$GPG_KEY_ID" \
         --digest-algo SHA512 --armor --detach-sign --output "$artifact.cdx.json.asc" "$artifact.cdx.json"

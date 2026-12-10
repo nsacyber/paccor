@@ -29,6 +29,8 @@ public static class ArtifactSbom {
         "*.zip", "*.jar", "*.rpm", "*.deb", "*.nupkg", "*.snupkg", "*.msi", "*.tar.gz", "*.tgz"
     ];
 
+    private static bool IsNuspec(InventoryEntry entry) => !entry.Path.Contains('/') && entry.Path.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase);
+
     /// <returns>The SBOM path for an artifact.</returns>
     public static string SbomPathFor(string artifact) => artifact + Suffix;
 
@@ -57,6 +59,15 @@ public static class ArtifactSbom {
             properties[LinksProperty] = string.Join("\n", links);
         }
         List<InventoryEntry> graphSources = depsJson == null ? [] : [new InventoryEntry(Path.GetFileName(depsJson), depsJson, () => File.OpenRead(depsJson))];
+        bool nugetPackage = artifact.EndsWith(".nupkg", StringComparison.OrdinalIgnoreCase) || artifact.EndsWith(".snupkg", StringComparison.OrdinalIgnoreCase);
+        if (nugetPackage && entries.FirstOrDefault(IsNuspec) is { } nuspecEntry) {
+            // Projects the package was built with that ship as their own packages are dependencies, not contents.
+            using Stream stream = nuspecEntry.Open();
+            metadata = metadata with {
+                PackagedProjects = Nuspec.Read(stream, metadata.Name, metadata.Version)?.DependencyIds,
+                LocalPackages = Path.GetDirectoryName(Path.GetFullPath(artifact))
+            };
+        }
         return SbomGenerator.Document(metadata, entries, algorithms, exclusions, timestamp, artifactHashes, properties, graphSources);
     }
 

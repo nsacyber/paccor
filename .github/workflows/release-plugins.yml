@@ -17,8 +17,13 @@ on:
           - paccor.smbios
           - paccor.storage
           - ALL
+      tag:
+        description: Release tag to build and attach to; empty to use the ref the workflow runs on.
+        required: false
+        type: string
+        default: ''
       attach_to_release:
-        description: Attach the packages to the GitHub release named by the workflow ref
+        description: Attach the packages to the GitHub release of that tag
         required: true
         type: boolean
         default: false
@@ -31,14 +36,20 @@ jobs:
       contents: write
     env:
       OUT_DIR: ${{ github.workspace }}/out
+      RELEASE_REF: ${{ inputs.tag || github.ref_name }}
     steps:
+      - name: Check the release ref
+        if: inputs.attach_to_release && inputs.tag == '' && github.ref_type != 'tag'
+        run: |
+          echo "Attaching needs a tag: run the workflow on a tag, or give the tag input." >&2
+          exit 1
       - name: Force Git to use LF line endings
         run: |
           git config --global core.autocrlf false
           git config --global core.eol lf
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -68,7 +79,7 @@ jobs:
           PROJECTS: ${{ steps.select.outputs.projects }}
         run: |
           for project in $PROJECTS; do
-            dotnet msbuild "$project" -t:PluginBundle -p:Configuration=Release
+            dotnet msbuild "$project" -restore -t:PluginBundle -p:Configuration=Release
           done
       - name: Import GPG Key Natively
         run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
@@ -104,7 +115,7 @@ jobs:
         env:
           SBOM_DIR: ${{ env.OUT_DIR }}
           SBOM_NAME: paccor-plugins
-          SBOM_VERSION: ${{ github.ref_name }}
+          SBOM_VERSION: ${{ env.RELEASE_REF }}
         run: |
           export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
           export GPG_PASSPHRASE_FILE=/dev/shm/gpg_pass.txt
@@ -128,8 +139,9 @@ jobs:
         if: inputs.attach_to_release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_REF }}
           files: |
             ${{ env.OUT_DIR }}/*.nupkg
+            ${{ env.OUT_DIR }}/*.snupkg
             ${{ env.OUT_DIR }}/*.cdx.json
             ${{ env.OUT_DIR }}/*.cdx.json.asc

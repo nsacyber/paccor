@@ -52,7 +52,7 @@ jobs:
       working-directory: dotnet/paccor_scripts
       run: dotnet pack -p:AllowUnsignedPluginBundle=true
     - name: Plugin bundle (unsigned)
-      run: dotnet msbuild dotnet/paccor_scripts/paccor_scripts/paccor_scripts.csproj -t:PluginBundle -p:Configuration=Release
+      run: dotnet msbuild dotnet/paccor_scripts/paccor_scripts/paccor_scripts.csproj -restore -t:PluginBundle -p:Configuration=Release
     - name: Publish
       working-directory: dotnet/paccor_scripts/paccor_scripts
       run: |
