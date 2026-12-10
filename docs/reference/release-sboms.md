@@ -23,7 +23,7 @@ and how to check all of it yourself.
 | --- | --- | --- |
 | `release.yml` (on publishing a release) | `paccor.VERSION.linux-x64.zip`, `paccor.VERSION.win-x64.zip`, `paccor-VERSION-1.x86_64.rpm`, `paccor_VERSION-1_amd64.deb` | `lib/paccor.cdx.json` (the Java runtime) and one per CLI: `scripts/PcieCli.cdx.json`, `SmbiosCli.cdx.json`, `StorageCli.cdx.json` (`PcieCli.exe.cdx.json` and so on, on Windows) |
 | `release-ccr.yml` (manual) | Each component class registry CLI as `NAME-VERSION-RUNTIME.zip`, rpm and deb | The CLI's own SBOM beside it, as in the paccor distributions |
-| `release-plugins.yml` (manual) | The `paccor.paccor_scripts`, `paccor.pcie`, `paccor.smbios` and `paccor.storage` NuGet packages and their symbol packages | `content/plugin/NAME/plugin.cdx.json` and its signature (see [Plugin Bundles](plugin-bundles.md)) |
+| `release-plugins.yml` (manual) | The `paccor.paccor_scripts`, `paccor.pcie`, `paccor.smbios` and `paccor.storage` NuGet packages, the supporting libraries they depend on (`paccor.pcie.pcielib`, `paccor.pcie.pciewincfgmgr`, `paccor.storage.storagelib`, `.storageata`, `.storagenvme` and `.storagescsi`), and their symbol packages | `content/plugin/NAME/plugin.cdx.json` and its signature (see [Plugin Bundles](plugin-bundles.md)) |
 | `release-libraries.yml` (manual) | The `paccor.HardwareManifestPlugin`, `paccor.HardwareManifestPluginManager` and `paccor.DirectorySbom` NuGet packages and their symbol packages, and the `paccor.DistSbom` and `paccor.PluginSbom` tool packages | None. A tool package carries its `.deps.json`; a library package carries no dependency information, so its release SBOM takes it from the build (see [Library packages](#library-packages)) |
 
 Each workflow checks its own output before anything is published:
@@ -155,13 +155,13 @@ An SBOM named after a file (`X.cdx.json` beside `X`) describes that file; any ot
 ### Library packages
 
 A library's NuGet package holds the library's assemblies and a `.nuspec` naming the packages it depends on, but no
-`.deps.json`. Its release SBOM therefore reads the `.deps.json` the library was built with (the release workflow gives
-it through `SBOM_DEPS_JSON`). That file records the exact package versions the library was built and tested against,
+`.deps.json`. Its release SBOM therefore reads the `.deps.json` the library was built with: the release workflow lists
+the library projects in `SBOM_PROJECTS`, and `dist-sboms.sh` asks MSBuild for each one's package ID and output. That file records the exact package versions the library was built and tested against,
 which are the minimum versions in the `.nuspec`. A consumer may resolve newer versions, and the consumer's own SBOM
 shows those.
 
 A library built with a project reference, such as the plugin manager with the plugin interface and the SBOM library,
-ships that project as a separate package: `dotnet pack` turns the reference into a `.nuspec` dependency. The
+or `paccor.storage.storagenvme` with the PCIe and storage libraries, ships that project as a separate package: `dotnet pack` turns the reference into a `.nuspec` dependency. The
 `.deps.json` lists such a project under its package ID, so a project the `.nuspec` depends on becomes its own
 `pkg:nuget` component, with its own dependencies under it. Its digest, producer and license are read from its `.nupkg`
 in the same release directory, since the libraries are released together. A project the package does not depend on
@@ -470,4 +470,4 @@ The workflows configure `dist-sboms.sh` through these environment variables:
 | `SBOM_PURL` | purl of archives | `pkg:github/OWNER/REPO@VERSION` |
 | `SBOM_FIRST_PARTY` | Patterns of code the artifacts provide themselves | None |
 | `SBOM_NAME_FROM_FILE` | `true` to name archives from `NAME-VERSION-RUNTIME.zip` (the CCR release) | Not set |
-| `SBOM_DEPS_JSON` | `ID=FILE` pairs: the `.deps.json` a library package with that NuGet ID was built with (see [Library packages](#library-packages)) | None |
+| `SBOM_PROJECTS` | `.csproj` files of the library packages in the directory, built in Release, whose SBOMs take their dependency graph from the build (see [Library packages](#library-packages)) | None |

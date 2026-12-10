@@ -20,8 +20,9 @@
 #   SBOM_FIRST_PARTY      whitespace-separated patterns of code the artifacts provide themselves (scripts, the paccor jar)
 #   SBOM_NAME_FROM_FILE   "true" to take an archive's name and version from a file name NAME-VERSION-RUNTIME.zip, for a
 #                         directory of several products (the CCR CLI release)
-#   SBOM_DEPS_JSON        whitespace-separated ID=FILE pairs: the .deps.json a library package with that NuGet ID was built
-#                         with, for its dependency graph (a library package does not carry one)
+#   SBOM_PROJECTS         whitespace-separated .csproj files of the library packages in DIR, built in Release. A library
+#                         package carries no .deps.json, so its SBOM takes the dependency graph from the one the project
+#                         was built with.
 set -euo pipefail
 
 dir="$1"
@@ -39,9 +40,18 @@ for pattern in ${SBOM_FIRST_PARTY:-}; do
     firstParty+=(--first-party "$pattern")
 done
 
+# NuGet package ID -> the .deps.json its project was built with.
 declare -A depsJson=()
-for mapping in ${SBOM_DEPS_JSON:-}; do
-    depsJson["${mapping%%=*}"]="${mapping#*=}"
+for project in ${SBOM_PROJECTS:-}; do
+    properties=$(dotnet msbuild "$project" -getProperty:PackageId -getProperty:TargetPath -p:Configuration=Release)
+    packageId=$(jq -r '.Properties.PackageId' <<< "$properties")
+    targetPath=$(jq -r '.Properties.TargetPath' <<< "$properties")
+    deps="${targetPath%.*}.deps.json"
+    if [ ! -f "$deps" ]; then
+        echo "No .deps.json for $project at $deps: build it in Release first." >&2
+        exit 1
+    fi
+    depsJson["$packageId"]="$deps"
 done
 
 project=dotnet/Sbom/DistSbom/DistSbom.csproj

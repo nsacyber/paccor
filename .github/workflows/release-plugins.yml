@@ -1,7 +1,9 @@
 name: Release Plugin Bundles
 
 # Builds each first-party hardware manifest plugin bundle, signs its SBOM with paccor's release key, checks it with the
-# same verification the plugin manager runs, and packs the NuGet package that carries the signed bundle.
+# same verification the plugin manager runs, and packs the NuGet package that carries the signed bundle. The supporting
+# libraries a plugin package depends on (its project references, which pack turns into NuGet dependencies) are packed
+# from the same build. The plugin interface and manager are released by release-libraries.yml.
 
 on:
   workflow_dispatch:
@@ -65,15 +67,26 @@ jobs:
             [paccor.smbios]=dotnet/ComponentClassRegistry/Smbios/Smbios.csproj
             [paccor.storage]=dotnet/ComponentClassRegistry/Storage/Storage.csproj
           )
+          ccr=dotnet/ComponentClassRegistry
+          # The libraries each plugin package depends on, released with it.
+          declare -A libraries=(
+            [paccor_scripts]=""
+            [paccor.pcie]="$ccr/PcieLib/PcieLib.csproj $ccr/PcieWinCfgMgr/PcieWinCfgMgr.csproj"
+            [paccor.smbios]=""
+            [paccor.storage]="$ccr/StorageLib/StorageLib.csproj $ccr/StorageAta/StorageAta.csproj $ccr/StorageNvme/StorageNvme.csproj $ccr/StorageScsi/StorageScsi.csproj $ccr/PcieLib/PcieLib.csproj $ccr/PcieWinCfgMgr/PcieWinCfgMgr.csproj"
+          )
           if [ "$PLUGIN" = "ALL" ]; then
             selected="${projects[*]}"
+            supporting="${libraries[*]}"
           elif [ -n "${projects[$PLUGIN]:-}" ]; then
             selected="${projects[$PLUGIN]}"
+            supporting="${libraries[$PLUGIN]}"
           else
             echo "Unknown plugin: $PLUGIN" >&2
             exit 1
           fi
           echo "projects=$selected" >> "$GITHUB_OUTPUT"
+          echo "libraries=$(printf '%s\n' $supporting | sort -u | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
       - name: Build bundles
         env:
           PROJECTS: ${{ steps.select.outputs.projects }}
@@ -106,8 +119,10 @@ jobs:
       - name: Pack
         env:
           PROJECTS: ${{ steps.select.outputs.projects }}
+          LIBRARIES: ${{ steps.select.outputs.libraries }}
         run: |
-          for project in $PROJECTS; do
+          # The bundle build compiled the plugins and their libraries in Release; pack exactly that output.
+          for project in $PROJECTS $LIBRARIES; do
             dotnet pack "$project" -c Release --no-build -o "$OUT_DIR"
           done
           sha256sum "$OUT_DIR"/*.nupkg
@@ -116,6 +131,9 @@ jobs:
           SBOM_DIR: ${{ env.OUT_DIR }}
           SBOM_NAME: paccor-plugins
           SBOM_VERSION: ${{ env.RELEASE_REF }}
+          # The supporting libraries' own assemblies; plugin packages' assemblies match their signed bundles.
+          SBOM_FIRST_PARTY: "lib/**/*.dll"
+          SBOM_PROJECTS: ${{ steps.select.outputs.libraries }}
         run: |
           export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
           export GPG_PASSPHRASE_FILE=/dev/shm/gpg_pass.txt
