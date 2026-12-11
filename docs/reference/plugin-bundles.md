@@ -69,9 +69,12 @@ loader does not depend on any of it:
 - `paccor:sbom:unknown` on a component lists the elements that are unknown (`producer`, `license` or `hash`), such
   as a package whose `.nuspec` gives no license. See [paccor extensions](release-sboms.md#paccor-extensions-and-why).
 
-`plugin.cdx.json.asc` is a detached OpenPGP signature over the exact bytes of `plugin.cdx.json` (binary document
-signature, SHA-256 or stronger). The signing key must be RSA of at least 2048 bits, ECDSA on NIST P-256, P-384 or P-521
-or Brainpool P256r1, P384r1 or P512r1, or EdDSA; DSA and smaller RSA keys are refused.
+`plugin.cdx.json.asc` is a detached OpenPGP signature over the bytes of `plugin.cdx.json`. Any key in the trust
+directory can sign, the publisher's own or a third party's. DSA keys, RSA keys under 2048 bits, and ECDSA keys
+on curves other than NIST P-256, P-384 and P-521 and Brainpool P256r1,
+P384r1 and P512r1 are refused as too weak. Post-quantum OpenPGP signatures
+([RFC 9980](https://www.rfc-editor.org/rfc/rfc9980)) are not supported yet: GnuPG cannot make them yet.
+And BouncyCastle, which verifies signatures here, cannot read them yet.
 
 ## What the loader checks
 
