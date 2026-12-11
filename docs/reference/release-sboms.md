@@ -203,7 +203,7 @@ inventoried and hashed, and the release describes each of them through its linke
 | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) / [RFC 9557](https://www.rfc-editor.org/rfc/rfc9557) | `metadata.timestamp`, in UTC. RFC 9557 extends RFC 3339 with optional suffixes, so a plain RFC 3339 time is also valid RFC 9557. |
 | [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) | SHA-384 for every file and artifact, and SHA-512 for NuGet packages. CycloneDX's `SHA-384` and `SHA-512` are the IANA Hash Function Textual Names `sha-384` and `sha-512`. |
 | [OpenPGP, RFC 9580](https://www.rfc-editor.org/rfc/rfc9580) | The detached signature `*.cdx.json.asc` over the SBOM's exact bytes, made with `gpg --detach-sign --armor --digest-algo SHA512`. |
-| [FIPS 186-5](https://csrc.nist.gov/pubs/fips/186-5/final) | Key algorithms accepted when a signature is verified: RSA (2048 bits or more), ECDSA on P-256, P-384 or P-521, and EdDSA. ECDSA on Brainpool P256r1, P384r1 and P512r1 is accepted as well. |
+| [FIPS 186-5](https://csrc.nist.gov/pubs/fips/186-5/final) | The signature algorithms of the release key (RSA) and of keys accepted on verification: RSA, ECDSA and EdDSA. ECDSA on the Brainpool curves is accepted as well (see [Signature algorithms](#signature-algorithms)). |
 | [NuGet `.nuspec`](https://learn.microsoft.com/nuget/reference/nuspec) and the .NET `.deps.json` | Each package's producer (`authors`) and license come from its `.nuspec`. The packages, their versions and digests, and the dependency graph come from the `.deps.json`. |
 
 The CycloneDX fields paccor fills, and what the 1.6 schema says about them:
@@ -245,6 +245,12 @@ Choices that are not properties:
   canonicalization, so `gpg` alone can check the signature. It uses the same release key that signs the rpm and deb
   packages. The minimum elements ask that signing "use existing software signing infrastructure, tools, and key
   management".
+- **Signature algorithms.** Signatures are verified with whatever key you trust. Every signature algorithm
+- BouncyCastle's OpenPGP support can verify is accepted. These are refused as too weak: 
+- DSA, RSA under 2048 bits, and ECDSA on curves other than NIST P-256, P-384 and P-521 and
+  Brainpool P256r1, P384r1 and P512r1. Post-quantum OpenPGP signatures
+  ([RFC 9980](https://www.rfc-editor.org/rfc/rfc9980)) are not supported yet: they require version 6 keys, GnuPG
+  cannot make them, and BouncyCastle, which verifies signatures here, cannot read them.
 - **SHA-384 by default.** Files and artifacts are hashed with SHA-384. NuGet packages are recorded with the SHA-512 that
   NuGet itself records and nuget.org publishes, so the value can be compared with the package feed. The plugin manager
   accepts SHA-384, SHA-512, SHA3-384 and SHA3-512.
@@ -301,11 +307,41 @@ paccor records package metadata exactly as the package gives it:
 
 ## Checking a download
 
-Import paccor's public key into a directory of trusted keys. The key is attached to every release as
-`paccor-public-key.asc`.
+### Trusting the release key
+
+Every signature on a paccor release, SBOM and plugin bundle is made with this key:
+
+```
+Platform Certificate Creator by NSA Cybersecurity (National Security Agency Cybersecurity Directorate) <paccor@cyber.nsa.gov>
+FD53 FC23 93BE 4D1B 88CC  B672 5F53 E80A 18F4 49AC   (RSA 4096, created 2023-07-08)
+```
+
+This fingerprint is also saved in the repo's `SECURITY.md`.
+
+The public key is attached to every release, and published on multiple key servers. The fingerprint should be checked
+before trusting the key:
+
+```bash
+gpg --show-keys paccor-public-key.asc        # shows the fingerprint without importing the key
+# or fetch it by fingerprint:
+gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys FD53FC2393BE4D1B88CCB6725F53E80A18F449AC
+```
+
+`paccor-dist-sbom` and `paccor-plugin-sbom` trust the keys in the directory given with `--trust`, so copy the
+checked key there:
 
 ```bash
 mkdir trusted-keys && cp paccor-public-key.asc trusted-keys/
+```
+
+`gpg` warns that a key "is not certified with a trusted signature" until you certify it. Once you have checked the
+fingerprint, certify the key in your own keyring. The certification stays local and is never exported. Certifying
+needs a key of your own to sign with. Without one, `gpg --lsign-key` reports "Key not changed" and the warning stays.
+
+```bash
+gpg --import paccor-public-key.asc
+gpg --quick-generate-key "Your Name <you@example.org>"      # only if you have no key of your own
+gpg --lsign-key FD53FC2393BE4D1B88CCB6725F53E80A18F449AC
 ```
 
 The checks below use `jq` and paccor's own SBOM tools. You can install `paccor-dist-sbom` as a .NET tool from the
@@ -327,16 +363,43 @@ paccor-dist-sbom verify --artifact paccor-2.0r20-1.x86_64.rpm --contents rpm-con
 
 `verify` works in this order:
 
-1. It checks the signature before reading the SBOM. The signing key must be RSA of at least 2048 bits, ECDSA on a
-   NIST or Brainpool curve, or EdDSA.
+1. It checks the signature before reading the SBOM, made with any key in the trust directory (see
+   [Signature algorithms](#signature-algorithms)).
 2. It checks the artifact's digest.
 3. It checks every file of the contents: no file may be missing, added or changed.
 4. For an extracted package, it checks the symbolic links.
 5. It checks each link to an SBOM inside the artifact. The link must carry that file's digest and name its serial
    number and version.
 
-`gpg --verify paccor.2.0r20.linux-x64.zip.cdx.json.asc paccor.2.0r20.linux-x64.zip.cdx.json` checks the signature
-alone.
+### With gpg alone
+
+The `.asc` file is a signature over the SBOM, not over the artifact. The artifact is covered by its digest, which the
+signed SBOM records. Check the signature on the SBOM, then the artifact's SHA-384 against the SBOM:
+
+```bash
+gpg --verify paccor-2.0r20-1.x86_64.rpm.cdx.json.asc paccor-2.0r20-1.x86_64.rpm.cdx.json
+
+a=paccor-2.0r20-1.x86_64.rpm
+echo "$(jq -r '.metadata.component.hashes[] | select(.alg == "SHA-384") | .content' "$a.cdx.json")  $a" | sha384sum -c -
+```
+
+Giving `gpg --verify` the artifact instead of the SBOM reports a BAD signature, because the signature is not over those
+bytes. Until the key is certified as described in [Trusting the release key](#trusting-the-release-key), `gpg` also
+warns that it is not certified with a trusted signature. It will still report if the signature is good. This checks
+the artifact as a whole.
+
+`paccor-dist-sbom verify` also checks each file inside it and the SBOMs it links to.
+
+The rpm and deb packages also have SBOMs signed with the same key. 
+
+This will check the rpm's signature:
+
+```bash 
+rpm --import paccor-public-key.asc
+rpm -K paccor-2.0r20-1.x86_64.rpm
+```
+
+For the deb file, `debsig-verify` can check the deb once a policy for the key is installed. 
 
 NuGet packages are described as they were released on GitHub. nuget.org adds a repository signature
 (`.signature.p7s`) to every package it hosts, so a copy downloaded from nuget.org has a different digest and one more

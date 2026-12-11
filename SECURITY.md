@@ -12,6 +12,17 @@ reproduce, and the potential impact. Distinguish confirmed behavior from
 assumptions or possible consequences. Please describe the impact accurately
 rather than assigning a severity based on an unverified scenario.
 
+## Release signing key
+
+paccor's release packages, their SBOMs and its plugin bundles are signed with this OpenPGP key:
+
+- User ID: Platform Certificate Creator by NSA Cybersecurity (National Security Agency Cybersecurity Directorate)
+  <paccor@cyber.nsa.gov>
+- Fingerprint: `FD53 FC23 93BE 4D1B 88CC  B672 5F53 E80A 18F4 49AC`
+- RSA 4096, created 2023-07-08
+
+See [Trusting the release key](docs/reference/release-sboms.md#trusting-the-release-key).
+
 ## Other requests
 
 For feature requests, questions, and bugs that do not expose a security
