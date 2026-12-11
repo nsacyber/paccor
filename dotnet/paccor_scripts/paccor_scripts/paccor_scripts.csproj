@@ -47,12 +47,7 @@
   </Target>
 
   <ItemGroup>
-    <!-- Initialize/IPluginContext come from this repository's contract. The host provides the contract at run time,
-         so it is not copied into the plugin bundle. Packing turns this into a dependency on paccor.HardwareManifestPlugin. -->
-    <ProjectReference Include="..\..\HardwareManifestPlugin\HardwareManifestPlugin\HardwareManifestPlugin.csproj">
-      <Private>false</Private>
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </ProjectReference>
+    <PackageReference Include="paccor.HardwareManifestPlugin" Version="2.3.0" />
   </ItemGroup>
 
   <ItemGroup>
