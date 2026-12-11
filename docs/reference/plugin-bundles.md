@@ -24,8 +24,10 @@ trust/
 
 - A bundle holds the plugin's own files, including private dependencies and any data or scripts it reads.
 - It must **not** hold the assemblies the host shares with plugins: `HardwareManifestPlugin.dll`, `Google.Protobuf.dll`
-  and `PlatformCertificate.Proto.dll`. Reference the contract with `<Private>false</Private>` and
-  `<ExcludeAssets>runtime</ExcludeAssets>`. The loader takes these assemblies from the host in any case.
+  and `PlatformCertificate.Proto.dll`. The `PluginBundle` target leaves them out, and the loader takes them from the host
+  in any case. Reference the contract as an ordinary package (`paccor.HardwareManifestPlugin`), without
+  `<ExcludeAssets>runtime</ExcludeAssets>`: that setting drops the contract from the plugin's `.deps.json`, and with it
+  from the SBOM.
 - `paccor_scripts` is an ordinary bundle with more files; the loader treats it like any other.
 
 ## The SBOM

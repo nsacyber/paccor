@@ -8,7 +8,7 @@
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.paccor_scripts</PackageId>
     <Description>Hardware manifest plugin that runs paccor's component gathering shell scripts on Windows and Linux.</Description>
-    <PackageVersion>2.8.0</PackageVersion>
+    <PackageVersion>2.8.5</PackageVersion>
     <PackageTags>paccor;platform;certificate;hardware;manifest;scripts;component;class;registry;evidence;collection</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
@@ -47,12 +47,7 @@
   </Target>
 
   <ItemGroup>
-    <!-- Initialize/IPluginContext come from this repository's contract. The host provides the contract at run time,
-         so it is not copied into the plugin bundle. Packing turns this into a dependency on paccor.HardwareManifestPlugin. -->
-    <ProjectReference Include="..\..\HardwareManifestPlugin\HardwareManifestPlugin\HardwareManifestPlugin.csproj">
-      <Private>false</Private>
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </ProjectReference>
+    <PackageReference Include="paccor.HardwareManifestPlugin" Version="2.3.0" />
   </ItemGroup>
 
   <ItemGroup>
