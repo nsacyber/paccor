@@ -1,10 +1,5 @@
 name: Release Plugin Bundles
 
-# Builds each first-party hardware manifest plugin bundle, signs its SBOM with paccor's release key, checks it with the
-# same verification the plugin manager runs, and packs the NuGet package that carries the signed bundle. The supporting
-# libraries a plugin package depends on (its project references, which pack turns into NuGet dependencies) are packed
-# from the same build. The plugin interface and manager are released by release-libraries.yml.
-
 on:
   workflow_dispatch:
     inputs:
@@ -126,6 +121,20 @@ jobs:
             dotnet pack "$project" -c Release --no-build -o "$OUT_DIR"
           done
           sha256sum "$OUT_DIR"/*.nupkg
+      - name: Verify the bundles in the packages
+        run: |
+          # Consumers get the bundle inside the package, not the one verified above: extract it and verify it again.
+          for nupkg in "$OUT_DIR"/*.nupkg; do
+            unzip -l "$nupkg" 'content/plugin/*' > /dev/null || continue
+            extracted="$RUNNER_TEMP/packaged/$(basename "$nupkg" .nupkg)"
+            rm -rf "$extracted"
+            mkdir -p "$extracted"
+            unzip -q "$nupkg" 'content/plugin/*' -d "$extracted"
+            for bundle in "$extracted"/content/plugin/*/; do
+              dotnet run --project dotnet/Sbom/PluginSbom/PluginSbom.csproj -c Release -- \
+                verify --bundle "${bundle%/}" --trust "$RUNNER_TEMP/trust" --key-expiry enforced
+            done
+          done
       - name: Distribution SBOMs
         env:
           SBOM_DIR: ${{ env.OUT_DIR }}

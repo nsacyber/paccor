@@ -94,7 +94,7 @@
 
     <ItemGroup Condition="'$(_PluginBundleExists)' == 'true'">
       <_PluginBundlePackFiles Include="$(PluginBundleDir)**/*" />
-      <None Include="@(_PluginBundlePackFiles)" Pack="true" PackagePath="content/plugin/$(PluginBundleName)/%(RecursiveDir)" />
+      <None Include="@(_PluginBundlePackFiles)" Pack="true" PackagePath="content/plugin/$(PluginBundleName)/" />
       <None Include="$(MSBuildThisFileDirectory)PluginBundleConsumer.targets" Pack="true" PackagePath="build/$(PackageId).targets" />
     </ItemGroup>
   </Target>
