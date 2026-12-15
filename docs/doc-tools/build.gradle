@@ -21,4 +21,5 @@ dependencies {
     implementation libs.jsonschema.jackson
     implementation libs.jsonschema.jakarta.validation
     implementation libs.picocli
+    runtimeOnly libs.slf4j.nop // the schema generator logs through SLF4J; nothing it logs is needed
 }

@@ -31,6 +31,9 @@ dependencies {
 
 test {
     useJUnitPlatform()
+    // Mockito's inline mock maker adds itself to the bootstrap class path, so the JVM cannot use its shared class archive
+    // and warns once per test JVM. The tests gain nothing from the archive.
+    jvmArgs "-Xshare:off"
 }
 
 startScripts.enabled = false

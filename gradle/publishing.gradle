@@ -58,7 +58,7 @@ publishing {
 }
 
 signing {
-    required { gradle.taskGraph.allTasks.any { it.name.startsWith('publish') || it.name.startsWith('sign') } }
+    required = { gradle.taskGraph.allTasks.any { it.name.startsWith('publish') || it.name.startsWith('sign') } }
     sign publishing.publications.mavenJava
 }
 

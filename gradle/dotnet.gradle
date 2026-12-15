@@ -3,7 +3,7 @@ import org.gradle.internal.os.OperatingSystem
 def dotnetUnavailableMessage = "The .NET SDK is required to build paccor distribution packages."
 def dotnetPublishFailedMessage = ".NET publish did not complete successfully."
 
-project.ext.dotnetStageFailure = null
+def dotnetStage = [failure: null]
 
 def dotnetAvailableValue = null
 def dotnetExecutableValue = null
@@ -78,13 +78,15 @@ def configureDotnetPublish = { Exec task, String tool, String runtime ->
             .withPropertyName("publishedTool")
 }
 
-// dotnetPublish{Linux|Win}
+def dotnetQuietArgs = ["--nologo", "-v", "q", "-clp:NoSummary", "-p:GeneratePackageOnBuild=false"]
+
 tools.each { tool ->
     tasks.register("dotnetPublishLinux${tool}", Exec) {
         args "publish",
                 dotnetProject(tool),
                 "-c", dotnetConfig,
-                "-r", dotnetRuntimeLinux
+                "-r", dotnetRuntimeLinux,
+                *dotnetQuietArgs
         configureDotnetPublish(delegate, tool, dotnetRuntimeLinux)
     }
 
@@ -92,7 +94,8 @@ tools.each { tool ->
         args "publish",
                 dotnetProject(tool),
                 "-c", dotnetConfig,
-                "-r", dotnetRuntimeWin
+                "-r", dotnetRuntimeWin,
+                *dotnetQuietArgs
         configureDotnetPublish(delegate, tool, dotnetRuntimeWin)
     }
 }
@@ -107,7 +110,8 @@ tasks.register("buildDistSbomTool", Exec) {
     doFirst {
         executable = dotnetExecutable()
     }
-    args "build", distSbomProject, "-c", dotnetConfig, "--nologo", "-v", "q"
+    // dotnet msbuild, not dotnet build: dotnet build prints a success summary whatever the console logger is told.
+    args "msbuild", distSbomProject, "-restore", "-p:Configuration=${dotnetConfig}", "-nologo", "-v:q", "-clp:NoSummary"
 }
 
 tools.each { tool ->
@@ -171,7 +175,7 @@ tasks.register("stageDotnet") {
         }
 
         if (!dotnetAvailable()) {
-            project.ext.dotnetStageFailure = dotnetUnavailableMessage
+            dotnetStage.failure = dotnetUnavailableMessage
             logger.lifecycle("Skipping .NET staging: ${dotnetUnavailableMessage}")
             return
         }
@@ -185,7 +189,7 @@ tasks.register("stageDotnet") {
             def failedTaskNames = failedPublishTasks.collect { task ->
                 "${task.path} (exit ${task.executionResult.get().exitValue})"
             }.join(", ")
-            project.ext.dotnetStageFailure = "${dotnetPublishFailedMessage} Failed task(s): ${failedTaskNames}."
+            dotnetStage.failure = "${dotnetPublishFailedMessage} Failed task(s): ${failedTaskNames}."
             logger.lifecycle("Skipping .NET staging: ${dotnetPublishFailedMessage}")
             return
         }
@@ -239,13 +243,13 @@ tasks.register("stageDotnet") {
         }
 
         if (!missingOutputs.isEmpty()) {
-            project.ext.dotnetStageFailure = "dotnet publish completed, but expected published tools were not found: " +
+            dotnetStage.failure = "dotnet publish completed, but expected published tools were not found: " +
                     missingOutputs.collect { it.path }.join(", ")
-            logger.lifecycle("Incomplete .NET staging: ${project.ext.dotnetStageFailure}")
+            logger.lifecycle("Incomplete .NET staging: ${dotnetStage.failure}")
             return
         }
 
-        project.ext.dotnetStageFailure = null
+        dotnetStage.failure = null
     }
 }
 
@@ -253,8 +257,8 @@ tasks.register("requireDotnetArtifacts") {
     dependsOn "stageDotnet"
 
     doLast {
-        if (project.ext.dotnetStageFailure != null) {
-            throw new GradleException("${project.ext.dotnetStageFailure}")
+        if (dotnetStage.failure != null) {
+            throw new GradleException("${dotnetStage.failure}")
         }
     }
 }

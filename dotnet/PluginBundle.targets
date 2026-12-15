@@ -30,6 +30,7 @@
     <PluginBundleVersion Condition="'$(PluginBundleVersion)' == ''">$(PackageVersion)</PluginBundleVersion>
     <AllowUnsignedPluginBundle Condition="'$(AllowUnsignedPluginBundle)' == ''">false</AllowUnsignedPluginBundle>
     <ReplaceSignedPluginBundle Condition="'$(ReplaceSignedPluginBundle)' == ''">false</ReplaceSignedPluginBundle>
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
