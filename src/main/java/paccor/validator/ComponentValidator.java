@@ -26,7 +26,7 @@ public final class ComponentValidator {
     private ComponentValidator() {}
 
     /**
-     * Compare the expected and actual components.
+     * Compare the expected and actual components: every component on either side must pair.
      * @param expected Expected components (hardware manifest).
      * @param actual Actual components (certificate, after delta materialization).
      * @param matcher Component matcher.
@@ -34,15 +34,34 @@ public final class ComponentValidator {
      *         the trait categories that differ
      */
     public static ComponentValidationReport compareComponents(List<TraitMap> expected, List<TraitMap> actual, ComponentMatcher matcher) {
+        return compareComponents(expected, actual, matcher, false);
+    }
+
+    /**
+     * Compare the expected and actual components.
+     * @param expected Expected components (hardware manifest).
+     * @param actual Actual components (certificate, after delta materialization).
+     * @param matcher Component matcher.
+     * @param allowUncertifiedComponents accept reported components the certificate does not list
+     * @return ComponentValidationReport with the unpaired components and, for those describing the same part,
+     *         the trait categories that differ
+     */
+    public static ComponentValidationReport compareComponents(List<TraitMap> expected, List<TraitMap> actual, ComponentMatcher matcher,
+                                                              boolean allowUncertifiedComponents) {
         List<TraitMap> exp = Optional.ofNullable(expected).orElse(List.of());
         List<TraitMap> act = Optional.ofNullable(actual).orElse(List.of());
         List<String> issues = new ArrayList<>();
-        if (exp.size() != act.size()) {
+        if (!allowUncertifiedComponents && exp.size() != act.size()) {
             issues.add("Expected " + exp.size() + " component(s) but certificate materialized to " + act.size() + ".");
         }
         ComponentMatcher.MatchResult result = matcher.match(exp, act);
-        result.unmatchedExpected().forEach(component ->
-                issues.add("Component not found in certificate: " + summarize(component)));
+        if (allowUncertifiedComponents) {
+            result.unmatchedExpected().forEach(component ->
+                    log.info("Component not found in certificate (allowed): " + summarize(component)));
+        } else {
+            result.unmatchedExpected().forEach(component ->
+                    issues.add("Component not found in certificate: " + summarize(component)));
+        }
         result.unmatchedActual().forEach(component ->
                 issues.add("Certificate component not found on platform: " + summarize(component)));
         List<ComponentDifference> differences = matcher.differences(result);

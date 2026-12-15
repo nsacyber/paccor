@@ -46,8 +46,7 @@ public class ValidateCmdTest {
         ComponentMatcher m4 = ValidateCmd.resolveMatcher("STRICT");
         Assertions.assertSame(ComponentMatcher.RAW, m4);
 
-        ComponentMatcher m5 = ValidateCmd.resolveMatcher("not_a_real_policy");
-        Assertions.assertSame(ComponentMatcher.NORMALIZED, m5);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ValidateCmd.resolveMatcher("not_a_real_policy"));
 
         ComponentMatcher m6 = ValidateCmd.resolveMatcher();
         Assertions.assertSame(ComponentMatcher.NORMALIZED, m6);

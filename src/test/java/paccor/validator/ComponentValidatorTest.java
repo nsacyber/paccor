@@ -16,8 +16,6 @@ import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.UTF8StringTrait;
 import paccor.tcg.credential.ComponentIdentifierV2;
-import paccor.validator.ComponentMatcher;
-import paccor.validator.ComponentValidator;
 
 public class ComponentValidatorTest {
     private static final File ATTRIBUTE_CERT =
@@ -49,6 +47,29 @@ public class ComponentValidatorTest {
 
         // normalized matching treats Unknown == ""
         Assertions.assertTrue(ComponentValidator.compareComponents(expectedTraits, rawFailTraits, ComponentMatcher.NORMALIZED).ok());
+    }
+
+    @Test
+    void allowUncertifiedComponentsAcceptsOnlyExtraReportedComponents() {
+        List<TraitMap> certified = PlatformConfigurationNormalizer.componentsForValidation(
+                PlatformConfigurationV2.builder().componentIdentifier(mkV2("Acme", "Board")).build());
+        List<TraitMap> reported = PlatformConfigurationNormalizer.componentsForValidation(PlatformConfigurationV2.builder()
+                .componentIdentifier(mkV2("Acme", "Board"))
+                .componentIdentifier(mkV2("Acme", "Drive"))
+                .build());
+
+        ComponentValidationReport strict = ComponentValidator.compareComponents(reported, certified, ComponentMatcher.NORMALIZED);
+        Assertions.assertFalse(strict.ok());
+        Assertions.assertTrue(strict.issues().stream().anyMatch(issue -> issue.startsWith("Component not found in certificate")));
+
+        ComponentValidationReport allowed = ComponentValidator.compareComponents(reported, certified, ComponentMatcher.NORMALIZED, true);
+        Assertions.assertTrue(allowed.ok(), allowed.detail());
+        Assertions.assertEquals(1, allowed.match().unmatchedExpected().size(), "the extra component stays unpaired in the match");
+
+        ComponentValidationReport missing = ComponentValidator.compareComponents(certified.subList(0, 0), certified,
+                ComponentMatcher.NORMALIZED, true);
+        Assertions.assertFalse(missing.ok());
+        Assertions.assertTrue(missing.issues().stream().anyMatch(issue -> issue.startsWith("Certificate component not found on platform")));
     }
 
     @Test

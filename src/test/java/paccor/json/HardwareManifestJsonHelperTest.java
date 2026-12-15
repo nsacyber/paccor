@@ -1,16 +1,17 @@
 package paccor.json;
 
 import paccor.cert.CertSpecVersion;
+import paccor.cli.TestSupport;
 import paccor.cert.SubjectAlternativeNameHelper;
 import paccor.exception.JsonException;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
-import paccor.json.HardwareManifestJsonHelper;
-import paccor.json.ObjectMapperFactory;
-import paccor.json.SubjectAlternativeNameJson;
+import java.util.Map;
+import java.util.stream.IntStream;
 import paccor.json.schema.ComponentSchema;
 import org.bouncycastle.asn1.ASN1Boolean;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
@@ -37,14 +38,78 @@ import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.UTF8StringTrait;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
-public class HardwareManifestJsonHelperTest {
+public class HardwareManifestJsonHelperTest extends TestSupport {
     private static final String COMP_JSON_1 = "src/test/resources/tutorials/v2/components.json";
     private static final String COMP_JSON_1_WITH_TRAITS = "src/test/resources/tutorials/v2/componentswithtraits.json";
     private static final String BARE_BONES_COMPONENTS_JSON =
             "src/test/resources/bare-bones-config/base-bare-bones-componentlist.json";
     private static final String ADVANCED_V3_COMPONENTS_JSON =
             "src/test/resources/sample_testgen1/localhost-componentlistv3adv.json";
+    private static final String LEGACY_COMPONENTS_JSON = "src/test/resources/sample_testgen1/localhost-componentlist.json";
+
+    /**
+     * A component that cannot be read fails the whole manifest, naming the component and the reason: it is never left
+     * out of the platform configuration a certificate states.
+     * @throws IOException if the sample cannot be read
+     */
+    @Test
+    public void unreadableComponentFailsTheManifest() throws IOException {
+        ObjectNode manifest = (ObjectNode) ObjectMapperFactory.get().readTree(new File(LEGACY_COMPONENTS_JSON));
+        ArrayNode components = (ArrayNode) manifest.get("COMPONENTS");
+        int index = IntStream.range(0, components.size())
+                .filter(i -> components.get(i).has("ADDRESSES"))
+                .findFirst()
+                .orElseThrow();
+        ((ObjectNode) components.get(index)).putArray("ADDRESSES").addObject().put("ETHERNETMAC", "CC48:3A:4B:EB:00:ZZ");
+
+        IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> HardwareManifestJsonHelper.fromJson(manifest.toString()));
+
+        Assertions.assertTrue(e.getMessage().startsWith("Component " + (index + 1) + " "), e.getMessage());
+        Assertions.assertTrue(e.getMessage().contains("Not a valid MAC address"), e.getMessage());
+    }
+
+    /**
+     * Each other form of unreadable entry fails too: a legacy component without a class, a trait component with no
+     * traits, legacy fields that cannot be read beside traits, and a property that cannot be read.
+     * @throws IOException if the trait sample cannot be read
+     */
+    @Test
+    public void otherUnreadableEntriesFailTheManifest() throws IOException {
+        JsonNode classTrait = ObjectMapperFactory.get().readTree(new File(ADVANCED_V3_COMPONENTS_JSON)).get("COMPONENTS").get(0).get(0);
+        String badLegacyBesideTraits = "{\"traits\": [" + classTrait + "], \"COMPONENTCLASS\": {\"COMPONENTCLASSREGISTRY\": "
+                + "\"2.23.133.18.3.4\", \"COMPONENTCLASSVALUE\": \"00020000\"}, \"MANUFACTURER\": \"m\", \"MODEL\": \"x\", "
+                + "\"ADDRESSES\": [{\"ETHERNETMAC\": \"not a mac\"}]}";
+        Map<String, String> expectedMessages = Map.of(
+                "{\"COMPONENTS\": [{\"MANUFACTURER\": \"m\", \"MODEL\": \"x\"}]}", "componentClass",
+                "{\"COMPONENTS\": [[]]}", "has no traits",
+                "{\"COMPONENTS\": [" + badLegacyBesideTraits + "]}", "legacy fields",
+                "{\"COMPONENTS\": [[" + classTrait + "]], \"PROPERTIES\": [{\"NAME\": \"n\", \"VALUE\": \"v\"}]}", "Property 1");
+
+        expectedMessages.forEach((json, expected) -> {
+            IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> HardwareManifestJsonHelper.fromJson(json), json);
+            Assertions.assertTrue(e.getMessage().contains(expected), e.getMessage());
+        });
+    }
+
+    /**
+     * A components file that is not JSON is an error, not a manifest without components.
+     * @throws IOException if the file cannot be written
+     */
+    @Test
+    public void componentsFileThatIsNotJsonFails() throws IOException {
+        File notJson = tempFile("components-", ".json");
+        Files.writeString(notJson.toPath(), "{\"COMPONENTS\": [");
+
+        IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
+                () -> HardwareManifestJsonHelper.readComponents(notJson));
+
+        Assertions.assertTrue(e.getMessage().startsWith("Could not read components JSON"), e.getMessage());
+    }
 
     @Test
     public void testRead() throws JsonException {

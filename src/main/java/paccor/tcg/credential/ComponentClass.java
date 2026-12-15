@@ -92,13 +92,14 @@ public class ComponentClass extends ASN1Object {
     }
 
     /**
-     * Create a new object. Resize the value to fit the required octet length.
+     * Create a new object. A value shorter than the required octet length gets leading zero octets.
      * @param componentClassRegistry OID
      * @param componentClassValue octets
+     * @throws IllegalArgumentException if the value has a non-zero octet beyond the required length
      */
     public ComponentClass(@NonNull ASN1ObjectIdentifier componentClassRegistry, @NonNull ASN1OctetString componentClassValue) {
         this.componentClassRegistry = componentClassRegistry;
-        this.componentClassValue = ASN1Utils.resizeOctets(VALUE_SIZE, componentClassValue); // should affect builder as well
+        this.componentClassValue = ASN1Utils.resizeOctetsWithoutLoss(VALUE_SIZE, componentClassValue);
     }
 
     /**

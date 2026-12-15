@@ -6,9 +6,9 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import java.io.File;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.Builder;
 import lombok.extern.jackson.Jacksonized;
 import paccor.json.schema.HardwareManifestSchema;
@@ -16,10 +16,12 @@ import paccor.normalization.ComponentIdentifierV2Converter;
 import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.tcg.credential.PlatformConfiguration;
 import paccor.tcg.credential.ComponentIdentifierV2;
+import paccor.tcg.credential.Definitions;
 import paccor.tcg.credential.PlatformConfigurationV2;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.PlatformPropertiesV2;
 import paccor.tcg.credential.TraitMap;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -91,22 +93,16 @@ public record HardwareManifestJsonHelper(
     /**
      * Reads components from a JSON file.
      * @param componentsJson file to read
-     * @return HardwareManifestJsonHelper with populated data
+     * @return HardwareManifestJsonHelper with populated data; null for null
+     * @throws IllegalArgumentException if the file is not JSON, or a component or property in it cannot be read
      */
     public static HardwareManifestJsonHelper readComponents(File componentsJson) {
         if (componentsJson == null) return null;
-
-        PlatformConfiguration pcV1 = ObjectMapperFactory.fromJsonSafe(componentsJson, PlatformConfiguration.class);
-        PlatformConfigurationV2 pcV2 = ObjectMapperFactory.fromJsonSafe(componentsJson, PlatformConfigurationV2.class);
-        PlatformConfigurationV3 pcV3 = resolvePcv3(componentsJson, pcV1, pcV2);
-        TraitMap traits = SubjectAlternativeNameJson.readPlatformTraits(componentsJson);
-
-        return HardwareManifestJsonHelper.builder()
-                .pcV1(pcV1)
-                .pcV2(pcV2)
-                .pcV3(pcV3)
-                .platformTraits(traits == null || traits.isEmpty() ? null : traits)
-                .build();
+        try {
+            return fromJsonNode(ObjectMapperFactory.get().readTree(componentsJson));
+        } catch (JacksonException e) {
+            throw new IllegalArgumentException("Could not read components JSON " + componentsJson + ": " + e.getOriginalMessage(), e);
+        }
     }
 
     private static PlatformConfigurationV3 buildPcv3FromNode(JsonNode root) {
@@ -125,27 +121,17 @@ public record HardwareManifestJsonHelper(
     }
 
     /**
-     * Given multiple options, choose V3 over V2 over V1.
-     * @param jsonString JSON string
-     * @param node JSON node
-     * @param pcV1 platform configuration v1
-     * @param pcV2 platform configuration v2
-     * @return platform configuration v3
+     * Resolves the platform configuration V3 from a JSON node, falling back to V1/V2 canonicalization.
+     * @param jsonString the JSON text
+     * @param node the parsed JSON node
+     * @param pcV1 the V1 configuration, possibly null
+     * @param pcV2 the V2 configuration, possibly null
+     * @return the V3 configuration, or null if no configuration could be resolved
      */
     private static PlatformConfigurationV3 resolvePcv3(String jsonString, JsonNode node, PlatformConfiguration pcV1, PlatformConfigurationV2 pcV2) {
         PlatformConfigurationV3 pcV3 = buildPcv3FromNode(node);
         if (pcV3 == null) {
             pcV3 = ObjectMapperFactory.fromJsonSafe(jsonString, PlatformConfigurationV3.class);
-        }
-        return pcV3 != null ? pcV3 : canonicalize(pcV1, pcV2);
-    }
-
-    private static PlatformConfigurationV3 resolvePcv3(File componentsJson, PlatformConfiguration pcV1, PlatformConfigurationV2 pcV2) {
-        PlatformConfigurationV3 pcV3 = readJsonNode(componentsJson)
-                .map(HardwareManifestJsonHelper::buildPcv3FromNode)
-                .orElse(null);
-        if (pcV3 == null) {
-            pcV3 = ObjectMapperFactory.fromJsonSafe(componentsJson, PlatformConfigurationV3.class);
         }
         return pcV3 != null ? pcV3 : canonicalize(pcV1, pcV2);
     }
@@ -160,44 +146,78 @@ public record HardwareManifestJsonHelper(
         return null;
     }
 
-    private static Optional<JsonNode> readJsonNode(File componentsJson) {
-        try {
-            return Optional.ofNullable(ObjectMapperFactory.get().readTree(componentsJson));
-        } catch (Exception ignored) {
-            return Optional.empty();
-        }
-    }
-
     private static List<TraitMap> readPlatformComponents(JsonNode comps) {
-        return asNodeList(comps).stream()
-                .map(HardwareManifestJsonHelper::readTraitMap)
-                .filter(tm -> tm != null && !tm.isEmpty())
-                .collect(Collectors.toList());
+        List<JsonNode> nodes = asNodeList(comps);
+        return IntStream.range(0, nodes.size())
+                .mapToObj(index -> readComponent(nodes.get(index), "Component " + (index + 1) + " in " + HardwareManifestSchema.COMPONENTS))
+                .toList();
     }
 
-    private static TraitMap readTraitMap(JsonNode node) {
-        TraitMap tm = ObjectMapperFactory.fromJsonNodeSafe(node, TraitMap.class);
-        if (tm != null && !tm.isEmpty()) {
-            return tm;
+    /**
+     * Reads a component in the trait form, or in the legacy form as a ComponentIdentifierV2. A component is never left
+     * out: one that is in neither form fails the whole manifest, so a certificate cannot leave it out of the platform.
+     * @param node the component
+     * @param label names the component in the error
+     * @return the component's traits
+     * @throws IllegalArgumentException if the component cannot be read
+     */
+    private static TraitMap readComponent(JsonNode node, String label) {
+        if (isTraitForm(node)) {
+            return Optional.ofNullable(read(node, TraitMap.class, label))
+                    .filter(traits -> !traits.isEmpty())
+                    .orElseThrow(() -> new IllegalArgumentException(label + " has no traits."));
         }
+        // The legacy fields become a ComponentIdentifierV11 trait
+        return Optional.ofNullable(ObjectMapperFactory.fromJsonNodeSafe(node, TraitMap.class))
+                .filter(traits -> !traits.isEmpty())
+                .orElseGet(() -> ComponentIdentifierV2Converter.toTraitMap(read(node, ComponentIdentifierV2.class, label)));
+    }
 
-        ComponentIdentifierV2 v2 = ObjectMapperFactory.fromJsonNodeSafe(node, ComponentIdentifierV2.class);
-        return v2 != null ? ComponentIdentifierV2Converter.toTraitMap(v2) : null;
+    private static boolean isTraitForm(JsonNode node) {
+        return node.isArray() || JsonUtils.get(node, false, "traits").isPresent();
     }
 
     private static List<PlatformPropertiesV2> readPlatformProperties(JsonNode props) {
-        return asNodeList(props).stream()
-                .map(p -> ObjectMapperFactory.fromJsonNodeSafe(p, PlatformPropertiesV2.class))
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
+        List<JsonNode> nodes = asNodeList(props);
+        return IntStream.range(0, nodes.size())
+                .mapToObj(index -> read(nodes.get(index), PlatformPropertiesV2.class,
+                        "Property " + (index + 1) + " in " + HardwareManifestSchema.PROPERTIES))
+                .toList();
     }
 
+    private static <T> T read(JsonNode node, Class<T> type, String label) {
+        try {
+            return Optional.ofNullable(ObjectMapperFactory.fromJsonNode(node, type))
+                    .orElseThrow(() -> new IllegalArgumentException("it is empty"));
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException(label + " could not be read: " + rootMessage(e), e);
+        }
+    }
+
+    private static String rootMessage(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return Optional.ofNullable(root.getMessage()).orElse(root.getClass().getSimpleName());
+    }
+
+    /**
+     * The entries of a list, at most {@link Definitions#MAX_COLLECTION_ELEMENTS} of them, the most paccor reads from a
+     * certificate: a manifest compared with a certificate is held to the same bound.
+     * @throws IllegalArgumentException if there are more
+     */
     private static List<JsonNode> asNodeList(JsonNode node) {
-        return Optional.ofNullable(node)
+        List<JsonNode> nodes = Optional.ofNullable(node)
                 .filter(n -> !n.isNull())
                 .map(n -> n.isArray()
                         ? JsonUtils.asStream(n.spliterator()).collect(Collectors.toList())
                         : List.of(n))
                 .orElse(List.of());
+        if (nodes.size() > Definitions.MAX_COLLECTION_ELEMENTS) {
+            throw new IllegalArgumentException("The manifest lists " + nodes.size() + " entries where at most "
+                    + Definitions.MAX_COLLECTION_ELEMENTS + " are read.");
+        }
+        return nodes;
     }
 }

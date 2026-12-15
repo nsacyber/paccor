@@ -1,17 +1,29 @@
 package paccor.cli.pv;
 
 import java.text.ParseException;
-import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.Instant;
 import java.util.Date;
+import java.util.TimeZone;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 public class DateConverterTest {
     @Test
-    void parsesAValidDate() throws ParseException {
-        Date expected = Date.from(LocalDate.of(2025, 2, 28).atStartOfDay(ZoneId.systemDefault()).toInstant());
-        Assertions.assertEquals(expected, DateConverter.dateFromJson("20250228"));
+    void parsesAValidDateAsTheStartOfThatDayInUtc() throws ParseException {
+        Assertions.assertEquals(Date.from(Instant.parse("2025-02-28T00:00:00Z")), DateConverter.dateFromJson("20250228"));
+    }
+
+    @Test
+    void parsesTheSameInstantInEveryTimeZone() throws ParseException {
+        TimeZone original = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"));
+            Date east = DateConverter.dateFromJson("20250228");
+            TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Pago_Pago"));
+            Assertions.assertEquals(east, DateConverter.dateFromJson("20250228"));
+        } finally {
+            TimeZone.setDefault(original);
+        }
     }
 
     @Test

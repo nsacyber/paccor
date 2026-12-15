@@ -1,12 +1,18 @@
 package paccor.validator;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Comparator;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.Builder;
 import lombok.Singular;
@@ -43,6 +49,20 @@ public final class ComponentMatcher {
      * Compares trait values after normalization: synonyms, case and whitespace, and PCI IDs translated to names.
      */
     public static final ComponentMatcher NORMALIZED = new ComponentMatcher(ComponentCanonicalizer.NORMALIZED, ComponentReferenceCheck.REPORTED_MUST_MATCH);
+
+    /**
+     * The matcher with a name, ignoring case: NORMALIZED (also DEFAULT and PCI_AWARE) or RAW (also STRICT).
+     * @param name the name; null for NORMALIZED
+     * @return the matcher
+     * @throws IllegalArgumentException for any other name, so a mistyped name never picks a more lenient matcher
+     */
+    public static ComponentMatcher named(String name) {
+        return switch (Optional.ofNullable(name).orElse("NORMALIZED").trim().toUpperCase(Locale.ROOT)) {
+            case "NORMALIZED", "DEFAULT", "PCI_AWARE" -> NORMALIZED;
+            case "RAW", "STRICT" -> RAW;
+            default -> throw new IllegalArgumentException("Unknown component matcher " + name + "; use NORMALIZED or RAW.");
+        };
+    }
 
     private final ComponentCanonicalizer canonicalizer;
     private final ComponentReferenceCheck referenceCheck;
@@ -148,12 +168,19 @@ public final class ComponentMatcher {
      * @return The components left unpaired on either side.
      */
     public MatchResult match(List<TraitMap> expected, List<TraitMap> actual) {
-        List<CanonicalComponent> remaining = new ArrayList<>(canonicalize(actual));
+        List<CanonicalComponent> candidates = canonicalize(actual);
+        Map<Map<CanonicalTrait, Long>, List<Integer>> byHardware = IntStream.range(0, candidates.size()).boxed()
+                .collect(Collectors.groupingBy(index -> candidates.get(index).hardware()));
+        BitSet claimed = new BitSet(candidates.size());
         List<TraitMap> unmatchedExpected = canonicalize(expected).stream()
-                .filter(component -> !claim(component, remaining))
+                .filter(component -> !claim(component, candidates, byHardware.getOrDefault(component.hardware(), List.of()), claimed))
                 .map(CanonicalComponent::source)
                 .toList();
-        return new MatchResult(unmatchedExpected, remaining.stream().map(CanonicalComponent::source).toList());
+        List<TraitMap> unmatchedActual = IntStream.range(0, candidates.size())
+                .filter(index -> !claimed.get(index))
+                .mapToObj(index -> candidates.get(index).source())
+                .toList();
+        return new MatchResult(unmatchedExpected, unmatchedActual);
     }
 
     /**
@@ -201,16 +228,19 @@ public final class ComponentMatcher {
         List<CanonicalComponent> unpairedExpected = new ArrayList<>(canonicalize(result.unmatchedExpected()));
         List<CanonicalComponent> unpairedActual = new ArrayList<>(canonicalize(result.unmatchedActual()));
         List<ComponentDifference> pairs = new ArrayList<>();
-        PAIRING_KEYS.forEach(categories -> List.copyOf(unpairedExpected).forEach(expected ->
-                pairingKey(expected, categories)
-                        .flatMap(key -> unpairedActual.stream()
-                                .filter(actual -> pairingKey(actual, categories).filter(key::equals).isPresent())
-                                .findFirst())
-                        .ifPresent(actual -> {
-                            unpairedExpected.remove(expected);
-                            unpairedActual.remove(actual);
-                            pairs.add(difference(expected, actual));
-                        })));
+        PAIRING_KEYS.forEach(categories -> {
+            Map<Map<CanonicalTrait, Long>, Deque<CanonicalComponent>> byKey = new HashMap<>();
+            unpairedActual.forEach(actual -> pairingKey(actual, categories)
+                    .ifPresent(key -> byKey.computeIfAbsent(key, unused -> new ArrayDeque<>()).add(actual)));
+            List.copyOf(unpairedExpected).forEach(expected -> pairingKey(expected, categories)
+                    .map(byKey::get)
+                    .map(Deque::pollFirst)
+                    .ifPresent(actual -> {
+                        unpairedExpected.remove(expected);
+                        unpairedActual.remove(actual);
+                        pairs.add(difference(expected, actual));
+                    }));
+        });
         return List.copyOf(pairs);
     }
 
@@ -255,12 +285,13 @@ public final class ComponentMatcher {
                 .toList();
     }
 
-    private boolean claim(CanonicalComponent expected, List<CanonicalComponent> remaining) {
-        return remaining.stream()
-                .filter(candidate -> candidate.sameHardware(expected) && referenceCheck.accepts(expected, candidate))
-                .findFirst()
-                .map(remaining::remove)
-                .orElse(false);
+    private boolean claim(CanonicalComponent expected, List<CanonicalComponent> candidates, List<Integer> sameHardware,
+                          BitSet claimed) {
+        Optional<Integer> pick = sameHardware.stream()
+                .filter(index -> !claimed.get(index) && referenceCheck.accepts(expected, candidates.get(index)))
+                .findFirst();
+        pick.ifPresent(claimed::set);
+        return pick.isPresent();
     }
 
     private List<CanonicalComponent> canonicalize(List<TraitMap> components) {

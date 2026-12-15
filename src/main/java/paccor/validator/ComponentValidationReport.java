@@ -6,7 +6,8 @@ import java.util.Optional;
 /**
  * Result of comparing reported components with certificate components.
  *
- * @param ok true if every component paired and the counts agree
+ * @param ok true if every component paired and the counts agree, or, when uncertified components are allowed, every
+ *           certificate component paired
  * @param issues readable problems, one per line of {@link #detail()}
  * @param match the components left unpaired on either side
  * @param differences unpaired components that describe the same part, with the trait categories that differ

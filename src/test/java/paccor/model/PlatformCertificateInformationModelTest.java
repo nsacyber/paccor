@@ -11,6 +11,7 @@ import paccor.json.HardwareManifestJsonHelper;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import paccor.json.TraitMapDeserializerTest;
+import paccor.tcg.credential.TBBSecurityAssertions;
 import paccor.tcg.credential.TCGObjectIdentifier;
 
 public class PlatformCertificateInformationModelTest {
@@ -19,6 +20,7 @@ public class PlatformCertificateInformationModelTest {
     private static final String COMP_JSON_V3_ADV = "src/test/resources/sample_testgen1/localhost-componentlistv3adv.json";
     private static final String TEST_PLATFORM_CERT = "src/test/resources/sample_testgen1/platform_cert.20250909102720.crt";
     private static final String TEST_PUBLIC_KEY_CERT = "src/test/resources/TestCA.cert.example.pem";
+    private static final String TEST_PC20_CERT = "src/test/resources/pc20/base_ac_tbb_v3.pem";
 
     @Test
     public void applyHardwareManifestV11UsesV3Projection() {
@@ -174,6 +176,20 @@ public class PlatformCertificateInformationModelTest {
         Assertions.assertNotNull(model.getSubject());
         Assertions.assertNotNull(model.getIssuer());
         Assertions.assertNull(model.getPlatformConfiguration());
+    }
+
+    @Test
+    void readsVersion2TbbSecurityAssertions() {
+        PlatformCertificate certificate = PlatformCertificate.load(new File(TEST_PC20_CERT));
+        Assertions.assertTrue(certificate.hasAttribute(TCGObjectIdentifier.tcgAtTbbSecurityAssertionsV3),
+                "the fixture states its TBB security assertions as version 2.0 traits");
+        Assertions.assertFalse(certificate.hasAttribute(TCGObjectIdentifier.tcgAtTbbSecurityAssertions));
+
+        TBBSecurityAssertions assertions = PlatformCertificateInformationModel.from(certificate).getTbbSecurityAssertions();
+
+        Assertions.assertNotNull(assertions);
+        Assertions.assertTrue(assertions.getVersion().isEmpty(), "version 2.0 assertions have no version");
+        Assertions.assertEquals(certificate.traitMap(TCGObjectIdentifier.tcgAtTbbSecurityAssertionsV3), assertions.toTraitMap());
     }
 
     private static int sizeOf(List<?> list) {

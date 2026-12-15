@@ -1,5 +1,6 @@
 package paccor.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Builder;
 import org.bouncycastle.asn1.x509.Holder;
 import org.bouncycastle.util.encoders.Base64;
@@ -8,11 +9,11 @@ import org.bouncycastle.util.encoders.Base64;
  * The holder of a platform certificate: the certificate it is bound to, identified by issuer and serial number
  * (baseCertificateID). That is the TPM's EK certificate, or for a delta platform certificate, the base platform
  * certificate.
- * @param holder the decoded Holder, if it was decoded
+ * @param holder the decoded Holder
  * @param holderDerB64 the Holder, Base64-encoded DER
  */
 @Builder
-public record HolderInfo(Holder holder, String holderDerB64) {
+public record HolderInfo(@JsonIgnore Holder holder, String holderDerB64) {
     /**
      * Decodes a holder from Base64-encoded DER.
      * @param b64 the encoding, possibly null

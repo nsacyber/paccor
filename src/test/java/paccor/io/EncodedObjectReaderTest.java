@@ -24,7 +24,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import paccor.cert.CertKind;
 import paccor.cert.PlatformCertificate;
+import paccor.cli.RootCmd;
 import paccor.cli.TestSupport;
+import paccor.diagnostics.CertificateDiagnostics;
 
 class EncodedObjectReaderTest extends TestSupport {
     private static final Path ATTRIBUTE_CERT = Path.of("src/test/resources/sample_testgen1/platform_cert.20250909102720.crt");
@@ -126,20 +128,29 @@ class EncodedObjectReaderTest extends TestSupport {
     }
 
     @Test
-    void onlyMislabeledPemIsWarnedAbout() throws Throwable {
+    void mislabeledPemIsWarnedAboutOnceWhenLoaded() throws Throwable {
         File pkcDer = writeFile("ca.der", EncodedObjectReader.certificate(CA_CERT.toFile()).orElseThrow().getEncoded());
-        String relabeledPem = Files.readString(ATTRIBUTE_CERT, StandardCharsets.US_ASCII)
-                .replace("ATTRIBUTE CERTIFICATE", "CERTIFICATE");
+        byte[] relabeledPem = Files.readString(ATTRIBUTE_CERT, StandardCharsets.US_ASCII)
+                .replace("ATTRIBUTE CERTIFICATE", "CERTIFICATE").getBytes(StandardCharsets.US_ASCII);
+        File relabeledFile = writeFile("relabeled.pem", relabeledPem);
 
         List<LogRecord> derWarnings = warningsWhile(() -> {
             Assertions.assertTrue(EncodedObjectReader.attributeCertificate(pkcDer).isEmpty());
             Assertions.assertEquals(1, EncodedObjectReader.read(pkcDer).size());
         });
-        List<LogRecord> pemWarnings = warningsWhile(() ->
-                EncodedObjectReader.read(relabeledPem.getBytes(StandardCharsets.US_ASCII)));
+        List<LogRecord> readWarnings = warningsWhile(() -> EncodedObjectReader.read(relabeledPem));
+        List<LogRecord> diagnosticWarnings = warningsWhile(() -> CertificateDiagnostics.inspect(relabeledPem));
+        List<LogRecord> loadWarnings = warningsWhile(() -> PlatformCertificate.load(relabeledPem));
+        List<LogRecord> viewWarnings = warningsWhile(() ->
+                RootCmd.commandLine().execute("view", "-X", relabeledFile.toString(), "--diagnose"));
 
         Assertions.assertEquals(List.of(), derWarnings.stream().map(LogRecord::getMessage).toList());
-        Assertions.assertEquals(1, pemWarnings.size());
+        Assertions.assertEquals(List.of(), readWarnings.stream().map(LogRecord::getMessage).toList(), "the block reports it");
+        Assertions.assertEquals(List.of(), diagnosticWarnings.stream().map(LogRecord::getMessage).toList(), "the diagnostics list it");
+        Assertions.assertEquals(1, loadWarnings.size());
+        Assertions.assertTrue(loadWarnings.getFirst().getMessage().contains("is labeled CERTIFICATE but contains an attribute certificate"),
+                loadWarnings.getFirst().getMessage());
+        Assertions.assertEquals(1, viewWarnings.size(), viewWarnings.stream().map(LogRecord::getMessage).toList().toString());
     }
 
     @Test
@@ -233,8 +244,11 @@ class EncodedObjectReaderTest extends TestSupport {
     /**
      * The warnings EncodedObjectReader logs while the action runs.
      */
+    /**
+     * The warnings paccor logs while the action runs.
+     */
     private static List<LogRecord> warningsWhile(Executable action) throws Throwable {
-        Logger logger = Logger.getLogger(EncodedObjectReader.class.getName());
+        Logger logger = Logger.getLogger("paccor");
         List<LogRecord> records = new ArrayList<>();
         Handler capture = new Handler() {
             @Override public void publish(LogRecord record) {

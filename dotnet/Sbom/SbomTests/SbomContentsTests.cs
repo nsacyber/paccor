@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using DirectorySbom;
+using Org.BouncyCastle.Bcpg;
+using Org.BouncyCastle.Bcpg.OpenPgp;
 using SbomTestSupport;
 
 namespace SbomTests {
@@ -381,6 +383,38 @@ namespace SbomTests {
 
             File.CreateSymbolicLink(Path.Combine(contents, "usr/bin/other"), "/tmp/elsewhere");
             Assert.That(ArtifactSbom.Verify(package, OpenPgpTrustStore.Load(trust), contents).Failures, Has.Some.Contains("symbolic links"));
+        }
+
+        /// <summary>The raw (unarmored) encoding of an armored detached signature.</summary>
+        private static byte[] RawSignature(byte[] armored) {
+            PgpSignatureList list = (PgpSignatureList)new PgpObjectFactory(PgpUtilities.GetDecoderStream(new MemoryStream(armored))).NextPgpObject();
+            return list[0].GetEncoded();
+        }
+
+        [Test]
+        public void CompressedOrOversizedSignatureFilesAreRefusedBeforeAnySignatureIsChecked() {
+            PgpTestKeys keys = PgpTestKeys.Create();
+            keys.WritePublicKey(Path.Combine(trust, "test.asc"));
+            OpenPgpTrustStore store = OpenPgpTrustStore.Load(trust);
+            byte[] data = Encoding.UTF8.GetBytes("sbom");
+            byte[] signature = RawSignature(keys.SignDetached(data));
+            Assert.That(store.Verify(data, signature, SbomPolicy.ENFORCED, DateTimeOffset.UtcNow).Valid, Is.True);
+
+            using MemoryStream compressedOutput = new();
+            PgpCompressedDataGenerator compressor = new(CompressionAlgorithmTag.Zip);
+            using (Stream compressed = compressor.Open(compressedOutput)) {
+                compressed.Write(signature);
+            }
+            byte[] manySignatures = [.. Enumerable.Repeat(signature, 17).SelectMany(bytes => bytes)];
+
+            Assert.Multiple(() => {
+                Assert.That(store.Verify(data, compressedOutput.ToArray(), SbomPolicy.ENFORCED, DateTimeOffset.UtcNow).Failures,
+                    Has.Some.Contains("compressed data"));
+                Assert.That(store.Verify(data, manySignatures, SbomPolicy.ENFORCED, DateTimeOffset.UtcNow).Failures,
+                    Has.Some.Contains("more than 16 signatures"));
+                Assert.That(store.Verify(data, new byte[64 * 1024 + 1], SbomPolicy.ENFORCED, DateTimeOffset.UtcNow).Failures,
+                    Has.Some.Contains("larger than"));
+            });
         }
 
         [Test]

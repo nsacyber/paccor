@@ -111,7 +111,8 @@ namespace HardwareManifestPluginManager {
         }
 
         /// <summary>A bundle that declares (or, unverified, provides) a requested name.</summary>
-        private sealed record Candidate(string Directory, DirectoryVerification? Verification, string EntryAssembly, string EntryType);
+        /// <param name="Sbom">The bundle's SBOM, verified or (under IGNORED) only parsed.</param>
+        private sealed record Candidate(string Directory, DirectoryVerification? Verification, DirectorySbomDocument Sbom, string EntryAssembly, string EntryType);
 
         /// <returns>False if the bundle has no usable SBOM, so its DLLs may be searched the legacy way (not under ENFORCED).</returns>
         private static bool InspectBundle(string bundle, PluginLoadOptions options, OpenPgpTrustStore trust, HashSet<string> requested,
@@ -161,7 +162,7 @@ namespace HardwareManifestPluginManager {
             if (!candidates.TryGetValue(name, out List<Candidate>? list)) {
                 candidates[name] = list = [];
             }
-            list.Add(new Candidate(bundle, verification, entryAssembly, entryType));
+            list.Add(new Candidate(bundle, verification, sbom, entryAssembly, entryType));
             return true;
         }
 
@@ -214,12 +215,13 @@ namespace HardwareManifestPluginManager {
                 }
                 plugin.Initialize(context);
 
-                DirectorySbomDocument? sbom = verification?.Sbom;
-                LoadedPlugin result = new(plugin, name, candidate.Directory, context.Verified, sbom?.ComponentVersion, sbom?.Supplier,
-                    verification?.Signature?.SignerFingerprint, sbom?.SerialNumber, verification?.SbomSha256,
+                DirectorySbomDocument sbom = candidate.Sbom;
+                LoadedPlugin result = new(plugin, name, candidate.Directory, context.Verified, sbom.ComponentVersion, sbom.Supplier,
+                    verification?.Signature?.SignerFingerprint, sbom.SerialNumber, verification?.SbomSha256,
                     context.DigestAlgorithm, context.FileDigests, bundleFindings);
                 loaded.Add(result);
-                Log.Information("Loaded hardware manifest plugin {Name} {Version} from {Directory}; verified: {Verified}, signer: {Signer}, SBOM {Serial} (SHA-256 {SbomSha256}).",
+                // Routine detail: the host decides what to show from the returned LoadedPlugin. Problems are warnings.
+                Log.Debug("Loaded hardware manifest plugin {Name} {Version} from {Directory}; verified: {Verified}, signer: {Signer}, SBOM {Serial} (SHA-256 {SbomSha256}).",
                     name, result.Version ?? "?", candidate.Directory, verified, result.SignerFingerprint ?? "none", result.SbomSerialNumber ?? "none", result.SbomSha256 ?? "none");
                 foreach (string finding in bundleFindings) {
                     Log.Warning("Plugin {Name} loaded although SBOM verification would reject it: {Finding}", name, finding);
@@ -275,7 +277,7 @@ namespace HardwareManifestPluginManager {
                     }
                     loaded.Add(new LoadedPlugin(plugin, plugin.Name, fullPath, false, null, null, null, null, null, "",
                         new Dictionary<string, string>(), options.Policy == SbomPolicy.INFORMATIONAL ? [finding] : []));
-                    Log.Information("Loaded hardware manifest plugin {Name} from {Dll} without SBOM verification.", plugin.Name, fullPath);
+                    Log.Debug("Loaded hardware manifest plugin {Name} from {Dll} without SBOM verification.", plugin.Name, fullPath);
                     break;
                 }
             }

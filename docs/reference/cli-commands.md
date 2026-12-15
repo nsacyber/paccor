@@ -34,6 +34,11 @@ Builds a JSON envelope that contains:
 - `--sig-alg` (earlier name `--sig-profile`) chooses the signature algorithm and `--hash-alg` its hash; see [Naming an algorithm](signing-algorithms.md#naming-an-algorithm). If you omit both, paccor infers the algorithm from `--issuer-cert`, or reuses the algorithm recorded in the envelope passed with `--in`. If neither is available, no signature algorithm is set and the TBS cannot be finalized.
 - Use [Signing Algorithms](signing-algorithms.md) to see the profile IDs and the other accepted forms.
 - `--accept-sig-alg`, `--accept-hash-alg` and `--algorithm-policy` (default `ENFORCED`) limit which algorithms `certgen` may choose; see [Accepted algorithm lists](signing-algorithms.md#accepted-algorithm-lists).
+- `--serial` is read as hexadecimal: `--serial 2001` gives serial number 0x2001 (8193).
+- `--not-before` and `--not-after` (`yyyyMMdd`) are the start of that day in UTC.
+- Every component and property in `--components-json` must be readable. One that is not, such as a component with a malformed MAC address, stops `certgen`. A file that is not JSON stops `certgen`. So does a list of more than 4096 components or properties.
+- A component class value or platform class must fit in its 4 octets. A shorter value gets leading zeros. A longer one is refused unless its extra leading octets are zero.
+- Boolean fields, such as `FIELDREPLACEABLE`, accept only `true` or `false`.
 
 What you see when you type `paccor certgen -h`:
 
@@ -86,7 +91,10 @@ Consumes an envelope and produces the signed certificate. You must choose exactl
 - `assemble` will stop if the signature and issuer certificate do not match.
 - Before signing, `assemble` checks the envelope and exits with a validation failure if the TBS data or the signature algorithm is missing, `sha256OfTbs` does not match the TBS data, the TBS data does not parse as the stated certificate type, or the algorithm inside the TBS differs from the envelope's.
 - The envelope's signature algorithm must be accepted (`--accept-sig-alg`, `--accept-hash-alg`, `--algorithm-policy`, default `ENFORCED`); see [Accepted algorithm lists](signing-algorithms.md#accepted-algorithm-lists).
-- Only when no signing mode is given does `assemble` write a stub (the certificate kind) instead of a credential.
+- An envelope must specify the kind of certificate (AC/PKC).
+- Only when no signing mode is given will `assemble` write a stub (the certificate kind) instead of a credential. 
+- `assemble` warns when the TBS serial number is not positive.
+- The envelope may be built over several `certgen` runs.
 
 What you see when you type `paccor assemble -h`:
 
@@ -310,9 +318,12 @@ Component matching pairs every hardware component with a certificate component. 
 
 Previous platform certificates must be signed by `--issuer-cert` or by a certificate given with `--trust-anchor`. `--trust-anchor` also accepts intermediate CA certificates. For example, when the base certificate comes from an OEM sub-CA and the delta from a different sub-CA, pass the OEM sub-CA certificate and the shared root with `--trust-anchor`.
 
-- Use `--component-matcher RAW` only when you specifically need strict raw comparison rather than normalized matching. The default normalized matcher ignores case and extra whitespace in manufacturer and model, and treats values such as `Unknown` and `N/A` as empty.
+- Use `--component-matcher RAW` only when you specifically need strict raw comparison rather than normalized matching. The default normalized matcher ignores case and extra whitespace in manufacturer and model, and treats values such as `Unknown` and `N/A` as empty. Any name other than `NORMALIZED` (or `DEFAULT`, `PCI_AWARE`) and `RAW` (or `STRICT`) is a usage error.
+- A components file with an entry that cannot be read fails component validation. The error message should identify the failing entry.
+- A `--crl` or `--trust-anchor` file that holds no CRL or certificate that paccor can read is a usage error. A glob that matches no file will fail.
 - Use `--ignore-trait-category` to leave a trait category out of component matching, as if it were absent on both sides. Give the TCG constant name, such as `tcgTrCatComponentRevision`, or its dotted OID. It is repeatable. Component class, manufacturer, and model cannot be ignored, because they identify a component.
 - Use `--ignore-pcie-vpd` when the collector cannot read PCIe Vital Product Data. The VPD segment of PCIe manufacturer (`VendorID:SubsysVendorID:VPD`), model (`DeviceID:SubsysID:VPD`), and serial (`Serial:VPD`) values is then left out of matching.
+- Use `--allow-uncertified-components` to accept components the platform reports that the certificate does not list, such as a drive added after manufacture. Every certificate component must still be found on the platform. The extra components are logged, not reported as issues.
 
 When components do not match, the warning lists each unmatched component. A reported component and a certificate component that share a class and either manufacturer and model, or serial number, are also shown side by side with the trait categories that differ:
 

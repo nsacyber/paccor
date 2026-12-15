@@ -65,39 +65,35 @@ public final class ObjectMapperFactory {
     }
 
     /**
-     * Reads JSON text. A plain mapper is tried when paccor's mapper fails.
+     * Reads JSON text with paccor's mapper.
      * @param <T> the type
      * @param json the text
      * @param type the type's class
      * @return the value
-     * @throws JsonException if neither mapper can read it
+     * @throws JsonException if it cannot be read
      */
     public static final <T> T fromJson(String json, Class<T> type) throws JsonException {
-        return withOrWithoutModule(om -> {
-            try {
-                return om.readValue(json, type);
-            } catch (JacksonException e) {
-                throw new JsonException(e);
-            }
-        });
+        try {
+            return get().readValue(json, type);
+        } catch (JacksonException e) {
+            throw new JsonException(e);
+        }
     }
 
     /**
-     * Reads a JSON file. A plain mapper is tried when paccor's mapper fails.
+     * Reads a JSON file with paccor's mapper.
      * @param <T> the type
      * @param jsonFile the file
      * @param type the type's class
      * @return the value
-     * @throws JsonException if neither mapper can read it
+     * @throws JsonException if it cannot be read
      */
     public static final <T> T fromJson(File jsonFile, Class<T> type) throws JsonException {
-        return withOrWithoutModule(om -> {
-                try {
-                    return om.readValue(jsonFile, type);
-                } catch (JacksonException e) {
-                    throw new JsonException(jsonFile.getAbsolutePath(), e);
-                }
-            });
+        try {
+            return get().readValue(jsonFile, type);
+        } catch (JacksonException e) {
+            throw new JsonException(jsonFile.getAbsolutePath(), e);
+        }
     }
 
     /**
@@ -132,35 +128,6 @@ public final class ObjectMapperFactory {
             // intentionally ignored
         }
         return result;
-    }
-
-    @FunctionalInterface
-    private interface MapperReader<T> {
-        T read(ObjectMapper mapper) throws JsonException;
-    }
-
-    private static <T> T withOrWithoutModule(MapperReader<T> read) throws JsonException {
-        T value;
-
-        try {
-            value = withModule(read);
-        } catch (JsonException exceptionWithModule) {
-            try {
-                value = withoutModule(read);
-            } catch (JsonException exceptionWithoutModule) {
-                exceptionWithModule.addSuppressed(exceptionWithoutModule);
-                throw exceptionWithModule;
-            }
-        }
-
-        return value;
-    }
-
-    private static <T> T withModule(MapperReader<T> read) throws JsonException {
-        return read.read(get());
-    }
-    private static <T> T withoutModule(MapperReader<T> read) throws JsonException {
-        return read.read(new ObjectMapper());
     }
 
     /**

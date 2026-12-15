@@ -15,6 +15,7 @@ import paccor.cert.PlatformCertificateHolders;
 import paccor.crypto.AlgorithmPreferences;
 import paccor.crypto.CertificateValidity;
 import paccor.tcg.credential.CertificateIdentifier;
+import paccor.tcg.credential.OidNames;
 import paccor.tcg.credential.CertificateIdentifierTrait;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.validator.PreviousCertificateLoader.ResolvedPrevious;
@@ -188,7 +189,7 @@ public final class PreviousPlatformCertificateValidator {
                 .map(previous -> acceptsValidity(previous.certificate(), evaluationClock, issues)
                         ? applyResolvedTrait(progress, trait, previous, issues) : ChainProgress.failure())
                 .orElseGet(() -> Optional.ofNullable(trait)
-                        .map(value -> missingTrait(value.getTraitValue(), issues))
+                        .map(value -> missingTrait(value, issues))
                         .orElse(progress));
     }
 
@@ -197,34 +198,43 @@ public final class PreviousPlatformCertificateValidator {
         Optional<CertType> declared = ComponentValidator.certTypeOf(trait);
         if (declared.isEmpty()) {
             issues.warn("Previous platform certificate entry has an unrecognized category "
-                    + trait.getTraitCategory() + ": " + trait.getTraitValue());
+                    + OidNames.describe(trait.getTraitCategory()) + ": " + describe(trait));
             return ChainProgress.failure();
         }
         CertType actual = previous.certificate().getCertType();
         if (actual != null && actual != declared.get()) {
             issues.warn("Previous platform certificate is listed as " + declared.get()
-                    + " but its credential type is " + actual + ": " + trait.getTraitValue());
+                    + " but its credential type is " + actual + ": " + describe(trait));
             return ChainProgress.failure();
         }
         if (declared.get() != CertType.DELTA) {
+            if (progress.anchor() != null) {
+                issues.warn("Previous platform certificates list a " + declared.get()
+                        + " certificate after the chain's starting certificate: " + describe(trait));
+                return ChainProgress.failure();
+            }
             return ChainProgress.success(previous.configuration(), previous.certificate());
         }
         if (progress.configuration() == null || progress.anchor() == null
                 || !PlatformCertificateHolders.holderConsistent(previous.certificate(), progress.anchor())) {
             issues.warn("Previous delta certificate does not identify the certificate it is applied on top of: "
-                    + trait.getTraitValue());
+                    + describe(trait));
             return ChainProgress.failure();
         }
         return ComponentValidator.materializeComponents(progress.configuration(), List.of(previous.configuration()), componentMatcher())
                 .map(configuration -> ChainProgress.success(configuration, progress.anchor()))
                 .orElseGet(() -> {
-                    issues.warn("Previous delta certificate could not be applied: " + trait.getTraitValue());
+                    issues.warn("Previous delta certificate could not be applied: " + describe(trait));
                     return ChainProgress.failure();
                 });
     }
 
-    private ChainProgress missingTrait(CertificateIdentifier identifier, IssueLog issues) {
-        issues.warn("Missing previous platform certificate: " + identifier);
+    private static String describe(CertificateIdentifierTrait trait) {
+        return Optional.ofNullable(trait.getTraitValue()).map(CertificateIdentifier::describe).orElse("no identifier");
+    }
+
+    private ChainProgress missingTrait(CertificateIdentifierTrait trait, IssueLog issues) {
+        issues.warn("Missing previous platform certificate: " + describe(trait));
         return ChainProgress.failure();
     }
 

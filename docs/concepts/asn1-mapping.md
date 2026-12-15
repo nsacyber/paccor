@@ -22,6 +22,12 @@ For example, the [Component Fields reference](../reference/_generated/fields/com
 
 The leaf types matter because many fields are wrappers around ASN.1 primitives rather than plain strings. An OID may arrive as a simple dotted string or an object. A bit string may arrive as base64, hex, or an array of bytes. A trait value may resolve through an alias, a type OID, or a category OID before paccor knows what concrete ASN.1 type to build.
 
+Binary values (octet strings, bit strings, digests and similar) can be written in several ways:
+
+- `{"base64": "..."}` or `{"hex": "..."}` says which encoding is meant. paccor writes octet and bit strings this way, with `"padBits"` added for a bit string whose last octet has unused bits.
+- A bare string is read as hex when, after an optional `0x` or `#` prefix or `h` suffix, it is made only of hex digits in either case. Otherwise it is read as Base64. Base64 text that happens to use only hex digits, such as `ABCDEF`, is therefore read as hex, so use the explicit form for Base64.
+- An array of numbers gives the bytes directly.
+
 See [Global ASN.1 Types](../reference/global-asn1-types.md) for the canonical table.
 
 ## Round-trip guarantees and caveats

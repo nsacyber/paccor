@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DirectorySbom;
 using Org.BouncyCastle.Bcpg;
 using SbomTestSupport;
@@ -203,6 +204,36 @@ namespace HardwareManifestPluginTests {
 
             Assert.That(result.Loaded, Is.Empty);
             Assert.That(Reasons(result), Does.Contain("does not match the data"));
+        }
+
+        [Test]
+        public void OddLengthDigestIsAReasonNotAnException() {
+            string bundle = Bundle(null);
+            string sbom = Path.Combine(bundle, DirectoryVerifier.DefaultSbomFileName);
+            File.WriteAllText(sbom, Regex.Replace(File.ReadAllText(sbom), "(\"content\"\\s*:\\s*\"[0-9a-fA-F]+)[0-9a-fA-F]\"", "$1\"",
+                RegexOptions.None, TimeSpan.FromSeconds(5)));
+
+            PluginLoadResult result = null!;
+            Assert.DoesNotThrow(() => result = Load(SbomPolicy.INFORMATIONAL));
+
+            Assert.That(result.Loaded.Single().Verified, Is.False);
+            Assert.That(Reasons(result) + string.Join(" | ", result.Loaded.SelectMany(loaded => loaded.Findings)), Does.Contain("is not hex"));
+        }
+
+        [Test]
+        public void UnverifiedBundleStillReportsWhatItsSbomDeclares() {
+            Bundle(null);
+
+            LoadedPlugin loaded = Load(SbomPolicy.IGNORED).Loaded.Single();
+
+            Assert.Multiple(() => {
+                Assert.That(loaded.Verified, Is.False);
+                Assert.That(loaded.Version, Is.EqualTo("1.0.0"));
+                Assert.That(loaded.Supplier, Is.EqualTo("paccor tests"));
+                Assert.That(loaded.SbomSerialNumber, Does.StartWith("urn:uuid:"));
+                Assert.That(loaded.SignerFingerprint, Is.Null);
+                Assert.That(loaded.SbomSha256, Is.Null);
+            });
         }
 
         [Test]

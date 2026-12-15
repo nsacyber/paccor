@@ -382,7 +382,8 @@ public sealed record DirectorySbomDocument(
         foreach (JsonNode? hash in owner["hashes"] as JsonArray ?? []) {
             string alg = Required(hash as JsonObject, "alg", "hashes[].alg");
             string content = Required(hash as JsonObject, "content", "hashes[].content").ToLowerInvariant();
-            Require(content.Length > 0 && content.All(Uri.IsHexDigit), "Digest of " + label + " is not hex.");
+            // Even length too: an odd number of digits is not whole bytes, and could not be compared.
+            Require(content.Length > 0 && content.Length % 2 == 0 && content.All(Uri.IsHexDigit), "Digest of " + label + " is not hex.");
             Require(hashes.TryAdd(alg, content), alg + " is given twice for " + label + ".");
         }
         return hashes;

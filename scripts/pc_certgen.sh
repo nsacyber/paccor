@@ -158,5 +158,6 @@ if bash "$paccor_bin" validate -P "$pcsigncert" -X "$pccert" -c "$componentlist"
 else
     rm -f "$pccert"
     echo "Error with signature validation of the certificate."
+    exit 1
 fi
 

@@ -1,8 +1,10 @@
 package paccor.json;
 
+import java.io.IOException;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
+import tools.jackson.core.exc.JacksonIOException;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
@@ -30,7 +32,7 @@ public class ASN1ObjectIdentifierDeserializer extends ValueDeserializer<ASN1Obje
         }
 
         if (oidText == null || oidText.isEmpty()) {
-            return null;
+            throw JacksonIOException.construct(new IOException("Expected an OID, not " + node));
         }
 
         return new ASN1ObjectIdentifier(oidText);

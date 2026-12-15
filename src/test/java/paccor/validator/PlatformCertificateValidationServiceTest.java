@@ -167,6 +167,21 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
     }
 
     @Test
+    void missingPreviousCertificateIsNamedByIssuerAndSerial() throws Exception {
+        Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
+        PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",
+                DELTA_COMPONENTS, base).toFile());
+
+        List<String> issues = PlatformCertificateValidationService.builder().issuerCertificate(issuer)
+                .previousPlatformCertificates(List.of(new File("src/test/resources/sample_testgen1/platform_cert.20250909102720.crt")))
+                .componentsJson(AFTER_DELTA).clock(CLOCK).build().validateDetailed(delta).issues();
+
+        String missing = issues.stream().filter(issue -> issue.startsWith("Missing previous platform certificate: "))
+                .findFirst().orElseThrow(() -> new AssertionError(issues.toString()));
+        Assertions.assertTrue(missing.contains("issuer " + issuer.getSubject() + ", serial 01"), missing);
+    }
+
+    @Test
     void capturesOneInstantPerCallEvenWithAnAdvancingClock() throws Exception {
         Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
         PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",

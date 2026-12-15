@@ -28,7 +28,7 @@ public class TraitCollectionDeserializer extends ValueDeserializer<TraitCollecti
     public TraitCollection deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         return Optional.ofNullable(context.readTree(p))
                 .filter(node -> !node.isNull())
-                .map(node -> node.isArray() ? deserializeArray(node, context) : deserializeObject(node))
+                .map(node -> node.isArray() ? deserializeArray(node, context) : deserializeObject(node, context))
                 .orElseGet(TraitCollection::empty);
     }
 
@@ -44,9 +44,8 @@ public class TraitCollectionDeserializer extends ValueDeserializer<TraitCollecti
                 .collect(Collectors.collectingAndThen(Collectors.toList(), TraitCollection::new));
     }
 
-    private static TraitCollection deserializeObject(JsonNode node) {
-        // Fallback to TraitMapDeserializer if it's an object (might have "traits" field or be legacy)
-        return TraitCollection.from(ObjectMapperFactory.fromJsonNodeSafe(node, TraitMap.class));
+    private static TraitCollection deserializeObject(JsonNode node, DeserializationContext context) {
+        return TraitCollection.from(context.readTreeAsValue(node, TraitMap.class));
     }
 
     private static Trait<?, ?> readTrait(DeserializationContext context, JsonNode traitNode) {

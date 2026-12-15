@@ -61,7 +61,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
     // Local options
     @Option(names = { CliOptionNames.LOCAL_KEY_SHORT, CliOptionNames.LOCAL_KEY_LONG }, description = "Sign locally with a private key file (PKCS#8, PKCS#1, or PKCS#12)", converter = ReadableFileConverter.class)
     private File localKey;
-    @Option(names = CliOptionNames.LOCAL_KEY_PASSWORD_LONG, description = "Password for a PKCS#12 local key")
+    @Option(names = CliOptionNames.LOCAL_KEY_PASSWORD_LONG, description = "Password for a PKCS#12 local key. Other local users can see it in the process list; prefer --local-key-password-file.")
     private String localKeyPassword;
     @Option(names = CliOptionNames.LOCAL_KEY_PASSWORD_FILE_LONG, description = "File containing the password for a PKCS#12 local key", converter = ReadableFileConverter.class)
     private File localKeyPasswordFile;
@@ -76,7 +76,7 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
     private String pkcs11KeyAlias;
     @Option(names = CliOptionNames.PKCS11_KEY_ID_LONG, description = "Hex ID of private key on token")
     private String pkcs11KeyIdHex;
-    @Option(names = CliOptionNames.PKCS11_PIN_LONG, description = "PIN for the PKCS#11 token (alternatively use PKCS11_PIN env var)")
+    @Option(names = CliOptionNames.PKCS11_PIN_LONG, description = "PIN for the PKCS#11 token. Other local users can see it in the process list; prefer --pkcs11-pin-file or the PKCS11_PIN environment variable.")
     private String pkcs11Pin;
     @Option(names = CliOptionNames.PKCS11_PIN_FILE_LONG, description = "File containing PIN for the PKCS#11 token")
     private File pkcs11PinFile;
@@ -96,6 +96,10 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
     @Override
     public Integer call() throws Exception {
         TbsEnvelope env = TbsEnvelope.read(inJson);
+        if (env.getKind() == null) {
+            common.printError("The envelope does not give its kind (AC or PKC). Add it with paccor certgen.");
+            return ClientExitCodes.VALIDATION_FAILED.code();
+        }
         byte[] tbs = env.decode();
         AlgorithmIdentifier algId = env.decodeAlgId();
 
@@ -131,6 +135,10 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
             common.printError(e.getMessage());
             return ClientExitCodes.USAGE_ERROR.code();
         }
+        env.decodeSerialNumber(tbs)
+                .filter(serial -> serial.signum() <= 0)
+                .ifPresent(serial -> common.printWarning("The TBS has serial number " + serial
+                        + "; RFC 5280 requires a positive one. Fix it with paccor certgen."));
         Optional<String> algorithmFinding = algorithms.check(algId, "The envelope's signature algorithm");
         if (algorithmFinding.isPresent()) {
             if (!algorithms.accepts(algId)) {
@@ -281,9 +289,6 @@ public class AssembleCmd implements Callable<Integer>, HasCommonOptions {
         }
         if (!env.tbsDigestMatches(tbs)) {
             return "The envelope's sha256OfTbs does not match its TBS data.";
-        }
-        if (env.getKind() == null) {
-            return "The envelope does not give its kind (AC or PKC); make it with paccor certgen.";
         }
         Optional<AlgorithmIdentifier> inner = env.decodeInnerSignatureAlgId(tbs);
         if (inner.isEmpty()) {

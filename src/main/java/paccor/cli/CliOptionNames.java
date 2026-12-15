@@ -299,5 +299,9 @@ public final class CliOptionNames {
      * Leaves the VPD segment of PCIe values out of component matching.
      */
     public static final String IGNORE_PCIE_VPD_LONG = "--ignore-pcie-vpd";
+    /**
+     * Accept components the platform reports that the certificate does not list.
+     */
+    public static final String ALLOW_UNCERTIFIED_COMPONENTS_LONG = "--allow-uncertified-components";
 
 }

@@ -96,6 +96,10 @@ if [ -n "$PROPERTIES_URI" ]; then
     propertiesUri=$(jsonPropertiesUri "$PROPERTIES_URI" "$PROPERTIES_URI_LOCAL_COPY_FOR_HASH")
 fi
 
+### A collector command run through tcg_ccr.sh's tcgRun (dmidecode/lshw/ethtool/nvme with the TCG
+### registry) that failed means the evidence is incomplete; write nothing rather than a partial list.
+tcgCheckFailures || exit 1
+
 ### Construct the final JSON object
 FINAL_JSON_OBJECT=$(jsonIntermediateFile "$platformObject" "$componentArray" "$componentsUri" "$propertyArray" "$propertiesUri")
 

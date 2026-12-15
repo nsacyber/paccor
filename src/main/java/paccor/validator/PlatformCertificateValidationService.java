@@ -38,6 +38,7 @@ public final class PlatformCertificateValidationService {
     private final String componentMatcherName;
     private final ComponentMatcher componentMatcher;
     private final boolean skipComponentValidation;
+    private final boolean allowUncertifiedComponents;
     private final ValidityPolicy validityPolicy;
     private final AlgorithmPreferences algorithmPreferences;
     private final boolean checkTrust;
@@ -57,10 +58,12 @@ public final class PlatformCertificateValidationService {
      * @param previousCertificates platform certificates that are already parsed, available for materialization
      * @param componentsJson expected component hardware manifest file
      * @param componentsManifest expected component hardware manifest that is already parsed
-     * @param componentMatcherName matcher name, defaulting to NORMALIZED
+     * @param componentMatcherName matcher name, defaulting to NORMALIZED; an unknown name fails
      * @param componentMatcher configured matcher, for example from {@link ComponentMatcher#configure()}; takes
      *                         precedence over componentMatcherName
      * @param skipComponentValidation bypass component checks
+     * @param allowUncertifiedComponents accept components the platform reports that the certificate does not list;
+     *                                   every certificate component must still be found on the platform
      * @param validityPolicy how validity affects acceptance; defaults to {@link ValidityPolicy#INFORMATIONAL}
      * @param algorithmPreferences accepted signature algorithms for the certificate, its trust path and previous
      *                             certificates
@@ -77,7 +80,7 @@ public final class PlatformCertificateValidationService {
             List<File> previousPlatformCertificates, List<PlatformCertificate> previousCertificates,
             File componentsJson, HardwareManifestJsonHelper componentsManifest,
             String componentMatcherName, ComponentMatcher componentMatcher, boolean skipComponentValidation,
-            ValidityPolicy validityPolicy, AlgorithmPreferences algorithmPreferences, boolean checkTrust,
+            boolean allowUncertifiedComponents, ValidityPolicy validityPolicy, AlgorithmPreferences algorithmPreferences, boolean checkTrust,
             boolean checkRevocation, Clock clock) {
         if (skipComponentValidation && (componentsJson != null || componentsManifest != null)) {
             throw new IllegalArgumentException("skipComponentValidation cannot be combined with componentsJson or componentsManifest.");
@@ -93,9 +96,13 @@ public final class PlatformCertificateValidationService {
         this.previousCertificates = copy(previousCertificates);
         this.componentsJson = componentsJson;
         this.componentsManifest = componentsManifest;
+        if (componentMatcher == null) {
+            ComponentMatcher.named(componentMatcherName);
+        }
         this.componentMatcherName = componentMatcherName;
         this.componentMatcher = componentMatcher;
         this.skipComponentValidation = skipComponentValidation;
+        this.allowUncertifiedComponents = allowUncertifiedComponents;
         this.validityPolicy = ValidityPolicy.orDefault(validityPolicy);
         this.algorithmPreferences = Optional.ofNullable(algorithmPreferences)
                 .orElseGet(() -> AlgorithmPreferences.defaults(AlgorithmPolicy.INFORMATIONAL));
@@ -222,6 +229,7 @@ public final class PlatformCertificateValidationService {
                 .issuerCandidates(issuerCandidates)
                 .trustAnchors(trustAnchors)
                 .componentMatcher(componentMatcher)
+                .allowUncertifiedComponents(allowUncertifiedComponents)
                 .clock(evaluationClock)
                 .validityPolicy(validityPolicy)
                 .algorithmPreferences(algorithmPreferences)

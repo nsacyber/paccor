@@ -28,6 +28,8 @@ trust/
   in any case. Reference the contract as an ordinary package (`paccor.HardwareManifestPlugin`), without
   `<ExcludeAssets>runtime</ExcludeAssets>`: that setting drops the contract from the plugin's `.deps.json`, and with it
   from the SBOM.
+- It holds no `.pdb` files. The `PluginBundle` target leaves them out; each plugin's symbols are in its `.snupkg`
+  symbol package.
 - `paccor_scripts` is an ordinary bundle with more files; the loader treats it like any other.
 
 ## The SBOM

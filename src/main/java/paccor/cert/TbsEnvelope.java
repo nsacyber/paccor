@@ -9,6 +9,7 @@ import paccor.crypto.HashAlgorithm;
 import paccor.exception.JsonException;
 import paccor.exception.PaccorException;
 import java.io.File;
+import java.math.BigInteger;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Optional;
@@ -17,6 +18,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NonNull;
 import lombok.extern.jackson.Jacksonized;
+import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.asn1.x509.AttributeCertificateInfo;
@@ -146,6 +148,24 @@ public class TbsEnvelope {
                 case AC -> AttributeCertificateInfo.getInstance(ASN1Primitive.fromByteArray(tbs)).getSignature();
                 case null -> null;
             });
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Reads the serial number inside the TBS structure.
+     *
+     * @param tbs the decoded TBS bytes
+     * @return the serial number, or empty if the TBS does not parse as the expected kind of certificate
+     */
+    public Optional<BigInteger> decodeSerialNumber(byte[] tbs) {
+        try {
+            return Optional.ofNullable(switch (this.getKind()) {
+                case PKC -> TBSCertificate.getInstance(ASN1Primitive.fromByteArray(tbs)).getSerialNumber();
+                case AC -> AttributeCertificateInfo.getInstance(ASN1Primitive.fromByteArray(tbs)).getSerialNumber();
+                case null -> null;
+            }).map(ASN1Integer::getValue);
         } catch (Exception e) {
             return Optional.empty();
         }

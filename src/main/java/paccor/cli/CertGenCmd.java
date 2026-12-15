@@ -88,13 +88,13 @@ public class CertGenCmd implements Callable<Integer>, HasCommonOptions {
     @Option(names = { CliOptionNames.CERT_TYPE_LONG_ALT, CliOptionNames.CERT_TYPE_LONG }, description = "Platform certificate type (base, delta, rebase)", converter = {CertTypeConverter.class})
     private CertType certType;
 
-    @Option(names = { CliOptionNames.SERIAL_SHORT, CliOptionNames.SERIAL_LONG }, description = "Certificate serial number", converter = {BigIntegerConverter.class})
+    @Option(names = { CliOptionNames.SERIAL_SHORT, CliOptionNames.SERIAL_LONG }, description = "Certificate serial number, read as hexadecimal: 2001 is 0x2001 (8193 decimal)", converter = {BigIntegerConverter.class})
     private BigInteger serial;
 
-    @Option(names = { CliOptionNames.NOT_BEFORE_SHORT, CliOptionNames.NOT_BEFORE_LONG }, description = DateConverter.DATE_FORMAT, converter = {DateConverter.class})
+    @Option(names = { CliOptionNames.NOT_BEFORE_SHORT, CliOptionNames.NOT_BEFORE_LONG }, description = DateConverter.DATE_FORMAT + ", the start of that day in UTC", converter = {DateConverter.class})
     private Date notBefore;
 
-    @Option(names = { CliOptionNames.NOT_AFTER_SHORT, CliOptionNames.NOT_AFTER_LONG }, description = DateConverter.DATE_FORMAT, converter = {DateConverter.class})
+    @Option(names = { CliOptionNames.NOT_AFTER_SHORT, CliOptionNames.NOT_AFTER_LONG }, description = DateConverter.DATE_FORMAT + ", the start of that day in UTC", converter = {DateConverter.class})
     private Date notAfter;
 
     @Option(names = { CliOptionNames.SIG_ALG_LONG, CliOptionNames.SIG_PROFILE_LONG }, paramLabel = "ALG", description = {

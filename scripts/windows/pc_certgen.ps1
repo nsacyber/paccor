@@ -186,4 +186,5 @@ if ($?) {
 } else {
     Remove-Item "$pccert" -Confirm:$false -Force
     echo "Error with signature validation of the credential."
+    exit 1
 }

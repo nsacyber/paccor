@@ -222,11 +222,8 @@ public final class EncodedObjectReader {
     }
 
     private static DecodedBlock relabeled(int index, String label, Object certificate) {
-        String actual = certificate instanceof X509AttributeCertificateHolder
-                ? PemType.ATTRIBUTE_CERTIFICATE.label()
-                : PemType.CERTIFICATE.label();
-        log.warning("PEM block " + index + " is labeled " + label + " but contains a " + actual
-                + "; reading it as a " + actual + ".");
+        log.fine(() -> "PEM block " + index + " is labeled " + label + " but contains a "
+                + (certificate instanceof X509AttributeCertificateHolder ? PemType.ATTRIBUTE_CERTIFICATE : PemType.CERTIFICATE).label());
         return new DecodedBlock(index, label, certificate, true, null);
     }
 

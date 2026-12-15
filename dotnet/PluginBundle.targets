@@ -1,7 +1,7 @@
 <Project>
   <!--
     Builds a hardware manifest plugin bundle: the plugin's publish output, without the assemblies the host shares with
-    plugins, plus plugin.cdx.json (a CycloneDX SBOM listing every file with its SHA-384, and the NuGet packages the
+    plugins and without .pdb files (the plugin's .snupkg symbol package carries its symbols), plus plugin.cdx.json (a CycloneDX SBOM listing every file with its SHA-384, and the NuGet packages the
     plugin's .deps.json names, with their dependency graph and the license from PackageLicenseExpression). Sign the SBOM with an armored,
     detached gpg signature using SHA-512 (see docs/reference/plugin-bundles.md), producing plugin.cdx.json.asc. Pack
     includes the bundle under content/plugin/<name>/, and build/<PackageId>.targets copies it to plugins/<name>/ of the
@@ -45,8 +45,8 @@
     <!-- GeneratePackageOnBuild=false: packing belongs after signing, not inside the bundle build. -->
     <MSBuild Projects="$(MSBuildProjectFullPath)" Targets="Publish" Properties="Configuration=$(Configuration);PublishDir=$(PluginBundlePublishDir);RuntimeIdentifier=;SelfContained=false;GeneratePackageOnBuild=false" />
     <ItemGroup>
-      <_PluginPublished Include="$(PluginBundlePublishDir)**/*" Exclude="$(PluginBundlePublishDir)resources/**" />
-      <_PluginShared Include="@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).dll');@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).pdb');@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).xml')" />
+      <_PluginPublished Include="$(PluginBundlePublishDir)**/*" Exclude="$(PluginBundlePublishDir)resources/**;$(PluginBundlePublishDir)**/*.pdb" />
+      <_PluginShared Include="@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).dll');@(PluginHostSharedAssembly->'$(PluginBundlePublishDir)%(Identity).xml')" />
       <_PluginBundleFiles Include="@(_PluginPublished)" Exclude="@(_PluginShared)" />
       <_PluginBundleExclude Include="$(PluginBundleExclude)" />
     </ItemGroup>
