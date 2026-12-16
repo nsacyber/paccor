@@ -4,10 +4,22 @@ name: Release Libraries
 # makes a signed CycloneDX SBOM beside each package. A library package carries no .deps.json, so its SBOM takes the
 # dependency graph from the .deps.json the library was built with. The packages are released together: a package that
 # depends on another of them (the plugin manager on the plugin interface and the SBOM library) records that package's
-# digest, producer and license from the copy built here. Push the packages from this run to NuGet, so that they are the
-# packages the SBOMs describe.
+# digest, producer and license from the copy built here. Only versions not on nuget.org or another release are kept.
+# The release workflow calls this when any library version is new; the publish workflow pushes the attached packages to
+# NuGet, so they are the packages the SBOMs describe.
 
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build and attach to
+        required: true
+        type: string
+      attach:
+        description: Attach the packages to the GitHub release of that tag
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       tag:
@@ -31,9 +43,11 @@ jobs:
       OUT_DIR: ${{ github.workspace }}/out
       # The code built, and the release its packages belong to: the tag input, or else the ref the workflow runs on.
       RELEASE_REF: ${{ inputs.tag || github.ref_name }}
+      ATTACH: ${{ inputs.attach || inputs.attach_to_release }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check the release ref
-        if: inputs.attach_to_release && inputs.tag == '' && github.ref_type != 'tag'
+        if: env.ATTACH == 'true' && inputs.tag == '' && github.ref_type != 'tag'
         run: |
           echo "Attaching needs a tag: run the workflow on a tag, or give the tag input." >&2
           exit 1
@@ -56,11 +70,15 @@ jobs:
           done
           sha256sum "$OUT_DIR"/*.nupkg
       - name: Import GPG Key Natively
-        run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
       - name: Save GPG Passphrase to File
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          echo "${{ secrets.GPG_PASSPHRASE }}" > /dev/shm/gpg_pass.txt
-          chmod 600 /dev/shm/gpg_pass.txt
+          install -m 600 /dev/null /dev/shm/gpg_pass.txt
+          printf '%s\n' "$GPG_PASSPHRASE" > /dev/shm/gpg_pass.txt
       - name: Distribution SBOMs
         env:
           SBOM_DIR: ${{ env.OUT_DIR }}
@@ -81,19 +99,22 @@ jobs:
       - name: Erase GPG File
         if: always()
         run: shred -u /dev/shm/gpg_pass.txt
+      - name: Leave out package versions already released
+        if: env.ATTACH == 'true'
+        run: python3 .github/scripts/release_tool.py filter --tag "$RELEASE_REF" "$OUT_DIR"
       - name: Upload packages
         uses: actions/upload-artifact@v7
         with:
           name: libraries
           retention-days: 7
-          if-no-files-found: error
+          if-no-files-found: warn
           path: |
             ${{ env.OUT_DIR }}/*.nupkg
             ${{ env.OUT_DIR }}/*.snupkg
             ${{ env.OUT_DIR }}/*.cdx.json
             ${{ env.OUT_DIR }}/*.cdx.json.asc
       - name: Attach to release
-        if: inputs.attach_to_release
+        if: env.ATTACH == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_REF }}
