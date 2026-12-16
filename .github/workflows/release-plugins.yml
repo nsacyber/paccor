@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       plugins:
-        description: Space-separated plugins to release (paccor_scripts, paccor.pcie, paccor.smbios, paccor.storage), or ALL
+        description: Space-separated plugins to release (package IDs, project names or paths), or ALL
         required: true
         type: string
       attach:
@@ -22,17 +22,11 @@ on:
         default: true
   workflow_dispatch:
     inputs:
-      plugin:
-        description: Plugin to release
+      plugins:
+        description: Space-separated plugins to release (package IDs such as paccor.smbios, project names or paths), or ALL
         required: true
-        type: choice
+        type: string
         default: ALL
-        options:
-          - paccor_scripts
-          - paccor.pcie
-          - paccor.smbios
-          - paccor.storage
-          - ALL
       tag:
         description: Release tag to build and attach to; empty to use the ref the workflow runs on.
         required: false
@@ -75,39 +69,10 @@ jobs:
       - name: Resolve plugin selection
         id: select
         env:
-          PLUGINS: ${{ inputs.plugins || inputs.plugin }}
-        run: |
-          declare -A projects=(
-            [paccor_scripts]=dotnet/paccor_scripts/paccor_scripts/paccor_scripts.csproj
-            [paccor.pcie]=dotnet/ComponentClassRegistry/Pcie/Pcie.csproj
-            [paccor.smbios]=dotnet/ComponentClassRegistry/Smbios/Smbios.csproj
-            [paccor.storage]=dotnet/ComponentClassRegistry/Storage/Storage.csproj
-          )
-          ccr=dotnet/ComponentClassRegistry
-          # The libraries each plugin package depends on, released with it.
-          declare -A libraries=(
-            [paccor_scripts]=""
-            [paccor.pcie]="$ccr/PcieLib/PcieLib.csproj $ccr/PcieWinCfgMgr/PcieWinCfgMgr.csproj"
-            [paccor.smbios]=""
-            [paccor.storage]="$ccr/StorageLib/StorageLib.csproj $ccr/StorageAta/StorageAta.csproj $ccr/StorageNvme/StorageNvme.csproj $ccr/StorageScsi/StorageScsi.csproj $ccr/PcieLib/PcieLib.csproj $ccr/PcieWinCfgMgr/PcieWinCfgMgr.csproj"
-          )
-          if [ "$PLUGINS" = "ALL" ]; then
-            selected="${projects[*]}"
-            supporting="${libraries[*]}"
-          else
-            selected=""
-            supporting=""
-            for plugin in $PLUGINS; do
-              if [ -z "${projects[$plugin]:-}" ]; then
-                echo "Unknown plugin: $plugin" >&2
-                exit 1
-              fi
-              selected="$selected ${projects[$plugin]}"
-              supporting="$supporting ${libraries[$plugin]}"
-            done
-          fi
-          echo "projects=$selected" >> "$GITHUB_OUTPUT"
-          echo "libraries=$(printf '%s\n' $supporting | sort -u | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+          PLUGINS: ${{ inputs.plugins }}
+        # The plugins are the projects that set PluginBundleName; the packable projects each references are packed and
+        # released with it. Fails on a name that is not a plugin.
+        run: python3 .github/scripts/release_tool.py select plugins $PLUGINS
       - name: Build bundles
         env:
           PROJECTS: ${{ steps.select.outputs.projects }}

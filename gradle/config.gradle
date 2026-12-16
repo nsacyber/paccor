@@ -2,7 +2,50 @@
  * Project variables and functions. Only edit these if you know what you're doing.
  */
 
-import groovy.xml.XmlSlurper;
+import groovy.json.JsonSlurper
+import org.gradle.internal.os.OperatingSystem
+
+def dotnetExecutableValue = null
+def dotnetExecutableFound = false
+
+// dotnet (or dotnet.exe) on the PATH or in the usual install locations; null when the .NET SDK is not installed.
+def findDotnetExecutable = {
+    if (dotnetExecutableFound) {
+        return dotnetExecutableValue
+    }
+    def executableNames = OperatingSystem.current().isWindows()
+            ? ["dotnet.exe", "dotnet"]
+            : ["dotnet"]
+    def pathCandidates = (System.getenv("PATH") ?: "")
+            .split(File.pathSeparator)
+            .findAll { it != null && !it.isBlank() }
+            .collectMany { dir -> executableNames.collect { name -> "${dir}/${name}".toString() } }
+    def fallbackCandidates = ["/bin/dotnet", "/usr/bin/dotnet", "/usr/local/bin/dotnet"]
+    dotnetExecutableValue = (pathCandidates + fallbackCandidates).find { candidate -> file(candidate).canExecute() }
+    dotnetExecutableFound = true
+    return dotnetExecutableValue
+}
+
+// Every .NET project, as dotnet/Release.proj reports it (see dotnet/Directory.Build.targets): what it releases as, its
+// names and its version. Read without restoring or building. Empty without the .NET SDK; the tasks that need .NET then
+// fail with "The .NET SDK is required".
+def dotnetReleaseInfo = {
+    def dotnet = findDotnetExecutable()
+    if (dotnet == null) {
+        return []
+    }
+    def json = providers.exec {
+        commandLine dotnet, "msbuild", file("dotnet/Release.proj").path, "-t:ReleaseInfo",
+                "-getTargetResult:ReleaseInfo", "-nologo", "-nodeReuse:false"
+    }.standardOutput.asText.get()
+    return new JsonSlurper().parseText(json).TargetResults.ReleaseInfo.Items
+}
+
+// The component class registry CLIs, by project name: each project that sets PaccorRelease to cli.
+def ccrCliProjects = dotnetReleaseInfo()
+        .findAll { it.Kind == "cli" }
+        .collectEntries { [(it.ProjectName): it] }
+        .sort()
 
 ext {
     dotnetConfig = "Release"
@@ -10,7 +53,9 @@ ext {
     dotnetRuntimeLinux = "linux-x64"
     dotnetRuntimeWin = "win-x64"
     requiredJavaMajorVersion = 25
-    tools = ["SmbiosCli", "PcieCli", "StorageCli"]
+    tools = ccrCliProjects.keySet() as List
+    dotnetExecutable = findDotnetExecutable
+    dotnetAvailable = { findDotnetExecutable() != null }
     // Producer and SBOM author recorded in paccor's SBOMs; full name, not an acronym, as the SBOM minimum elements ask.
     sbomProducer = "NSA Cybersecurity Directorate"
 
@@ -26,12 +71,6 @@ ext {
             packageCommandLink.replaceFirst('^/', '').toString()
     ]
 
-    ccrCliPackages = [
-            SmbiosCli : [packageName: "paccor-smbios-cli", versionProps: "dotnet/ComponentClassRegistry/Smbios/Smbios.Shared.props"],
-            PcieCli   : [packageName: "paccor-pcie-cli", versionProps: "dotnet/ComponentClassRegistry/Pcie/Pcie.Shared.props"],
-            StorageCli: [packageName: "paccor-storage-cli", versionProps: "dotnet/ComponentClassRegistry/Storage/Storage.Shared.props"]
-    ]
-
     buildScriptsDir = layout.buildDirectory.dir("scripts")
     // CycloneDX SBOM of the runtime classpath (see cyclonedxDirectBom in build.gradle), packaged as lib/paccor.cdx.json.
     runtimeSbomFile = layout.buildDirectory.file("reports/cyclonedx/paccor.cdx.json")
@@ -42,7 +81,7 @@ ext {
     // pc_testgen is the demonstration workspace pc_certgen creates under scripts/ (keys, EK certificate, generated
     // JSON); it must never ship in a distribution.
     packageSourceExcludes = ["**/.vs/**", "**/.vscode/**", "**/.idea/**", "**/pc_testgen/**"]
-    dotnetSourceDir = file("dotnet/ComponentClassRegistry")
+    dotnetSourceDir = file("dotnet")
     stagedDotnetRootDir = layout.buildDirectory.dir("staged/dotnet")
     ccrCliDistributionsDir = layout.buildDirectory.dir("distributions/ccr")
 
@@ -64,13 +103,25 @@ ext {
         layout.buildDirectory.dir("staged/dotnet/${platform}")
     }
 
+    ccrCliPackage = { String tool ->
+        def metadata = ccrCliProjects[tool]
+        if (metadata == null) {
+            throw new GradleException("Unknown CCR CLI tool: ${tool}")
+        }
+        return metadata
+    }
+
     dotnetProject = { String tool ->
-        "dotnet/ComponentClassRegistry/${tool}/${tool}.csproj"
+        ccrCliPackage(tool).Identity
+    }
+
+    dotnetProjectDir = { String tool ->
+        file(dotnetProject(tool)).parentFile
     }
 
     // The .deps.json a single-file tool was bundled with: the packages inside the published executable.
     dotnetPublishDeps = { String tool, String runtime ->
-        file("${dotnetSourceDir}/${tool}/obj/${dotnetConfig}/${dotnetFramework}/${runtime}/${tool}.deps.json")
+        file("${dotnetProjectDir(tool)}/obj/${dotnetConfig}/${dotnetFramework}/${runtime}/${tool}.deps.json")
     }
 
     // The SBOM beside an artifact: ARTIFACT.cdx.json.
@@ -79,34 +130,24 @@ ext {
     }
 
     dotnetOutput = { String tool, String runtime ->
-        def base = file("${dotnetSourceDir}/${tool}/bin/${dotnetConfig}/${dotnetFramework}/${runtime}/publish/${tool}")
+        def base = file("${dotnetProjectDir(tool)}/bin/${dotnetConfig}/${dotnetFramework}/${runtime}/publish/${tool}")
         runtime.contains("win") ? file("${base}.exe") : base
     }
 
-    ccrCliPackage = { String tool ->
-        def metadata = ccrCliPackages[tool]
-        if (metadata == null) {
-            throw new GradleException("Unknown CCR CLI tool: ${tool}")
-        }
-        return metadata
-    }
-
     ccrCliVersion = { String tool ->
-        def propsFile = file(ccrCliPackage(tool).versionProps)
-        if (!propsFile.exists()) {
-            throw new GradleException("Missing CCR CLI version props for ${tool}: ${propsFile}")
-        }
-        def props = new XmlSlurper().parse(propsFile)
-        def versionNode = props.PropertyGroup.Version.find { it.text()?.trim() }
-        def versionText = versionNode?.text()?.trim()
+        def versionText = ccrCliPackage(tool).Version?.trim()
         if (!versionText) {
-            throw new GradleException("Missing <Version> in ${propsFile}")
+            throw new GradleException("No Version for ${tool} in ${dotnetProject(tool)} or the files it imports")
         }
         return versionText
     }
 
     ccrCliPackageName = { String tool ->
-        ccrCliPackage(tool).packageName
+        def packageName = ccrCliPackage(tool).CliPackageName?.trim()
+        if (!packageName) {
+            throw new GradleException("No PaccorCliPackageName in ${dotnetProject(tool)}")
+        }
+        return packageName
     }
 
     ccrCliToolInstallRoot = { String tool ->

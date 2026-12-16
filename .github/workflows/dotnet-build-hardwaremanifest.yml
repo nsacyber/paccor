@@ -2,7 +2,13 @@ name: .NET build HardwareManifest
 
 on:
   push:
+    branches: [ "**" ] # not tags: a release runs Release Assets
   workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going, except on main.
+concurrency:
+  group: dotnet-hardwaremanifest-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   artifact-policy:

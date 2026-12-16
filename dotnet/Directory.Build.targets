@@ -1,0 +1,29 @@
+<Project>
+  <!--
+    What dotnet/Release.proj reports about every project, for the release workflows and the Gradle build to find what
+    paccor releases without keeping lists of their own. A project releases as:
+      plugin   it sets PluginBundleName (see PluginBundle.targets); the packable projects it references are packed and
+               released with it
+      library  it sets PaccorRelease to library: a NuGet library or tool, released with the others
+      cli      it sets PaccorRelease to cli and PaccorCliPackageName: a component class registry CLI, built by Gradle as
+               zip, deb and rpm named after PaccorCliPackageName and its Version
+  -->
+  <Target Name="PaccorReleaseInfo" Returns="@(PaccorReleaseInfo)">
+    <PropertyGroup>
+      <_PaccorReleaseKind>$(PaccorRelease)</_PaccorReleaseKind>
+      <_PaccorReleaseKind Condition="'$(PluginBundleName)' != ''">plugin</_PaccorReleaseKind>
+    </PropertyGroup>
+    <ItemGroup>
+      <PaccorReleaseInfo Include="$(MSBuildProjectFullPath)"
+                         Kind="$(_PaccorReleaseKind)"
+                         ProjectName="$(MSBuildProjectName)"
+                         PackageId="$(PackageId)"
+                         PackageVersion="$(PackageVersion)"
+                         Version="$(Version)"
+                         IsPackable="$(IsPackable)"
+                         PackAsTool="$(PackAsTool)"
+                         CliPackageName="$(PaccorCliPackageName)"
+                         References="@(ProjectReference->'%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+</Project>

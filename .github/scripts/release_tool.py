@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Release bookkeeping for paccor's GitHub releases, used by the release and publish workflows.
 
-paccor's release (the Java distributions) leads. The .NET packages and the component class registry (CCR) CLIs version
-on their own; a version is built and attached only to the first release it ships with, and every release's description
-lists the current version of everything, linking to the release that carries it.
-
 Commands (GITHUB_REPOSITORY names the repository; GH_TOKEN or GITHUB_TOKEN authenticates):
+  select cli|plugins|libraries [NAME...]
+                                 the projects to build for the names given (project names, package IDs or paths; ALL
+                                 or nothing for every one), written to GITHUB_OUTPUT (or printed): tools= for CLIs,
+                                 projects= and libraries= for plugins, projects= and sbom_projects= for libraries
   plan --tag TAG                 which CCR CLIs, plugins and libraries have a version not released yet; writes
                                  ccr=, plugins= and libraries= to GITHUB_OUTPUT (or prints them)
   filter --tag TAG DIR           delete from DIR every artifact already released, with its SBOM and signature: a file
@@ -46,30 +46,6 @@ CENTRAL_DEPLOYMENTS = "https://central.sonatype.com/publishing/deployments"
 # The release-description marker listing the .nupkg files the Publish workflow staged on nuget.org.
 NUGET_STAGED = "nuget-staged"
 
-# CCR CLI tool -> (package name, the props file holding its version). Mirrors ccrCliPackages in gradle/config.gradle.
-CCR_TOOLS = {
-    "SmbiosCli": ("paccor-smbios-cli", "dotnet/ComponentClassRegistry/Smbios/Smbios.Shared.props"),
-    "PcieCli": ("paccor-pcie-cli", "dotnet/ComponentClassRegistry/Pcie/Pcie.Shared.props"),
-    "StorageCli": ("paccor-storage-cli", "dotnet/ComponentClassRegistry/Storage/Storage.Shared.props"),
-}
-# Plugin -> its project. Mirrors release-plugins.yml.
-PLUGINS = {
-    "paccor_scripts": "dotnet/paccor_scripts/paccor_scripts/paccor_scripts.csproj",
-    "paccor.pcie": "dotnet/ComponentClassRegistry/Pcie/Pcie.csproj",
-    "paccor.smbios": "dotnet/ComponentClassRegistry/Smbios/Smbios.csproj",
-    "paccor.storage": "dotnet/ComponentClassRegistry/Storage/Storage.csproj",
-}
-# The libraries and tools release-libraries.yml packs.
-LIBRARIES = [
-    "dotnet/HardwareManifestPlugin/HardwareManifestPlugin/HardwareManifestPlugin.csproj",
-    "dotnet/HardwareManifestPlugin/HardwareManifestPluginManager/HardwareManifestPluginManager.csproj",
-    "dotnet/Sbom/DirectorySbom/DirectorySbom.csproj",
-    "dotnet/Sbom/DistSbom/DistSbom.csproj",
-    "dotnet/Sbom/PluginSbom/PluginSbom.csproj",
-]
-# NuGet package ID prefixes listed as plugins (with the libraries released with them); other packages are libraries.
-PLUGIN_PREFIXES = ("paccor.pcie", "paccor.smbios", "paccor.storage", "paccor.paccor_scripts")
-
 SBOM = ".cdx.json"
 SIGNATURE = ".cdx.json.asc"
 ARTIFACT_SUFFIXES = (".nupkg", ".snupkg", ".zip", ".deb", ".rpm")
@@ -79,6 +55,8 @@ CCR_ZIP = re.compile(r"^(?P<id>paccor-[a-z]+-cli)-(?P<version>\d[^-]*)-(?P<kind>
 CCR_DEB = re.compile(r"^(?P<id>paccor-[a-z]+-cli)_(?P<version>[^_]+)_(?P<kind>[a-z0-9]+)\.deb$")
 CCR_RPM = re.compile(r"^(?P<id>paccor-[a-z]+-cli)-(?P<version>\d[^-]*?)\.(?P<kind>x86_64|aarch64)\.rpm$")
 PACCOR_DIST = re.compile(r"^paccor[._-]\d")
+
+RELEASE_PROJ = Path(__file__).resolve().parents[2] / "dotnet" / "Release.proj"
 
 DOWNLOADS_START = "<!-- paccor:downloads:start -->"
 DOWNLOADS_END = "<!-- paccor:downloads:end -->"
@@ -173,7 +151,7 @@ def product(name):
         if match:
             if group is None:
                 package_id = match.group("id")
-                group = "plugins" if package_id.lower().startswith(PLUGIN_PREFIXES) else "libraries"
+                group = "plugins" if package_id.lower() in plugin_package_ids() else "libraries"
                 key = (package_id.lower(), match.group("ext"))
             else:
                 key = (match.group("id"), name.rsplit(".", 1)[-1], match.group("kind"))
@@ -181,40 +159,96 @@ def product(name):
     return None
 
 
-def project_package(project):
-    """(PackageId, PackageVersion) of a .NET project."""
-    out = subprocess.run(["dotnet", "msbuild", project, "-getProperty:PackageId", "-getProperty:PackageVersion"],
-                         check=True, capture_output=True, text=True).stdout
-    properties = json.loads(out)["Properties"]
-    return properties["PackageId"], properties["PackageVersion"]
+@lru_cache(maxsize=None)
+def projects():
+    """Every .NET project, as dotnet/Release.proj reports it, with paths relative to the working directory."""
+    out = subprocess.run(["dotnet", "msbuild", str(RELEASE_PROJ), "-t:ReleaseInfo", "-getTargetResult:ReleaseInfo",
+                          "-nologo", "-nodeReuse:false"], check=True, capture_output=True, text=True).stdout
+    found = json.loads(out)["TargetResults"]["ReleaseInfo"]["Items"]
+    for project in found:
+        project["Path"] = os.path.relpath(project["Identity"])
+        project["References"] = [os.path.relpath(r) for r in project["References"].split(";") if r]
+    return sorted(found, key=lambda p: p["Path"])
 
 
-def props_version(props):
-    match = re.search(r"<Version>([^<]+)</Version>", Path(props).read_text())
-    return match.group(1).strip() if match else fail(f"No <Version> in {props}")
+def of_kind(kind):
+    return [p for p in projects() if p["Kind"] == kind]
+
+
+def bundled_libraries(plugins):
+    """The packable projects the plugins reference, directly or through each other: packed and released with them."""
+    by_path = {p["Path"]: p for p in projects()}
+    found = {}
+    pending = [r for plugin in plugins for r in plugin["References"]]
+    while pending:
+        project = by_path.get(pending.pop())
+        if project and project["Path"] not in found and project["IsPackable"] == "true":
+            found[project["Path"]] = project
+            pending.extend(project["References"])
+    return sorted(found.values(), key=lambda p: p["Path"])
+
+
+@lru_cache(maxsize=None)
+def plugin_package_ids():
+    """Package IDs of the plugins and the libraries released with them, lower case: listed as plugins."""
+    plugins = of_kind("plugin")
+    return frozenset(p["PackageId"].lower() for p in plugins + bundled_libraries(plugins))
+
+
+def choose(kind, names):
+    """The projects of a kind the names pick: project names, package IDs or paths; ALL or none for every one."""
+    candidates = of_kind(kind)
+    if not names or names == ["ALL"]:
+        return candidates
+    chosen = []
+    for name in names:
+        match = [p for p in candidates if name.lower() in
+                 (p["ProjectName"].lower(), p["PackageId"].lower(), os.path.normpath(p["Path"]).lower())]
+        if not match:
+            fail(f"No {kind} named {name}. Known: " + ", ".join(p["PackageId"] or p["ProjectName"] for p in candidates))
+        chosen += [p for p in match if p not in chosen]
+    return chosen
+
+
+def write_outputs(lines, dry_run):
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output and not dry_run:
+        with open(output, "a") as f:
+            f.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
 
 
 # Commands
+
+def select(args):
+    if args.kind == "cli":
+        lines = ["tools=" + " ".join(p["ProjectName"] for p in choose("cli", args.names))]
+    elif args.kind == "plugins":
+        plugins = choose("plugin", args.names)
+        lines = ["projects=" + " ".join(p["Path"] for p in plugins),
+                 "libraries=" + " ".join(p["Path"] for p in bundled_libraries(plugins))]
+    else:
+        libraries = choose("library", args.names)
+        lines = ["projects=" + " ".join(p["Path"] for p in libraries),
+                 # A tool's package carries its .deps.json; a library's SBOM takes it from the project's build.
+                 "sbom_projects=" + " ".join(p["Path"] for p in libraries if p["PackAsTool"] != "true")]
+    write_outputs(lines, args.dry_run)
+
 
 def plan(args):
     elsewhere = assets_elsewhere(args.tag)
 
     def new_package(project):
-        package_id, version = project_package(project)
+        package_id, version = project["PackageId"], project["PackageVersion"]
         return f"{package_id}.{version}.nupkg" not in elsewhere and not on_nuget(package_id, version)
 
-    ccr = [tool for tool, (name, props) in CCR_TOOLS.items()
-           if f"{name}-{props_version(props)}-linux-x64.zip" not in elsewhere]
-    plugins = [plugin for plugin, project in PLUGINS.items() if new_package(project)]
+    ccr = [p["ProjectName"] for p in of_kind("cli")
+           if f"{p['CliPackageName']}-{p['Version']}-linux-x64.zip" not in elsewhere]
+    plugins = [p["PackageId"] for p in of_kind("plugin") if new_package(p)]
     # The libraries are packed together, so a package's SBOM can name the others it depends on; filter then keeps the
     # new ones.
-    libraries = "true" if any(new_package(project) for project in LIBRARIES) else ""
-    lines = [f"ccr={' '.join(ccr)}", f"plugins={' '.join(plugins)}", f"libraries={libraries}"]
-    output = os.environ.get("GITHUB_OUTPUT")
-    if output and not args.dry_run:
-        with open(output, "a") as f:
-            f.write("\n".join(lines) + "\n")
-    print("\n".join(lines))
+    libraries = "true" if any(new_package(p) for p in of_kind("library")) else ""
+    write_outputs([f"ccr={' '.join(ccr)}", f"plugins={' '.join(plugins)}", f"libraries={libraries}"], args.dry_run)
 
 
 def remove(path, dry_run):
@@ -549,6 +583,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dry-run", action="store_true", help="print instead of changing anything")
     commands = parser.add_subparsers(dest="command", required=True)
+    chooser = commands.add_parser("select")
+    chooser.add_argument("kind", choices=("cli", "plugins", "libraries"))
+    chooser.add_argument("names", nargs="*")
     for name in ("plan", "filter", "prune", "describe", "marker", "nuget-pending", "preview"):
         command = commands.add_parser(name)
         command.add_argument("--tag", required=True)
@@ -565,7 +602,7 @@ def main():
             command.add_argument("--nuget", action="store_true", help="preview the NuGet pushes")
             command.add_argument("--publishing-type", choices=("USER_MANAGED", "AUTOMATIC"), default="USER_MANAGED")
     args = parser.parse_args()
-    {"plan": plan, "filter": filter_dir, "prune": prune, "describe": describe, "marker": marker,
+    {"select": select, "plan": plan, "filter": filter_dir, "prune": prune, "describe": describe, "marker": marker,
      "nuget-pending": nuget_pending, "preview": preview}[args.command](args)
 
 

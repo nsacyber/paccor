@@ -1,50 +1,10 @@
-import org.gradle.internal.os.OperatingSystem
-
 def dotnetUnavailableMessage = "The .NET SDK is required to build paccor distribution packages."
 def dotnetPublishFailedMessage = ".NET publish did not complete successfully."
 
 def dotnetStage = [failure: null]
 
-def dotnetAvailableValue = null
-def dotnetExecutableValue = null
-def dotnetExecutable = {
-    if (dotnetAvailableValue != null) {
-        return dotnetExecutableValue
-    }
-
-    // Check for dotnet and dotnet.exe!
-    def executableNames = OperatingSystem.current().isWindows()
-            ? ["dotnet.exe", "dotnet"]
-            : ["dotnet"]
-    def pathCandidates = (System.getenv("PATH") ?: "")
-            .split(File.pathSeparator)
-            .findAll {
-                    it != null
-                    && !it.isBlank()
-            }.collectMany {
-                    dir -> executableNames.collect {
-                        name -> "${dir}/${name}".toString()
-                    }
-            }
-    def fallbackCandidates = ["/bin/dotnet", "/usr/bin/dotnet", "/usr/local/bin/dotnet"]
-    dotnetExecutableValue = (pathCandidates + fallbackCandidates).find { candidate ->
-        file(candidate).canExecute()
-    }
-    dotnetAvailableValue = dotnetExecutableValue != null
-
-    return dotnetExecutableValue
-}
-
-def dotnetAvailable = {
-    if (dotnetAvailableValue != null) {
-        return dotnetAvailableValue
-    }
-
-    dotnetExecutable()
-    return dotnetAvailableValue
-}
-
 // Enable incremental dotnet publishing
+// All of dotnet/: the CLIs build with the shared targets there (Directory.Build.targets, PluginBundle.targets).
 def dotnetInputs = fileTree(dotnetSourceDir) {
     include "**/*.cs"
     include "**/*.csproj"
@@ -177,6 +137,11 @@ tasks.register("stageDotnet") {
         if (!dotnetAvailable()) {
             dotnetStage.failure = dotnetUnavailableMessage
             logger.lifecycle("Skipping .NET staging: ${dotnetUnavailableMessage}")
+            return
+        }
+        if (tools.isEmpty()) {
+            dotnetStage.failure = "No component class registry CLI found: no project under dotnet/ sets PaccorRelease to cli."
+            logger.lifecycle("Skipping .NET staging: ${dotnetStage.failure}")
             return
         }
 

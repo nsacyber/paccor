@@ -88,7 +88,7 @@ def configureCcrCliLinuxPackageTask = { task, String tool, String packageType, S
     task.link(ccrCliCommandLink(tool), "${installRoot}/${tool}")
 }
 
-ccrCliPackages.each { tool, metadata ->
+tools.each { tool ->
     def capitalizedTool = tool.toString()
 
     def linuxZipTask = tasks.register("ccrCliLinuxZip${capitalizedTool}", Zip) {

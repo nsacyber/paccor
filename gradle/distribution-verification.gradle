@@ -305,7 +305,7 @@ tasks.register("verifyCcrCliPackages") {
     dependsOn "ccrCliPackages"
 
     doLast {
-        ccrCliPackages.each { tool, metadata ->
+        tools.each { tool ->
             def linuxZip = tasks.named("ccrCliLinuxZip${tool}").get().archiveFile.get().asFile
             def winZip = tasks.named("ccrCliWinZip${tool}").get().archiveFile.get().asFile
             def deb = tasks.named("ccrCliDeb${tool}").get().archiveFile.get().asFile

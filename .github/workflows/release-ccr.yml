@@ -13,21 +13,16 @@ on:
         required: true
         type: string
       tools:
-        description: Space-separated CLIs to release (SmbiosCli, PcieCli, StorageCli), or ALL
+        description: Space-separated CLI project names (for example SmbiosCli), or ALL
         required: true
         type: string
   workflow_dispatch:
     inputs:
-      ccr_cli_tool:
-        description: CCR CLI tool to release
+      tools:
+        description: Space-separated CLI project names (for example SmbiosCli), or ALL; the projects that set PaccorRelease to cli
         required: true
-        type: choice
+        type: string
         default: ALL
-        options:
-          - SmbiosCli
-          - PcieCli
-          - StorageCli
-          - ALL
       tag:
         description: Release tag to build and attach to; empty to use the tag the workflow runs on
         required: false
@@ -43,7 +38,7 @@ jobs:
     env:
       CCR_DIST_DIR: build/distributions/ccr
       TAG: ${{ inputs.tag || github.ref_name }}
-      TOOLS: ${{ inputs.tools || inputs.ccr_cli_tool }}
+      TOOLS: ${{ inputs.tools }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
@@ -74,17 +69,11 @@ jobs:
             echo "gradle_tasks=ccrCliPackages verifyCcrCliPackages" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # Fails on a name that is not a CLI project.
+          tools=$(python3 .github/scripts/release_tool.py select cli $TOOLS | sed -n 's/^tools=//p')
           tasks=""
-          for tool in $TOOLS; do
-            case "$tool" in
-              SmbiosCli|PcieCli|StorageCli)
-                tasks="$tasks ccrCliLinuxZip${tool} ccrCliWinZip${tool} ccrCliDeb${tool} ccrCliRpm${tool}"
-                ;;
-              *)
-                echo "Unknown CCR CLI tool: $tool" >&2
-                exit 1
-                ;;
-            esac
+          for tool in $tools; do
+            tasks="$tasks ccrCliLinuxZip${tool} ccrCliWinZip${tool} ccrCliDeb${tool} ccrCliRpm${tool}"
           done
           echo "gradle_tasks=$tasks" >> "$GITHUB_OUTPUT"
       - name: Build CCR packages

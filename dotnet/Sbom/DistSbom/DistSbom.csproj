@@ -13,6 +13,7 @@
     <ToolCommandName>paccor-dist-sbom</ToolCommandName>
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.DistSbom</PackageId>
+    <PaccorRelease>library</PaccorRelease>
     <Description>Generates and verifies signed CycloneDX SBOMs for release artifacts: each archive or package with its digest and an inventory of its contents.</Description>
     <Version>0.5.1</Version>
     <PackageTags>paccor;sbom;cyclonedx;openpgp;release;distribution;tool</PackageTags>

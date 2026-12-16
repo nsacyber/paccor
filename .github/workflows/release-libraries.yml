@@ -58,14 +58,15 @@ jobs:
         uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+      - name: Find the libraries
+        id: select
+        # The projects that set PaccorRelease to library.
+        run: python3 .github/scripts/release_tool.py select libraries
       - name: Pack
+        env:
+          PROJECTS: ${{ steps.select.outputs.projects }}
         run: |
-          for project in \
-            dotnet/HardwareManifestPlugin/HardwareManifestPlugin/HardwareManifestPlugin.csproj \
-            dotnet/HardwareManifestPlugin/HardwareManifestPluginManager/HardwareManifestPluginManager.csproj \
-            dotnet/Sbom/DirectorySbom/DirectorySbom.csproj \
-            dotnet/Sbom/DistSbom/DistSbom.csproj \
-            dotnet/Sbom/PluginSbom/PluginSbom.csproj; do
+          for project in $PROJECTS; do
             dotnet pack "$project" -c Release -o "$OUT_DIR"
           done
           sha256sum "$OUT_DIR"/*.nupkg
@@ -87,10 +88,8 @@ jobs:
           # The libraries' own assemblies, and the tools' own runtime configuration; their packages are described by
           # the .deps.json files.
           SBOM_FIRST_PARTY: "lib/**/*.dll tools/**/*.deps.json tools/**/*.runtimeconfig.json"
-          SBOM_PROJECTS: >-
-            dotnet/HardwareManifestPlugin/HardwareManifestPlugin/HardwareManifestPlugin.csproj
-            dotnet/HardwareManifestPlugin/HardwareManifestPluginManager/HardwareManifestPluginManager.csproj
-            dotnet/Sbom/DirectorySbom/DirectorySbom.csproj
+          # The libraries that are not tools: a tool's package carries its own .deps.json.
+          SBOM_PROJECTS: ${{ steps.select.outputs.sbom_projects }}
         run: |
           export GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
           export GPG_PASSPHRASE_FILE=/dev/shm/gpg_pass.txt

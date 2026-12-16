@@ -17,6 +17,21 @@ approved the Publish workflow, and published what it uploaded in the Central Por
    [central.sonatype.com/publishing/deployments](https://central.sonatype.com/publishing/deployments).
 7. Promote the `paccor-<tag>` staging group on nuget.org.
 
+## What gets released
+
+Nothing in the workflows, the release tool or the Gradle build lists the .NET projects. Each project says what it is,
+and `dotnet/Release.proj` reports it (`dotnet msbuild dotnet/Release.proj -t:ReleaseInfo -getTargetResult:ReleaseInfo`
+lists them, without restoring or building):
+
+| Kind | How a project declares it | Released as |
+| --- | --- | --- |
+| Plugin | sets `PluginBundleName` (see `dotnet/PluginBundle.targets`) | its NuGet package, with every packable project it references, directly or not |
+| Library | `<PaccorRelease>library</PaccorRelease>` | its NuGet package, packed with the other libraries |
+| CCR CLI | `<PaccorRelease>cli</PaccorRelease>` and `<PaccorCliPackageName>` | Gradle's zip, deb and rpm, named after `PaccorCliPackageName` and the project's `Version` |
+
+To release a new plugin, library or CLI, add the property to its project; to stop releasing one, remove it. The
+properties are read by `dotnet/Directory.Build.targets`.
+
 ## The flow
 
 1. **Release.** Create the tag and publish the GitHub release. The **Release Assets** workflow (`release.yml`) runs and
@@ -69,7 +84,8 @@ assets. CLI and package versions attached to an earlier release, or already on n
 ### Running a component workflow by hand
 
 `release-ccr.yml`, `release-plugins.yml` and `release-libraries.yml` can still be run on their own, for example to rebuild
-one plugin. Give the tag of the release to attach to. A version already attached to another release, or already on
+one plugin. Name what to build (`ALL`, or for example `SmbiosCli` or `paccor.smbios`; a name that is not a CLI or
+plugin project fails the run) and give the tag of the release to attach to. A version already attached to another release, or already on
 nuget.org, is left out. The plugin and library workflows can also build without attaching, for testing; their packages
 are then kept as the run's artifacts.
 
