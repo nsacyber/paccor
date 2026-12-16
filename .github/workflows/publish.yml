@@ -43,8 +43,6 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.tag }}
       - name: What this run will publish
         id: preview
         env:
@@ -74,8 +72,6 @@ jobs:
           echo "TRUST_DIR=$RUNNER_TEMP/trust" >> "$GITHUB_ENV"
           echo "NUGET_DIR=$RUNNER_TEMP/nuget" >> "$GITHUB_ENV"
       - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.tag }}
       - name: Check the release key
         # The key the release's SBOMs are verified with must be the one SECURITY.md names.
         run: |
