@@ -78,6 +78,9 @@ run stopped:
 
 GitHub asks for the environment's approval again on a re-run.
 
+Publish runs the release tool, the Maven Central script, the SBOM verifier and the `SECURITY.md` fingerprint from the
+branch you run it from (normally `main`), not from the tag, so a fix to them on `main` applies to a release already made.
+
 Rerunning **Release Assets** for a tag (from the Actions tab, with the tag) rebuilds the distributions and replaces their
 assets. CLI and package versions attached to an earlier release, or already on nuget.org, are not attached again.
 

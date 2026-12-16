@@ -60,7 +60,7 @@ RELEASE_PROJ = Path(__file__).resolve().parents[2] / "dotnet" / "Release.proj"
 
 DOWNLOADS_START = "<!-- paccor:downloads:start -->"
 DOWNLOADS_END = "<!-- paccor:downloads:end -->"
-MARKER = re.compile(r"^<!-- paccor:(?P<name>[a-z-]+)=(?P<value>[^ ]*) -->$", re.M)
+MARKER = re.compile(r"^<!-- paccor:(?P<name>[a-z-]+)=(?P<value>[^ \r\n]*) -->(?=\r?$)", re.M)
 
 
 def fail(message):
@@ -292,7 +292,7 @@ def markers(body):
 
 def with_marker(body, name, value):
     line = f"<!-- paccor:{name}={value} -->"
-    pattern = re.compile(rf"^<!-- paccor:{re.escape(name)}=[^ ]* -->$", re.M)
+    pattern = re.compile(rf"^<!-- paccor:{re.escape(name)}=[^ \r\n]* -->(?=\r?$)", re.M)
     if pattern.search(body):
         return pattern.sub(line, body)
     return body.rstrip("\n") + "\n\n" + line + "\n"
@@ -351,8 +351,8 @@ def downloads(tag):
     key_asset = by_name.get("paccor-public-key.asc")
     lines.append("Each file has a CycloneDX SBOM and the SBOM's signature beside it, signed with the "
                  + (f"[release key]({key_asset['browser_download_url']})" if key_asset else "release key")
-                 + f" (fingerprint in [SECURITY.md]({base}/blob/{tag}/SECURITY.md)). SHA-256 digests and sizes are "
-                 + "GitHub's. Packages unchanged in this release link to the release that first carried them.")
+                 + f" (fingerprint in [SECURITY.md]({base}/blob/{tag}/SECURITY.md)). Packages unchanged in "
+                 + "this release link to the release that first carried them.")
     lines.append("")
 
     distributions = sorted((a for a in current["assets"] if PACCOR_DIST.match(a["name"])
