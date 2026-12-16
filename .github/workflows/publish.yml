@@ -124,7 +124,7 @@ jobs:
         if: steps.nuget.outputs.count != '' && steps.nuget.outputs.count != '0'
         uses: NuGet/login@v1
         with:
-          user: ${{ vars.NUGET_USER }}
+          user: ${{ secrets.NUGET_USER }}
       - name: Stage on NuGet
         if: steps.nuget.outputs.count != '' && steps.nuget.outputs.count != '0'
         env:

@@ -100,7 +100,7 @@ are then kept as the run's artifacts.
     - Secrets `CENTRAL_TOKEN_USERNAME` and `CENTRAL_TOKEN_PASSWORD`: a Central Portal user token, generated at
       [central.sonatype.com/usertoken](https://central.sonatype.com/usertoken) with an expiry date. The workflow derives
       the Bearer header from the two; store nothing else. Generate a new token before it expires.
-    - Variable `NUGET_USER`: your nuget.org profile name (not your email address).
+    - Secret `NUGET_USER`: your nuget.org profile name (not your email address).
 
 ### nuget.org
 
@@ -118,7 +118,7 @@ organization, open **Trusted Publishing** under your account, and add a GitHub A
 
 With only the stage scope, the workflow cannot publish a package directly: every version waits for you to promote it.
 
-Set the `publish` environment's `NUGET_USER` variable to the profile name of the account that created the policy (not
+Set the `publish` environment's `NUGET_USER` secret to the profile name of the account that created the policy (not
 its email address). The policy stays active only while that account is a member of the organization; if it leaves,
 create the policy again from another administrator and change `NUGET_USER`. Only a job running in the `publish`
 environment of `publish.yml` can get a key, and each key lasts one hour. A policy for a private repository is active for
