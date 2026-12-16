@@ -34,11 +34,13 @@ public class ComponentAddressDeserializerTest {
     public void testDeserializeEmpty() throws Exception {
         String json = "{}";
         ObjectMapper mapper = ObjectMapperFactory.create();
-        // The current implementation of handleOneElement might fail if there are no elements
-        // because it calls iterator().next().
-        // But the main deserialize method filters for size == 1 or 2.
-        // Size 0 will return null (which might throw JacksonIOException due to orElseThrow).
-        
         Assertions.assertThrows(Exception.class, () -> mapper.readValue(json, ComponentAddress.class));
+    }
+
+    @Test
+    public void twoElementsWithoutTypeAndValueFail() {
+        ObjectMapper mapper = ObjectMapperFactory.create();
+        Assertions.assertThrows(Exception.class,
+                () -> mapper.readValue("{\"addressType\": \"ethernetMac\", \"other\": \"00:11:22:33:44:55\"}", ComponentAddress.class));
     }
 }

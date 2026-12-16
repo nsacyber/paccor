@@ -242,6 +242,27 @@ public final class ASN1Utils {
     }
 
     /**
+     * Resize the given ASN1OctetString to the given sequenceSize. Shorter values get leading zero octets, and leading
+     * zero octets beyond the size are dropped. A value that only fits by dropping a non-zero octet is refused, since
+     * truncating it would state a different value.
+     * @param sequenceSize the required number of octets
+     * @param value the octets
+     * @return the octets, exactly sequenceSize long
+     * @throws IllegalArgumentException if the value has a non-zero octet beyond sequenceSize
+     */
+    public static ASN1OctetString resizeOctetsWithoutLoss(int sequenceSize, @NonNull ASN1OctetString value) {
+        byte[] octets = value.getOctets();
+        int extra = Math.max(0, octets.length - sequenceSize);
+        for (int index = 0; index < extra; index++) {
+            if (octets[index] != 0) {
+                throw new IllegalArgumentException("Octet value " + HexNormalizer.toHexString(octets) + " does not fit in "
+                        + sequenceSize + " octets.");
+            }
+        }
+        return resizeOctets(sequenceSize, value);
+    }
+
+    /**
      * Resize the given byte array to the given sequenceSize.
      * If the value already meets the requested sequenceSize, or if the value is null, the value will pass through.
      * If sequenceSize is smaller than value size, octets will be truncated from MSB.

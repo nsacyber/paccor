@@ -391,4 +391,27 @@ public class ASN1UtilsTest {
         Assertions.assertNotNull(result);
         Assertions.assertArrayEquals(new byte[]{0, 10, 27, 44}, result.getOctets());
     }
+
+    /**
+     * A fixed-size value is padded, and drops only leading zero octets; one that would lose a non-zero octet is refused,
+     * for a component class value and a platform class alike.
+     */
+    @Test
+    public void resizeOctetsWithoutLossNeverChangesTheValue() {
+        Assertions.assertArrayEquals(new byte[] {0, 0, 3, 3},
+                ASN1Utils.resizeOctetsWithoutLoss(4, new DEROctetString(new byte[] {3, 3})).getOctets());
+        Assertions.assertArrayEquals(new byte[] {0, 3, 0, 3},
+                ASN1Utils.resizeOctetsWithoutLoss(4, new DEROctetString(new byte[] {0, 0, 3, 0, 3})).getOctets());
+        Assertions.assertThrows(IllegalArgumentException.class,
+                () -> ASN1Utils.resizeOctetsWithoutLoss(4, new DEROctetString(new byte[] {1, 0, 3, 0, 3})));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> ComponentClass.builder()
+                .componentClassRegistry(TCGObjectIdentifier.tcgRegistryComponentClassPcie)
+                .componentClassValue(new DEROctetString(new byte[] {1, 0, 2, 0, 0}))
+                .build());
+        Assertions.assertThrows(IllegalArgumentException.class, () -> TCGPlatformSpecification.builder()
+                .version(TCGSpecificationVersion.builder().majorVersion(new ASN1Integer(2)).minorVersion(new ASN1Integer(0))
+                        .revision(new ASN1Integer(1)).build())
+                .platformClass(new DEROctetString(new byte[] {1, 0, 0, 0, 1}))
+                .build());
+    }
 }

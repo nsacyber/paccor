@@ -10,7 +10,8 @@ import paccor.tcg.credential.TCGSpecificationVersion;
 
 /**
  * Checks that a platform certificate follows the version of the TCG Platform Certificate Profile it declares in its
- * tcgCredentialSpecification attribute.
+ * tcgCredentialSpecification attribute. The version a certificate follows is the version of its platform configuration
+ * attribute; a certificate without one is held to the version it declares.
  */
 public final class SpecificationValidator {
     private SpecificationValidator() {}
@@ -45,7 +46,7 @@ public final class SpecificationValidator {
             issues.add("Declared TCG credential specification " + declared.describe()
                     + " is not mapped to a supported certificate family.");
         }
-        if (actual == null) {
+        if (actual == null && expected == null) {
             issues.add("Could not infer certificate specification version from platform configuration attributes.");
         }
         if (actual != null && expected != null && actual != expected) {

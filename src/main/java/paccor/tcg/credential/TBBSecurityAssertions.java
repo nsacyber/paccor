@@ -116,6 +116,16 @@ public class TBBSecurityAssertions extends ASN1Object {
 	);
 
 	/**
+	 * The trait types the version 1.x TBBSecurityAssertions sequence can state, one of each.
+	 */
+	public static final Set<Class<? extends Trait<?, ?>>> VERSION_1_TRAIT_TYPES = Set.of(
+			CommonCriteriaTrait.class,
+			FIPSLevelTrait.class,
+			ISO9000Trait.class,
+			RTMTrait.class
+	);
+
+	/**
 	 * Attempts to cast the provided object.
 	 * If the object is an ASN1Sequence, the object is parsed by fromASN1Sequence.
 	 * @param obj the object to parse
@@ -198,6 +208,20 @@ public class TBBSecurityAssertions extends ASN1Object {
 			}
 		}
 		return new DERSequence(vec);
+	}
+
+	/**
+	 * The encoding that keeps all this value holds. Different than ({@link #toASN1Primitive()}, that drops traits.)
+	 * @return the 1.x sequence or the traits
+	 */
+	public ASN1Object toLosslessForm() {
+		if (traits == null || traits.isEmpty()) {
+			return this;
+		}
+		boolean statesVersion = version != null && !version.hasValue(0);
+		boolean fitsVersion1 = traits.entrySet().stream()
+				.allMatch(entry -> VERSION_1_TRAIT_TYPES.contains(entry.getKey()) && entry.getValue().size() <= 1);
+		return statesVersion && fitsVersion1 ? this : traits;
 	}
 
 	/**

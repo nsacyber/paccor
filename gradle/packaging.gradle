@@ -20,8 +20,8 @@ ospackage {
     version = project.version
     release = 1
 
-    fileMode 0644
-    dirMode 0755
+    fileMode = 0644
+    dirMode = 0755
 
     recommends('dmidecode', '3.2', (int)(GREATER | EQUAL))
     recommends('ethtool')
@@ -88,7 +88,7 @@ def configureCcrCliLinuxPackageTask = { task, String tool, String packageType, S
     task.link(ccrCliCommandLink(tool), "${installRoot}/${tool}")
 }
 
-ccrCliPackages.each { tool, metadata ->
+tools.each { tool ->
     def capitalizedTool = tool.toString()
 
     def linuxZipTask = tasks.register("ccrCliLinuxZip${capitalizedTool}", Zip) {

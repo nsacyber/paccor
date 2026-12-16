@@ -16,11 +16,12 @@ import org.cyclonedx.model.License
 import org.cyclonedx.model.LicenseChoice
 import org.cyclonedx.model.OrganizationalEntity
 
-version = "2.0r20"
+version = "2.0r21"
 
 // Build is split up into multiple files.
 
 apply from: "$rootDir/gradle/config.gradle" // config must be first
+group = mavenGroupId // also names paccor in the runtime SBOM
 apply from: "$rootDir/gradle/content.gradle"
 apply from: "$rootDir/gradle/java.gradle"
 apply from: "$rootDir/gradle/docs.gradle"

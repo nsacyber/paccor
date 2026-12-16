@@ -42,10 +42,12 @@ public record Pkcs11SignatureStrategy(
         File pkcs11PinFile) implements SignatureStrategy {
     @Override
     public byte[] sign(byte[] content, AlgorithmIdentifier algId) throws PaccorException {
-        String pin = null;
+        String pin;
         try {
             pin = resolvePin();
-        } catch (Exception ignored) {}
+        } catch (IOException e) {
+            throw new Pkcs11Exception("Could not read the PKCS#11 PIN file " + pkcs11PinFile + ": " + e.getMessage(), e);
+        }
         if (pin == null || pin.isBlank()) {
             throw new Pkcs11Exception("Could not resolve PKCS11 PIN");
         }
@@ -57,7 +59,7 @@ public record Pkcs11SignatureStrategy(
         return false;
     }
 
-    private String resolvePin() throws Exception {
+    private String resolvePin() throws IOException {
         if (pkcs11Pin != null) {
             return pkcs11Pin;
         }

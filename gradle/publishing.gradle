@@ -1,4 +1,9 @@
 // Maven packaging and signing
+
+// The Maven Central bundle (see centralBundle below).
+def centralBundleDir = layout.buildDirectory.dir("central-bundle")
+def centralBundleRepository = layout.buildDirectory.dir("central-bundle/repository")
+
 publishing {
     publications {
         create("mavenJava", MavenPublication) {
@@ -40,6 +45,12 @@ publishing {
         }
     }
     repositories {
+        // A local repository holding the signed publication as Maven Central lays it out.
+        // centralBundle zips it.
+        maven {
+            name = 'centralBundle'
+            url = centralBundleRepository
+        }
         maven {
             name = 'sonatype'
             def user = firstNonBlankProperty('sonatypeUsername', 'ossrhUsername') ?: ""
@@ -58,8 +69,36 @@ publishing {
 }
 
 signing {
-    required { gradle.taskGraph.allTasks.any { it.name.startsWith('publish') || it.name.startsWith('sign') } }
+    required = { gradle.taskGraph.allTasks.any { it.name.startsWith('publish') || it.name.startsWith('sign') } }
+    def inMemoryKey = firstNonBlankProperty('signingKey')
+    if (inMemoryKey) {
+        def inMemoryKeyId = firstNonBlankProperty('signingKeyId')
+        def inMemoryPassword = firstNonBlankProperty('signingPassword') ?: ""
+        if (inMemoryKeyId) {
+            useInMemoryPgpKeys(inMemoryKeyId, inMemoryKey, inMemoryPassword)
+        } else {
+            useInMemoryPgpKeys(inMemoryKey, inMemoryPassword)
+        }
+    }
     sign publishing.publications.mavenJava
+}
+
+def publishToCentralBundle = tasks.named("publishMavenJavaPublicationToCentralBundleRepository")
+publishToCentralBundle.configure {
+    def repositoryDir = centralBundleRepository
+    doFirst {
+        repositoryDir.get().asFile.deleteDir()
+    }
+}
+tasks.register("centralBundle", Zip) {
+    group = "publishing"
+    description = "Builds the signed Maven Central bundle for the Central Portal."
+    dependsOn publishToCentralBundle
+    from(centralBundleRepository) {
+        exclude "**/maven-metadata.xml*" // repository metadata, not part of a component
+    }
+    archiveFileName = "paccor-${project.version}-central-bundle.zip"
+    destinationDirectory = centralBundleDir
 }
 
 def firstNonBlankProperty(String... names) {

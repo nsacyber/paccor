@@ -1,8 +1,11 @@
 package paccor.validator;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERUTF8String;
@@ -12,6 +15,7 @@ import paccor.normalization.ComponentCanonicalizer;
 import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.tcg.credential.ComponentClass;
 import paccor.tcg.credential.ComponentIdentifierV2;
+import paccor.tcg.credential.Definitions;
 import paccor.tcg.credential.PlatformConfigurationV2;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitMap;
@@ -135,6 +139,26 @@ class ComponentMatcherOptionsTest {
         ComponentValidationReport legacy = new ComponentValidationReport(false, List.of("x"));
         Assertions.assertTrue(legacy.match().complete());
         Assertions.assertTrue(legacy.differences().isEmpty());
+    }
+
+    @Test
+    void largeComponentListsMatchPromptly() {
+        byte[] ram = {0, 6, 0, 1};
+        List<TraitMap> reported = IntStream.range(0, Definitions.MAX_COLLECTION_ELEMENTS)
+                .mapToObj(index -> component(TCGObjectIdentifier.tcgRegistryComponentClassTcg, ram, "Acme", "DIMM", "SN-" + index, null))
+                .toList();
+        List<TraitMap> certified = new ArrayList<>(reported.reversed());
+        certified.set(0, component(TCGObjectIdentifier.tcgRegistryComponentClassTcg, ram, "Acme", "DIMM", "SN-OTHER", null));
+
+        List<ComponentDifference> differences = Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+            ComponentMatcher.MatchResult result = ComponentMatcher.NORMALIZED.match(reported, certified);
+            Assertions.assertEquals(1, result.unmatchedExpected().size());
+            Assertions.assertEquals(1, result.unmatchedActual().size());
+            return ComponentMatcher.NORMALIZED.differences(result);
+        });
+
+        Assertions.assertEquals(1, differences.size());
+        Assertions.assertEquals(List.of(TCGObjectIdentifier.tcgTrCatComponentSerial), categories(differences.getFirst()));
     }
 
     private static List<ASN1ObjectIdentifier> categories(ComponentDifference difference) {

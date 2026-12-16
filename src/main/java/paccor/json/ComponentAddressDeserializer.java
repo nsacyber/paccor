@@ -52,7 +52,9 @@ public class ComponentAddressDeserializer extends ValueDeserializer<ComponentAdd
                                 .addressType(JsonSchemaValue.lookup(typeNode.asString(), ComponentSchema.AddressTypeValue.class).oid())
                                 .addressValue(ASN1Utils.getUTF8String(HexNormalizer.normalizeMac(valueNode.asString())))
                                 .build()))
-                .orElseGet(() -> ComponentAddress.builder().build());
+                .orElseThrow(() -> JacksonIOException.construct(new IOException("A component address needs both "
+                        + ComponentSchema.AddressField.ADDRESS_TYPE_FIELD.getJsonName() + " and "
+                        + ComponentSchema.AddressField.ADDRESS_VALUE_FIELD.getJsonName() + ": " + node)));
     }
 
     private ComponentAddress handleOneElement(JsonNode node, boolean caseSens) {

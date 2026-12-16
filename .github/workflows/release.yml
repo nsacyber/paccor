@@ -1,16 +1,59 @@
 name: Release Assets
 
+# The one release workflow: publishing a GitHub release starts it.
+#   * distributions are built every time
+#   * a component class registry CLI, plugin or library is built only when its version is not released yet
+#       * bumping a version is what releases it.
+# Everything is signed and attached to the release with a signed CycloneDX SBOM
+# The release description lists the newest version of everything with its digest and size.
+# See the Publish workflow after testing or when ready to publish.
+
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and attach to (the release must exist)
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  upload-assets:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      ccr: ${{ steps.plan.outputs.ccr }}
+      plugins: ${{ steps.plan.outputs.plugins }}
+      libraries: ${{ steps.plan.outputs.libraries }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Find the versions not released yet
+        id: plan
+        run: python3 .github/scripts/release_tool.py plan --tag "$TAG"
+
+  paccor:
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
 
     steps:
       - name: Install packages into runner
@@ -18,6 +61,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y debsigs rpm cpio
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -29,30 +74,45 @@ jobs:
           java-version: '25'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
-      - name: Build packages
+      - name: Build packages and the Maven Central bundle
+        env:
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.GPG_PRIVATE_KEY }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          ./gradlew clean build release -x javadoc
+          ./gradlew clean build release centralBundle
       - name: Artifacts SHA256
         shell: bash
         run: |
-          sha256sum build/distributions/*.{deb,rpm,zip} 2> /dev/null
+          sha256sum build/distributions/*.{deb,rpm,zip} build/central-bundle/*.zip 2> /dev/null
           ls -go --full-time build/distributions/*.{deb,rpm,zip} 2> /dev/null
+      - name: Keep the Maven Central bundle for the Publish workflow
+        uses: actions/upload-artifact@v7
+        with:
+          name: maven-central-bundle
+          path: build/central-bundle/*.zip
+          if-no-files-found: error
+          retention-days: 90
+          overwrite: true
       - name: Import GPG Key Natively
-        run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
       - name: Save GPG Passphrase to File
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          echo "${{ secrets.GPG_PASSPHRASE }}" > /dev/shm/gpg_pass.txt
-          chmod 600 /dev/shm/gpg_pass.txt
+          install -m 600 /dev/null /dev/shm/gpg_pass.txt
+          printf '%s\n' "$GPG_PASSPHRASE" > /dev/shm/gpg_pass.txt
       - name: Sign RPM and DEB
         run: |
           # Export GPG Public key
           KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
           gpg --armor --export "$KEY_ID" > build/distributions/paccor-public-key.asc
-        
+
           # Sign RPMs. Set up for SHA256
           echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
           echo "%_gpg_digest_algo sha256" >> ~/.rpmmacros
-          
+
           export GPG_TTY=/dev/null
           rpm --define "_gpg_sign_cmd_extra_args --pinentry-mode loopback --passphrase-file /dev/shm/gpg_pass.txt" --addsign build/distributions/*.rpm
 
@@ -60,7 +120,7 @@ jobs:
           for deb in build/distributions/*.deb; do
             [ -e "$deb" ] || continue
             echo "Signing DEB: $deb"
-            
+
             DEBSIGS_GPG_PROGRAM="gpg --batch --pinentry-mode loopback --passphrase-file /dev/shm/gpg_pass.txt" \
             debsigs --sign=origin --default-key="$KEY_ID" "$deb"
           done
@@ -68,7 +128,7 @@ jobs:
         env:
           SBOM_DIR: build/distributions
           SBOM_NAME: paccor
-          SBOM_VERSION: ${{ github.event.release.tag_name || github.ref_name }}
+          SBOM_VERSION: ${{ env.TAG }}
           # paccor's own code; libraries, tools and plugins are described by the SBOMs packaged beside them.
           SBOM_FIRST_PARTY: "**/bin/* **/lib/paccor-*.jar **/scripts/*.sh **/scripts/windows/*.ps1"
         run: |
@@ -78,49 +138,73 @@ jobs:
           .github/scripts/dist-sboms.sh "$SBOM_DIR" "$SBOM_NAME" "$SBOM_VERSION"
       - name: Erase GPG File
         if: always()
-        run: | 
+        run: |
           # Always erase the file
           shred -u /dev/shm/gpg_pass.txt
-      - name: Generate Markdown Table with Bash
-        id: generate_table
-        run: |
-          TABLE="| Filename | SHA-256 hash | File Size in Bytes |\n| :--- | :--- | :--- |\n"
-          
-          for FILE in build/distributions/*.{deb,rpm,zip}; do
-            if [ -f "$FILE" ]; then
-              SIZE=$(stat -c%s "$FILE")
-              HASH=$(sha256sum "$FILE" | awk '{print $1}')
-              TABLE="${TABLE}| \`${FILE}\` | ${HASH} | \`${SIZE}\` |\n"
-            fi
-          done
-          
-          # Markdown
-          echo "HASH_TABLE<<EOF" >> $GITHUB_OUTPUT
-          echo -e "$TABLE" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-      - name: Append Table to Release Description
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HASH_TABLE: ${{ steps.generate_table.outputs.HASH_TABLE }}
-          RELEASE_ID: ${{ github.event.release.id }}
-          REPO_NAME: ${{ github.repository }}
-        run: |
-          EXISTING_BODY=$(gh api repos/$REPO_NAME/releases/$RELEASE_ID --jq '.body // ""')
-          
-          # printf can handle newlines and special markdown characters
-          printf -v UPDATED_BODY "%s\n\n%s" "$EXISTING_BODY" "$HASH_TABLE"
-          
-          gh api \
-          --silent \
-          --method PATCH \
-          -H "Accept: application/vnd.github+json" \
-          -H "X-GitHub-Api-Version: 2022-11-28" \
-          repos/$REPO_NAME/releases/$RELEASE_ID \
-          -f body="$UPDATED_BODY"
-
       - name: Upload Finished Assets to Release
         uses: softprops/action-gh-release@v3
-        if: github.ref_type == 'tag'
         with:
+          tag_name: ${{ env.TAG }}
           files: |
             build/distributions/*.{asc,deb,rpm,zip,cdx.json}
+
+  ccr:
+    needs: plan
+    if: needs.plan.outputs.ccr != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-ccr.yml
+    with:
+      tag: ${{ github.event.release.tag_name || inputs.tag }}
+      tools: ${{ needs.plan.outputs.ccr }}
+    secrets: inherit
+
+  plugins:
+    needs: plan
+    if: needs.plan.outputs.plugins != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-plugins.yml
+    with:
+      tag: ${{ github.event.release.tag_name || inputs.tag }}
+      plugins: ${{ needs.plan.outputs.plugins }}
+      attach: true
+    secrets: inherit
+
+  libraries:
+    needs: plan
+    if: needs.plan.outputs.libraries != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-libraries.yml
+    with:
+      tag: ${{ github.event.release.tag_name || inputs.tag }}
+      attach: true
+    secrets: inherit
+
+  describe:
+    # Runs whatever else failed, so the description always matches the assets attached.
+    needs: [paccor, ccr, plugins, libraries]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+      - name: Setup .NET
+        # The release tool reads the .NET projects to tell plugins from libraries.
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Remove superseded versions from the release
+        run: python3 .github/scripts/release_tool.py prune --tag "$TAG"
+      - name: Write the release's Downloads section
+        # The build run is recorded only when the Maven Central bundle was kept, for the Publish workflow to take it.
+        env:
+          BUILD_RUN: ${{ needs.paccor.result == 'success' && github.run_id || '' }}
+        run: python3 .github/scripts/release_tool.py describe --tag "$TAG" ${BUILD_RUN:+--build-run "$BUILD_RUN"}

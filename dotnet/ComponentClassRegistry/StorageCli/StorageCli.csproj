@@ -12,6 +12,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <PaccorRelease>cli</PaccorRelease>
+    <PaccorCliPackageName>paccor-storage-cli</PaccorCliPackageName>
   </PropertyGroup>
 
   <ItemGroup>

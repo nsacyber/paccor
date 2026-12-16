@@ -111,6 +111,28 @@ public final class PlatformCertificate {
 
     private static PlatformCertificate load(File file, byte[] bytes) {
         List<DecodedBlock> blocks = EncodedObjectReader.read(bytes);
+        PlatformCertificate certificate = fromBlocks(file, blocks);
+        Optional.ofNullable(certificate).flatMap(chosen -> blocks.stream()
+                        .filter(DecodedBlock::relabeled)
+                        .filter(block -> block.value() == chosen.getAttributeCertificate()
+                                || block.value() == chosen.getPublicKeyCertificate())
+                        .findFirst())
+                .ifPresent(block -> log.warning("PEM block " + block.index() + " is labeled " + block.label()
+                        + " but contains " + (block.attributeCertificate().isPresent() ? "an attribute" : "a public key")
+                        + " certificate; reading it as one."));
+        return certificate;
+    }
+
+    /**
+     * The platform certificate among decoded blocks, chosen as {@link #load(byte[])} chooses it.
+     * @param blocks the blocks, as {@link EncodedObjectReader#read(byte[])} returns them
+     * @return the platform certificate, or null if the blocks hold no certificate
+     */
+    public static PlatformCertificate fromBlocks(@NonNull List<DecodedBlock> blocks) {
+        return fromBlocks(null, blocks);
+    }
+
+    private static PlatformCertificate fromBlocks(File file, List<DecodedBlock> blocks) {
         return firstAttributeCertificate(blocks)
                 .map(ac -> fromAttributeCertificate(file, ac))
                 .or(() -> preferredPublicKeyCertificate(blocks).map(pkc -> fromPublicKeyCertificate(file, pkc)))

@@ -2,6 +2,7 @@ package paccor.json;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import paccor.tcg.credential.AttributeStatus;
 import paccor.tcg.credential.StatusTrait;
 import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.UTF8StringTrait;
@@ -9,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 
 public class TraitCollectionDeserializerTest {
     @Test
-    public void testDeserializeArray() throws Exception {
+    public void testDeserializeArray() {
         String json = """
             [
                 {
@@ -25,12 +26,12 @@ public class TraitCollectionDeserializerTest {
 
         Assertions.assertNotNull(collection);
         Assertions.assertEquals(2, collection.size());
-        Assertions.assertTrue(collection.get(0) instanceof StatusTrait);
-        Assertions.assertTrue(collection.get(1) instanceof UTF8StringTrait);
+        Assertions.assertInstanceOf(StatusTrait.class, collection.get(0));
+        Assertions.assertInstanceOf(UTF8StringTrait.class, collection.get(1));
     }
 
     @Test
-    public void testDeserializeObject() throws Exception {
+    public void testDeserializeObject() {
         String json = """
             {
                 "traits": [
@@ -45,11 +46,13 @@ public class TraitCollectionDeserializerTest {
 
         Assertions.assertNotNull(collection);
         Assertions.assertEquals(1, collection.size());
-        Assertions.assertTrue(collection.get(0) instanceof StatusTrait);
+        Assertions.assertEquals(1, collection.asList().size());
+        Assertions.assertInstanceOf(StatusTrait.class, collection.get(0));
+        Assertions.assertInstanceOf(AttributeStatus.class, collection.firstTraitValue(StatusTrait.class).orElseThrow());
     }
 
     @Test
-    public void testDeserializeSingleObjectInTraits() throws Exception {
+    public void testDeserializeSingleObjectInTraits() {
         String json = """
             {
                 "traits": {
@@ -62,11 +65,11 @@ public class TraitCollectionDeserializerTest {
 
         Assertions.assertNotNull(collection);
         Assertions.assertEquals(1, collection.size());
-        Assertions.assertTrue(collection.get(0) instanceof StatusTrait);
+        Assertions.assertInstanceOf(StatusTrait.class, collection.get(0));
     }
 
     @Test
-    public void testDeserializeEmpty() throws Exception {
+    public void testDeserializeEmpty() {
         String json = "[]";
         ObjectMapper mapper = ObjectMapperFactory.create();
         TraitCollection collection = mapper.readValue(json, TraitCollection.class);
@@ -76,7 +79,7 @@ public class TraitCollectionDeserializerTest {
     }
 
     @Test
-    public void testDeserializeNull() throws Exception {
+    public void testDeserializeNull() {
         String json = "null";
         ObjectMapper mapper = ObjectMapperFactory.create();
         TraitCollection collection = mapper.readValue(json, TraitCollection.class);

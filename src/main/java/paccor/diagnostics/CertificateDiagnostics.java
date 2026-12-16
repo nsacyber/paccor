@@ -240,9 +240,10 @@ public final class CertificateDiagnostics {
      * @return the diagnostic report; never throws for malformed input
      */
     public static DiagnosticReport inspect(byte[] bytes) {
-        Optional<PlatformCertificate> certificate = Optional.ofNullable(bytes).map(PlatformCertificate::loadSafe);
+        List<DecodedBlock> blocks = EncodedObjectReader.read(bytes);
+        Optional<PlatformCertificate> certificate = fromBlocksSafe(blocks);
         return new DiagnosticReport(
-                EncodedObjectReader.read(bytes),
+                blocks,
                 certificate,
                 certificate.map(CertificateDiagnostics::attributes).orElse(List.of()),
                 certificate.map(CertificateDiagnostics::extensions).orElse(List.of()),
@@ -250,6 +251,14 @@ public final class CertificateDiagnostics {
                 certificate.map(CertificateDiagnostics::platformTraits),
                 certificate.map(SpecificationValidator::validate),
                 certificate.map(CertificateDiagnostics::stringBounds).orElse(List.of()));
+    }
+
+    private static Optional<PlatformCertificate> fromBlocksSafe(List<DecodedBlock> blocks) {
+        try {
+            return Optional.ofNullable(PlatformCertificate.fromBlocks(blocks));
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
     }
 
     private static List<String> stringBounds(PlatformCertificate certificate) {

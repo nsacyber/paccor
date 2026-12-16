@@ -1,0 +1,141 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish
+        required: true
+        type: string
+      targets:
+        description: Where to publish
+        required: true
+        type: choice
+        default: maven-central and nuget
+        options:
+          - maven-central and nuget
+          - maven-central
+          - nuget
+      maven_publishing_type:
+        description: USER_MANAGED leaves the validated deployment for you to publish in the Central Portal; AUTOMATIC publishes it
+        required: true
+        type: choice
+        default: USER_MANAGED
+        options:
+          - USER_MANAGED
+          - AUTOMATIC
+
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    # Not in the environment, so it runs before the approval: read its summary, then approve.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # checks the build run still holds the Maven Central bundle
+    outputs:
+      work: ${{ steps.preview.outputs.work }}
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag }}
+      - name: What this run will publish
+        id: preview
+        env:
+          MAVEN_CENTRAL: ${{ contains(inputs.targets, 'maven-central') && '--maven-central' || '' }}
+          NUGET: ${{ contains(inputs.targets, 'nuget') && '--nuget' || '' }}
+          PUBLISHING_TYPE: ${{ inputs.maven_publishing_type }}
+        run: |
+          python3 .github/scripts/release_tool.py preview --tag "$TAG" $MAVEN_CENTRAL $NUGET \
+            --publishing-type "$PUBLISHING_TYPE"
+
+  publish:
+    # Skipped, without asking for approval, when there is nothing to publish.
+    needs: preview
+    if: needs.preview.outputs.work == 'true'
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      contents: write # records the Maven Central deployment and the staged packages in the release description
+      actions: read # downloads the Maven Central bundle from the release build
+      id-token: write # nuget.org trusted publishing
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Working directories
+        run: |
+          echo "TRUST_DIR=$RUNNER_TEMP/trust" >> "$GITHUB_ENV"
+          echo "NUGET_DIR=$RUNNER_TEMP/nuget" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Check the release key
+        # The key the release's SBOMs are verified with must be the one SECURITY.md names.
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern paccor-public-key.asc --dir "$TRUST_DIR"
+          expected=$(sed -n 's/.*Fingerprint: `\([0-9A-F ]*\)`.*/\1/p' SECURITY.md | tr -d ' ')
+          actual=$(gpg --show-keys --with-colons "$TRUST_DIR/paccor-public-key.asc" | awk -F: '/^fpr:/ { print $10; exit }')
+          if [ -z "$expected" ] || [ "$actual" != "$expected" ]; then
+            echo "The release key ($actual) is not the key SECURITY.md names ($expected)." >&2
+            exit 1
+          fi
+
+      - name: Maven Central
+        if: contains(inputs.targets, 'maven-central')
+        env:
+          CENTRAL_TOKEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          CENTRAL_TOKEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          PUBLISHING_TYPE: ${{ inputs.maven_publishing_type }}
+        run: .github/scripts/publish-maven-central.sh
+
+      - name: Collect the NuGet packages not on nuget.org or staged
+        id: nuget
+        if: contains(inputs.targets, 'nuget')
+        run: |
+          count=$(python3 .github/scripts/release_tool.py nuget-pending --tag "$TAG" "$NUGET_DIR" | tail -n 1)
+          echo "Packages to push: $count"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Setup .NET
+        if: steps.nuget.outputs.count != '' && steps.nuget.outputs.count != '0'
+        uses: actions/setup-dotnet@v5
+        with:
+          # dotnet package stage push needs the .NET 11 SDK.
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: Verify the NuGet packages against their signed SBOMs
+        if: steps.nuget.outputs.count != '' && steps.nuget.outputs.count != '0'
+        run: |
+          dotnet build dotnet/Sbom/DistSbom/DistSbom.csproj -c Release --nologo -v q
+          for package in "$NUGET_DIR"/*.nupkg "$NUGET_DIR"/*.snupkg; do
+            [ -e "$package" ] || continue
+            dotnet run --project dotnet/Sbom/DistSbom/DistSbom.csproj -c Release --no-build -- \
+              verify --artifact "$package" --trust "$TRUST_DIR" --key-expiry enforced
+          done
+      - name: NuGet login (OIDC to a temporary API key)
+        id: login
+        if: steps.nuget.outputs.count != '' && steps.nuget.outputs.count != '0'
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Stage on NuGet
+        if: steps.nuget.outputs.count != '' && steps.nuget.outputs.count != '0'
+        env:
+          # Read by dotnet package stage push, so the key is not on its command line.
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+          GROUP: paccor-${{ inputs.tag }}
+        run: |
+          # The symbol package beside each package is staged with it. Each staged package is recorded at once, so a
+          # re-run does not stage it again.
+          for package in "$NUGET_DIR"/*.nupkg; do
+            dotnet package stage push "$package" --source https://api.nuget.org/v3/index.json --group "$GROUP"
+            python3 .github/scripts/release_tool.py marker add --tag "$TAG" nuget-staged "$(basename "$package")"
+          done
+          echo "Staged in group $GROUP. Promote it on nuget.org, signed in with two-factor authentication."

@@ -27,9 +27,7 @@ SMBIOS_SCRIPT="$APP_HOME""/smbios.sh"
 HW_SCRIPT="$APP_HOME""/hw.sh" # For some components not covered by SMBIOS
 NVME_SCRIPT="$APP_HOME""/nvme.sh" # For nvme components
 
-## A collector command that fails must fail the run; otherwise the output would be partial evidence that looks
-## complete. Collector functions often run inside $(...), where a variable cannot carry the failure back, so failures
-## are recorded in a file and checked before any output is written.
+## A collector command that fails must fail the run
 TCG_FAILURES=$(mktemp "${TMPDIR:-/tmp}/tcg_ccr.XXXXXX") || exit 1
 trap 'rm -f "$TCG_FAILURES"' EXIT
 
@@ -41,6 +39,11 @@ tcgRun () {
         printf "%s\n" "tcg_ccr.sh: '$*' failed with exit status $status" >> "$TCG_FAILURES"
     fi
     return "$status"
+}
+
+## Record a collector failure that is not a command's exit status, such as output that cannot be parsed.
+tcgFail () {
+    printf "%s\n" "tcg_ccr.sh: $*" >> "$TCG_FAILURES"
 }
 
 ## Return 1, printing the recorded failures, if any collector command failed.

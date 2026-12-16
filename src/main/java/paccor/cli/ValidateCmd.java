@@ -5,9 +5,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import lombok.extern.java.Log;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import picocli.CommandLine.Command;
@@ -64,6 +65,8 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
     private List<String> ignoredTraitCategories;
     @Option(names = CliOptionNames.IGNORE_PCIE_VPD_LONG, description = "Leave the VPD segment out of PCIe component manufacturer, model, and serial values during component matching.")
     private boolean ignorePcieVpd;
+    @Option(names = CliOptionNames.ALLOW_UNCERTIFIED_COMPONENTS_LONG, description = "Accept components the platform reports that the certificate does not list. Every certificate component must still be found on the platform.")
+    private boolean allowUncertifiedComponents;
     @Option(names = CliOptionNames.PREV_PCERT_LONG, description = "Previous platform certificate file(s). Repeatable. Globs allowed.")
     private List<String> previousPlatformCertsList;
     @Option(names = CliOptionNames.TRUST_ANCHOR_LONG, description = "Trust anchor(s) and intermediate CA certificates. Repeatable. Globs allowed. If provided, the issuer cert must be self-signed or chain to a self-signed trust anchor. Previous platform certificates may be signed by --issuer-cert or by any certificate given here that chains to a self-signed anchor.")
@@ -111,6 +114,16 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
             common.printError(e.getMessage());
             return ClientExitCodes.USAGE_ERROR.code();
         }
+        List<String> unreadable = Stream.concat(
+                        unreadableFiles(CliOptionNames.TRUST_ANCHOR_LONG, trustAnchorList,
+                                file -> !EncodedObjectReader.certificates(List.of(file)).isEmpty(), "certificate"),
+                        unreadableFiles(CliOptionNames.CRL_LONG, crlList,
+                                file -> !EncodedObjectReader.crls(List.of(file)).isEmpty(), "CRL"))
+                .toList();
+        if (!unreadable.isEmpty()) {
+            unreadable.forEach(common::printError);
+            return ClientExitCodes.USAGE_ERROR.code();
+        }
         PlatformCertificate certificate = PlatformCertificate.load(platformCertFile);
         if (certificate == null) {
             common.printError("Could not read platform certificate provided.");
@@ -129,6 +142,7 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
                 .componentMatcherName(componentMatcherName)
                 .componentMatcher(matcher.orElse(null))
                 .skipComponentValidation(skipComponentValidation)
+                .allowUncertifiedComponents(allowUncertifiedComponents)
                 .validityPolicy(validityPolicy)
                 .algorithmPreferences(algorithms)
                 .checkTrust(checkTrust)
@@ -196,9 +210,10 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
     /**
      * @return a matcher built from the matcher name and the ignore options, or empty when no ignore option was
      *         given so the named matcher is used as is
-     * @throws IllegalArgumentException if an identity category is ignored
+     * @throws IllegalArgumentException if the matcher name is unknown or an identity category is ignored
      */
     private Optional<ComponentMatcher> configuredMatcher() {
+        ComponentMatcher named = resolveMatcher(componentMatcherName);
         List<ASN1ObjectIdentifier> categories = Optional.ofNullable(ignoredTraitCategories)
                                                         .orElse(List.of())
                                                         .stream()
@@ -212,10 +227,27 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
             return Optional.empty();
         }
         return Optional.of(ComponentMatcher.configure()
-                .raw(resolveMatcher(componentMatcherName) == ComponentMatcher.RAW)
+                .raw(named == ComponentMatcher.RAW)
                 .ignoredCategories(categories)
                 .ignorePcieVpd(ignorePcieVpd)
                 .build());
+    }
+
+    /**
+     * List unreadable files.
+     * @param option the option
+     * @param specifications the paths and globs given
+     * @param readable whether a file yields what the option needs
+     * @param kind what the option needs, such as CRL
+     * @return a message for each problem
+     */
+    private static Stream<String> unreadableFiles(String option, List<String> specifications, Predicate<File> readable, String kind) {
+        return Optional.ofNullable(specifications).orElse(List.of()).stream()
+                .filter(specification -> specification != null && !specification.isBlank())
+                .flatMap(specification -> GlobFileResolver.resolve(List.of(specification)).stream())
+                .filter(file -> !file.isDirectory())
+                .filter(readable.negate())
+                .map(file -> option + " " + file + " holds no " + kind + " that can be read.");
     }
 
     /**
@@ -229,17 +261,10 @@ public class ValidateCmd implements Callable<Integer>, HasCommonOptions {
     /**
      * The component matcher with a name, ignoring case: NORMALIZED (also DEFAULT and PCI_AWARE) or RAW (also STRICT).
      * @param componentMatcherName the name; null for the default
-     * @return the matcher; NORMALIZED, with a warning, for an unknown name
+     * @return the matcher
+     * @throws IllegalArgumentException for an unknown name
      */
     public static ComponentMatcher resolveMatcher(String componentMatcherName) {
-        String name = Optional.ofNullable(componentMatcherName).orElse("NORMALIZED");
-        return switch (name.toUpperCase(Locale.ROOT)) {
-            case "NORMALIZED", "DEFAULT", "PCI_AWARE" -> ComponentMatcher.NORMALIZED;
-            case "RAW", "STRICT" -> ComponentMatcher.RAW;
-            default -> {
-                log.warning("Unknown --component-matcher: " + name + ", using NORMALIZED");
-                yield ComponentMatcher.NORMALIZED;
-            }
-        };
+        return ComponentMatcher.named(componentMatcherName);
     }
 }

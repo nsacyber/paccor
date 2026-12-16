@@ -3,8 +3,15 @@ package paccor.cli;
 import paccor.cert.CertKind;
 import paccor.cert.TbsEnvelope;
 import java.io.File;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import paccor.crypto.HashAlgorithm;
 import paccor.crypto.SignatureService;
 import org.bouncycastle.asn1.DERNull;
@@ -119,6 +126,64 @@ public class AssembleCmdTest extends TestSupport {
         Assertions.assertEquals(0, code);
         String content = Files.readString(out.toPath());
         Assertions.assertTrue(content.startsWith("PKC"));
+    }
+
+    @Test
+    public void testStubWithoutKindIsRejected() throws Exception {
+        File envJson = tempFile("tbs-", ".json");
+        new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(envJson, TbsEnvelope.builder().build());
+        File out = tempFile("assembled-", ".txt");
+        int code = RootCmd.commandLine().execute(
+                "assemble",
+                "--in", envJson.getAbsolutePath(),
+                "--out", out.getAbsolutePath()
+        );
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), code);
+        Assertions.assertEquals(0, out.length());
+    }
+
+    @Test
+    public void testSerialZeroIsSignedWithAWarning() throws Exception {
+        AlgorithmIdentifier algId = new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption, DERNull.INSTANCE);
+        TbsEnvelope env = TbsEnvelope.builder()
+                .kind(CertKind.PKC)
+                .tbsDerB64(b64(AlgorithmCmdTbsTestData.pkcTbs(algId, BigInteger.ZERO)))
+                .sigAlgDerB64(b64(algId.getEncoded()))
+                .build();
+        File envJson = tempFile("tbs-", ".json");
+        new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(envJson, env);
+        File out = tempFile("assembled-", ".der");
+        List<String> warnings = new CopyOnWriteArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord logRecord) {
+                if (logRecord.getLevel() == Level.WARNING) {
+                    warnings.add(logRecord.getMessage());
+                }
+            }
+
+            @Override
+            public void flush() {}
+
+            @Override
+            public void close() {}
+        };
+        Logger logger = Logger.getLogger(CommonOptions.class.getName());
+        logger.addHandler(handler);
+        int code;
+        try {
+            code = RootCmd.commandLine().execute(
+                    "assemble",
+                    "--in", envJson.getAbsolutePath(),
+                    "--out", out.getAbsolutePath(),
+                    "--local-key", "src/test/resources/ca_2187.key",
+                    "--issuer-cert", "src/test/resources/ca_2187.crt"
+            );
+        } finally {
+            logger.removeHandler(handler);
+        }
+        Assertions.assertEquals(0, code);
+        Assertions.assertTrue(warnings.stream().anyMatch(warning -> warning.contains("serial number 0")), warnings.toString());
     }
 
     @Test

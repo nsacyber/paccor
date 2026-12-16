@@ -1,6 +1,8 @@
 package paccor.json;
 
 import java.io.IOException;
+import java.util.Locale;
+import java.util.Optional;
 import org.bouncycastle.asn1.ASN1Boolean;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
@@ -23,13 +25,15 @@ public class ASN1BooleanDeserializer extends ValueDeserializer<ASN1Boolean> {
     @Override
     public ASN1Boolean deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
         JsonNode node = context.readTree(p);
-        if (node.isString()) {
-            String value = node.asString();
-            return Boolean.parseBoolean(value) ? ASN1Boolean.TRUE : ASN1Boolean.FALSE;
-        } else if (node.isBoolean()) {
+        if (node.isBoolean()) {
             return ASN1Boolean.getInstance(node.asBoolean());
         }
-        // Handle other cases or throw an exception if the format is unexpected
-        throw JacksonIOException.construct(new IOException("Unexpected JSON format for ASN1Boolean"));
+        return Optional.of(node)
+                .filter(JsonNode::isString)
+                .map(text -> text.asString().trim().toLowerCase(Locale.ROOT))
+                .filter(text -> text.equals("true") || text.equals("false"))
+                .map(text -> ASN1Boolean.getInstance(text.equals("true")))
+                .orElseThrow(() -> JacksonIOException.construct(new IOException(
+                        "Expected true or false for an ASN1Boolean, not " + node)));
     }
 }

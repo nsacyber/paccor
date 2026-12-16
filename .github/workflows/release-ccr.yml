@@ -1,18 +1,33 @@
 name: Release ComponentClassRegistry CLI Assets
 
+# Builds, signs and attaches the component class registry CLIs as zip, rpm and deb, each with a signed CycloneDX SBOM.
+# The release workflow calls this for each CLI whose version is not released yet.
+# Run it by hand only to rebuild one.
+# A CLI version already attached to another release is not attached again.
+
 on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to build and attach to
+        required: true
+        type: string
+      tools:
+        description: Space-separated CLI project names (for example SmbiosCli), or ALL
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
-      ccr_cli_tool:
-        description: CCR CLI tool to release
+      tools:
+        description: Space-separated CLI project names (for example SmbiosCli), or ALL; the projects that set PaccorRelease to cli
         required: true
-        type: choice
+        type: string
         default: ALL
-        options:
-          - SmbiosCli
-          - PcieCli
-          - StorageCli
-          - ALL
+      tag:
+        description: Release tag to build and attach to; empty to use the tag the workflow runs on
+        required: false
+        type: string
+        default: ''
 
 jobs:
   upload-ccr-assets:
@@ -22,6 +37,9 @@ jobs:
       contents: write
     env:
       CCR_DIST_DIR: build/distributions/ccr
+      TAG: ${{ inputs.tag || github.ref_name }}
+      TOOLS: ${{ inputs.tools }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
       - name: Install packages into runner
@@ -30,7 +48,7 @@ jobs:
           sudo apt-get install -y debsigs rpm cpio
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ env.TAG }}
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
@@ -42,53 +60,38 @@ jobs:
           java-version: '25'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
+      - name: Check the release
+        run: gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null
       - name: Resolve CCR CLI Selection
         id: ccr_selection
-        env:
-          CCR_CLI_TOOL: ${{ inputs.ccr_cli_tool }}
         run: |
-          case "$CCR_CLI_TOOL" in
-            SmbiosCli|PcieCli|StorageCli)
-              echo "gradle_tasks=ccrCliLinuxZip${CCR_CLI_TOOL} ccrCliWinZip${CCR_CLI_TOOL} ccrCliDeb${CCR_CLI_TOOL} ccrCliRpm${CCR_CLI_TOOL}" >> "$GITHUB_OUTPUT"
-              ;;
-            ALL)
-              echo "gradle_tasks=ccrCliPackages verifyCcrCliPackages" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "Unknown CCR CLI tool selection: $CCR_CLI_TOOL" >&2
-              exit 1
-              ;;
-          esac
+          if [ "$TOOLS" = "ALL" ]; then
+            echo "gradle_tasks=ccrCliPackages verifyCcrCliPackages" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Fails on a name that is not a CLI project.
+          tools=$(python3 .github/scripts/release_tool.py select cli $TOOLS | sed -n 's/^tools=//p')
+          tasks=""
+          for tool in $tools; do
+            tasks="$tasks ccrCliLinuxZip${tool} ccrCliWinZip${tool} ccrCliDeb${tool} ccrCliRpm${tool}"
+          done
+          echo "gradle_tasks=$tasks" >> "$GITHUB_OUTPUT"
       - name: Build CCR packages
         run: ./gradlew clean ${{ steps.ccr_selection.outputs.gradle_tasks }}
-      - name: Resolve GitHub Release
-        id: release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO_NAME: ${{ github.repository }}
-          RELEASE_REF: ${{ github.ref_name }}
-        run: |
-          RELEASE_JSON=$(gh release view "$RELEASE_REF" --repo "$REPO_NAME" --json databaseId,tagName)
-          RELEASE_ID=$(jq -r '.databaseId // empty' <<< "$RELEASE_JSON")
-          RELEASE_TAG=$(jq -r '.tagName // empty' <<< "$RELEASE_JSON")
-
-          if [ -z "$RELEASE_ID" ] || [ -z "$RELEASE_TAG" ]; then
-            echo "The selected workflow ref '$RELEASE_REF' must resolve to a GitHub release with both a release id and tag." >&2
-            exit 1
-          fi
-
-          echo "id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
-          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
       - name: Import GPG Key Natively
-        run: echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
       - name: Save GPG Passphrase to File
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          echo "${{ secrets.GPG_PASSPHRASE }}" > /dev/shm/gpg_pass.txt
-          chmod 600 /dev/shm/gpg_pass.txt
+          install -m 600 /dev/null /dev/shm/gpg_pass.txt
+          printf '%s\n' "$GPG_PASSPHRASE" > /dev/shm/gpg_pass.txt
       - name: Sign RPM and DEB
         run: |
           KEY_ID=$(gpg --list-secret-keys --with-colons | grep '^sec:' | cut -d: -f5)
-          
+
           echo "%_gpg_name $KEY_ID" >> ~/.rpmmacros
           echo "%_gpg_digest_algo sha256" >> ~/.rpmmacros
 
@@ -105,7 +108,7 @@ jobs:
         env:
           SBOM_DIR: ${{ env.CCR_DIST_DIR }}
           SBOM_NAME: paccor-ccr-cli
-          SBOM_VERSION: ${{ steps.release.outputs.tag }}
+          SBOM_VERSION: ${{ env.TAG }}
           # Each archive is one CLI: NAME-VERSION-RUNTIME.zip.
           SBOM_NAME_FROM_FILE: "true"
         run: |
@@ -118,47 +121,11 @@ jobs:
         run: |
           # Always erase the file
           shred -u /dev/shm/gpg_pass.txt
-      - name: Generate Markdown Table with Bash
-        id: generate_table
-        run: |
-          TABLE="| Filename | SHA-256 hash | File Size in Bytes |\n| :--- | :--- | :--- |\n"
-          
-          for FILE in "$CCR_DIST_DIR"/*.{deb,rpm,zip}; do
-            if [ -f "$FILE" ]; then
-              SIZE=$(stat -c%s "$FILE")
-              HASH=$(sha256sum "$FILE" | awk '{print $1}')
-              TABLE="${TABLE}| \`${FILE}\` | ${HASH} | \`${SIZE}\` |\n"
-            fi
-          done
-          
-          # Markdown
-          echo "HASH_TABLE<<EOF" >> $GITHUB_OUTPUT
-          echo -e "$TABLE" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-      - name: Append Table to Release Description
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HASH_TABLE: ${{ steps.generate_table.outputs.HASH_TABLE }}
-          RELEASE_ID: ${{ steps.release.outputs.id }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          REPO_NAME: ${{ github.repository }}
-        run: |
-          EXISTING_BODY=$(gh api repos/$REPO_NAME/releases/$RELEASE_ID --jq '.body // ""')
-          
-          # printf can handle newlines and special markdown characters
-          printf -v UPDATED_BODY "%s\n\n%s" "$EXISTING_BODY" "$HASH_TABLE"
-          
-          gh api \
-          --silent \
-          --method PATCH \
-          -H "Accept: application/vnd.github+json" \
-          -H "X-GitHub-Api-Version: 2022-11-28" \
-          repos/$REPO_NAME/releases/$RELEASE_ID \
-          -f body="$UPDATED_BODY"
-
+      - name: Leave out CLI versions already released
+        run: python3 .github/scripts/release_tool.py filter --tag "$TAG" "$CCR_DIST_DIR"
       - name: Upload Finished Assets to Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.release.outputs.tag }}
+          tag_name: ${{ env.TAG }}
           files: |
             ${{ env.CCR_DIST_DIR }}/*.{deb,rpm,zip,cdx.json,asc}

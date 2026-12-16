@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Lists every .NET project with what Directory.Build.targets reports about it, without restoring or building:
+      dotnet msbuild dotnet/Release.proj -t:ReleaseInfo -getTargetResult:ReleaseInfo
+    Read by .github/scripts/release_tool.py.
+  -->
+  <ItemGroup>
+    <_PaccorProject Include="$(MSBuildThisFileDirectory)**/*.csproj" Exclude="$(MSBuildThisFileDirectory)**/bin/**;$(MSBuildThisFileDirectory)**/obj/**" />
+  </ItemGroup>
+
+  <Target Name="ReleaseInfo" Returns="@(PaccorReleaseInfo)">
+    <MSBuild Projects="@(_PaccorProject)" Targets="PaccorReleaseInfo" BuildInParallel="true">
+      <Output TaskParameter="TargetOutputs" ItemName="PaccorReleaseInfo" />
+    </MSBuild>
+  </Target>
+</Project>

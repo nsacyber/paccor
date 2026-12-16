@@ -29,7 +29,15 @@ public class ASN1BitStringDeserializer extends ValueDeserializer<ASN1BitString> 
 
         Optional<byte[]> data = JsonUtils.handleBinaryFormat(node);
         if (data.isPresent()) {
-            return new DERBitString(data.get());
+            int padBits = JsonUtils.get(node, false, ASN1PrimitiveSerializer.PAD_BITS)
+                    .filter(JsonNode::isInt)
+                    .map(JsonNode::asInt)
+                    .orElse(0);
+            try {
+                return new DERBitString(data.get(), padBits);
+            } catch (IllegalArgumentException e) {
+                throw JacksonIOException.construct(new IOException("Invalid ASN1BitString: " + e.getMessage(), e));
+            }
         }
 
         throw JacksonIOException.construct(new IOException("Unexpected JSON for ASN1BitString: " + node));

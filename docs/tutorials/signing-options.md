@@ -4,7 +4,7 @@ All certificate-flow tutorials use the same assembly command surface. The only t
 
 Start with any tutorial that produces an envelope, then pick one of the signing modes below. Download the linked input files into your working directory, or substitute any local paths that fit your environment.
 
-For CI-oriented examples, see `.github/workflows/integration.yml`.
+For CI-oriented examples, see the `pkcs11-softhsm` job in `.github/workflows/ci.yml`.
 
 ## Shared validation command
 

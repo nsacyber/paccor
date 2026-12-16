@@ -4,7 +4,6 @@ import java.io.File;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import lombok.Builder;
 import lombok.extern.java.Log;
@@ -34,6 +33,7 @@ public final class ComponentValidationService {
     private final List<X509CertificateHolder> issuerCandidates;
     private final List<X509CertificateHolder> trustAnchors;
     private final ComponentMatcher componentMatcher;
+    private final boolean allowUncertifiedComponents;
     @Builder.Default
     private final Clock clock = Clock.systemUTC();
     @Builder.Default
@@ -48,6 +48,7 @@ public final class ComponentValidationService {
      * @param issuerCandidates the issuer candidates
      * @param trustAnchors the trust anchors
      * @param componentMatcher the component matcher
+     * @param allowUncertifiedComponents accept components the platform reports that the certificate does not list
      * @param clock source of the current time
      * @param validityPolicy the validity policy
      * @param algorithmPreferences the algorithm preferences
@@ -59,6 +60,7 @@ public final class ComponentValidationService {
             List<X509CertificateHolder> issuerCandidates,
             List<X509CertificateHolder> trustAnchors,
             ComponentMatcher componentMatcher,
+            boolean allowUncertifiedComponents,
             Clock clock,
             ValidityPolicy validityPolicy,
             AlgorithmPreferences algorithmPreferences) {
@@ -68,6 +70,7 @@ public final class ComponentValidationService {
         this.issuerCandidates = issuerCandidates;
         this.trustAnchors = trustAnchors;
         this.componentMatcher = componentMatcher;
+        this.allowUncertifiedComponents = allowUncertifiedComponents;
         this.clock = clock;
         this.validityPolicy = validityPolicy;
         this.algorithmPreferences = algorithmPreferences;
@@ -79,6 +82,7 @@ public final class ComponentValidationService {
      * @param jsonFile the components JSON file
      * @param matcherName the comparison to use, such as {@code normalized}
      * @return true if the components match
+     * @throws IllegalArgumentException if no component matcher was configured and the matcher name is unknown
      * @see #validateDetailed
      */
     public boolean validate(PlatformCertificate certificate, File jsonFile, String matcherName) {
@@ -91,6 +95,7 @@ public final class ComponentValidationService {
      * @param jsonFile hardware manifest file
      * @param matcherName NORMALIZED (default) or RAW; ignored when a component matcher was configured
      * @return the outcome and every problem found
+     * @throws IllegalArgumentException if no component matcher was configured and the matcher name is unknown
      */
     public ComponentValidationResult validateDetailed(PlatformCertificate certificate, File jsonFile, String matcherName) {
         if (jsonFile == null || !jsonFile.exists()) {
@@ -98,7 +103,14 @@ public final class ComponentValidationService {
             log.warning(message);
             return ComponentValidationResult.failed(List.of(message));
         }
-        return validateDetailed(certificate, HardwareManifestJsonHelper.readComponents(jsonFile), matcher(matcherName));
+        HardwareManifestJsonHelper manifest;
+        try {
+            manifest = HardwareManifestJsonHelper.readComponents(jsonFile);
+        } catch (IllegalArgumentException e) {
+            log.warning(e.getMessage());
+            return ComponentValidationResult.failed(List.of(e.getMessage()));
+        }
+        return validateDetailed(certificate, manifest, matcher(matcherName));
     }
 
     /**
@@ -147,7 +159,8 @@ public final class ComponentValidationService {
 
         Optional<ComponentValidationReport> comparison = materialized.configuration()
                 .map(configuration -> ComponentValidator.compareComponents(expected,
-                        PlatformConfigurationNormalizer.componentsForValidation(configuration), matcher));
+                        PlatformConfigurationNormalizer.componentsForValidation(configuration), matcher,
+                        allowUncertifiedComponents));
         comparison.filter(report -> !report.ok()).ifPresent(report -> {
             log.warning("Component validation issues:" + System.lineSeparator() + report.detail());
             issues.addAll(report.issues());
@@ -158,7 +171,7 @@ public final class ComponentValidationService {
     }
 
     private ComponentMatcher matcher(String matcherName) {
-        return Optional.ofNullable(componentMatcher).orElseGet(() -> ValidateMatcher.resolve(matcherName));
+        return Optional.ofNullable(componentMatcher).orElseGet(() -> ComponentMatcher.named(matcherName));
     }
 
     private boolean comparePlatformIdentifiers(
@@ -252,15 +265,5 @@ public final class ComponentValidationService {
                 || !Optional.ofNullable(previousCertificates)
                         .orElse(List.of())
                         .isEmpty();
-    }
-
-    private static final class ValidateMatcher {
-        private static ComponentMatcher resolve(String name) {
-            return Optional.ofNullable(name)
-                    .map(value -> value.toUpperCase(Locale.ROOT))
-                    .filter(value -> value.equals("RAW") || value.equals("STRICT"))
-                    .map(_ -> ComponentMatcher.RAW)
-                    .orElse(ComponentMatcher.NORMALIZED);
-        }
     }
 }

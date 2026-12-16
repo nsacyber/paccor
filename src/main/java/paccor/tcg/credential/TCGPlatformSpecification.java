@@ -96,13 +96,14 @@ public class TCGPlatformSpecification extends ASN1Object {
 	}
 
 	/**
-	 * Create a new object. Resize the platformClass to fit the required octet length.
+	 * Create a new object. A platformClass shorter than the required octet length gets leading zero octets.
 	 * @param version OID
 	 * @param platformClass octets
+	 * @throws IllegalArgumentException if the platformClass has a non-zero octet beyond the required length
 	 */
 	public TCGPlatformSpecification(@NonNull TCGSpecificationVersion version, @NonNull ASN1OctetString platformClass) {
 		this.version = version;
-		this.platformClass = ASN1Utils.resizeOctets(PLATFORMCLASS_OCTET_SIZE, platformClass); // should affect builder as well
+		this.platformClass = ASN1Utils.resizeOctetsWithoutLoss(PLATFORMCLASS_OCTET_SIZE, platformClass);
 	}
 
 	/**

@@ -241,7 +241,9 @@ public class E2ECommandsTest extends TestSupport {
         Assertions.assertEquals(0, rcStub, "assemble stub should succeed");
         Assertions.assertTrue(Files.exists(cer));
         X509CertificateHolder cerHolder = EncodedObjectReader.certificate(cer.toFile()).orElseThrow();
-        List<Attribute> list = SubjectDirectoryAttributes.getInstance(cerHolder.getExtension(Extension.subjectDirectoryAttributes).getParsedValue()).getAttributes().stream().toList();
+        // Bouncy Castle returns the attributes as a raw Vector.
+        List<?> attributes = SubjectDirectoryAttributes.getInstance(cerHolder.getExtension(Extension.subjectDirectoryAttributes).getParsedValue()).getAttributes();
+        List<Attribute> list = attributes.stream().map(Attribute::getInstance).toList();
         ASN1Encodable value = list.stream().filter(obj -> obj.getAttrType().equals(TCGObjectIdentifier.tcgAtPlatformConfigurationV3)).findFirst().get().getAttrValues().getObjectAt(0);
         Assertions.assertInstanceOf(ASN1Sequence.class, value);
         PlatformConfigurationV3 pcv3 = PlatformConfigurationV3.getInstance(value);

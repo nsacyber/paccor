@@ -102,6 +102,7 @@ nav:
       - Install: setup/install.md
       - Build: setup/build.md
       - GitHub Access: setup/github.md
+      - Releasing: setup/releasing.md
   - Concepts:
       - concepts/index.md
       - JSON Model: concepts/json-model.md

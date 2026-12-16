@@ -2,7 +2,7 @@ package paccor.cli.pv;
 
 import java.text.ParseException;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
@@ -11,7 +11,8 @@ import java.util.Optional;
 import picocli.CommandLine;
 
 /**
- * Reads a date in {@value #DATE_FORMAT} form, such as {@code 20250228}.
+ * Reads a date in {@value #DATE_FORMAT} form, such as {@code 20250228}, as the start of that day in UTC: RFC 5280
+ * certificate times are UTC, so the same inputs give the same certificate in every time zone.
  */
 public class DateConverter implements CommandLine.ITypeConverter<Date> {
 
@@ -46,7 +47,7 @@ public class DateConverter implements CommandLine.ITypeConverter<Date> {
     public static final Date dateFromJson(String value) throws ParseException {
         try {
             LocalDate date = LocalDate.parse(Optional.ofNullable(value).orElse(""), FORMATTER);
-            return Date.from(date.atStartOfDay(ZoneId.systemDefault()).toInstant());
+            return Date.from(date.atStartOfDay(ZoneOffset.UTC).toInstant());
         } catch (DateTimeParseException e) {
             ParseException pe = new ParseException("Not a valid " + DATE_FORMAT + " date: " + value, e.getErrorIndex());
             pe.initCause(e);

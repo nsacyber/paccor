@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import paccor.json.AttributesJsonHelper;
+import paccor.json.DerStringDeserializer;
 import paccor.json.HardwareManifestJsonHelper;
 import paccor.json.ObjectMapperFactory;
 import paccor.json.ResolvedCertificateReferenceMap;
@@ -25,6 +26,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.Singular;
 import lombok.extern.java.Log;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.tcg.credential.ASN1Utils;
 import paccor.tcg.credential.EnumWithStringValue;
@@ -57,14 +59,20 @@ public class PlatformCertificateInformationModel {
     private HolderInfo holder;
     private NameInfo issuer;
     private SubjectInfo subject;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private TCGPlatformSpecification tcgPlatformSpecification;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private TCGSpecificationVersion tcgCredentialSpecification;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private TBBSecurityAssertions tbbSecurityAssertions;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private TCPASpecVersion tcpaSpecificationVersion;
     private String tpmManufacturer;
     private String tpmModel;
     private String tpmVersion;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private TPMSpecification tpmSpecification;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private TPMSecurityAssertions tpmSecurityAssertions;
     private TCGCredentialType tcgCredentialType;
     private TraitMap previousPlatformCertificates;
@@ -73,6 +81,7 @@ public class PlatformCertificateInformationModel {
     private List<CertificateReference> cryptographicAnchorObjects;
     private TraitMap platformOwnership;
     private TraitMap manufacturingAssertions;
+    @JsonDeserialize(using = DerStringDeserializer.class)
     private PlatformConfigurationV3 platformConfiguration;
     private TraitMap platformTraits;
     private String platformConfigUri;
@@ -485,7 +494,8 @@ public class PlatformCertificateInformationModel {
                 .flatMap(file -> readModel(() -> ObjectMapperFactory.get().readValue(file, PlatformCertificateInformationModel.class),
                         "Could not load the platform model from " + file))
                 .or(() -> Optional.ofNullable(envelopeModelJson)
-                        .flatMap(json -> readModel(() -> ObjectMapperFactory.get().readValue(json, PlatformCertificateInformationModel.class), null)))
+                        .flatMap(json -> readModel(() -> ObjectMapperFactory.get().readValue(json, PlatformCertificateInformationModel.class),
+                                "Could not read the platform model recorded in the TBS envelope")))
                 .orElseGet(PlatformCertificateInformationModel::new);
     }
 
@@ -506,7 +516,7 @@ public class PlatformCertificateInformationModel {
         try {
             return Optional.ofNullable(reader.call());
         } catch (Exception e) {
-            Optional.ofNullable(failureMessage).ifPresent(message -> log.warning(message + ": " + e.getMessage()));
+            log.warning(failureMessage + ": " + e.getMessage());
             return Optional.empty();
         }
     }
@@ -531,9 +541,12 @@ public class PlatformCertificateInformationModel {
         model.setIssuer(CertificateResolver.resolveIssuer(certificate));
         model.setTcgPlatformSpecification(certificate.platformSpecification());
         model.setTcgCredentialSpecification(certificate.declaredSpecification());
-        model.setTbbSecurityAssertions(certificate.attributeValue(
-                TCGObjectIdentifier.tcgAtTbbSecurityAssertions,
-                TBBSecurityAssertions::getInstance));
+        model.setTbbSecurityAssertions(Optional.ofNullable(certificate.attributeValue(
+                        TCGObjectIdentifier.tcgAtTbbSecurityAssertions,
+                        TBBSecurityAssertions::getInstance))
+                .orElseGet(() -> certificate.attributeValue(
+                        TCGObjectIdentifier.tcgAtTbbSecurityAssertionsV3,
+                        TBBSecurityAssertions::getInstance)));
         model.setTcpaSpecificationVersion(certificate.attributeValue(
                 TCGObjectIdentifier.tcgTcpaSpecVersion,
                 TCPASpecVersion::getInstance));

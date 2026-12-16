@@ -6,6 +6,10 @@ import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -19,14 +23,18 @@ import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1TaggedObject;
 import org.bouncycastle.asn1.DERSequence;
 import org.bouncycastle.asn1.DERTaggedObject;
+import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x509.AttCertIssuer;
 import org.bouncycastle.asn1.x509.AttributeCertificate;
+import org.bouncycastle.asn1.x509.GeneralName;
 import org.bouncycastle.asn1.x509.GeneralNames;
 import org.bouncycastle.asn1.x509.IssuerSerial;
 import org.bouncycastle.asn1.x509.V2Form;
 import org.bouncycastle.cert.X509AttributeCertificateHolder;
 import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.util.BigIntegers;
 import paccor.json.schema.ComponentSchema;
+import paccor.normalization.HexNormalizer;
 
 /**
  * <pre>{@code
@@ -158,5 +166,30 @@ public class CertificateIdentifier extends ASN1Object {
             vec.add(new DERTaggedObject(false, 1, genericCertIdentifier));
         }
         return new DERSequence(vec);
+    }
+
+    /**
+     * Describes the identified certificate for messages: its issuer and serial number (hexadecimal), its hash over the
+     * signature value, or both.
+     * @return the description; "no identifier" if neither form is present
+     */
+    public String describe() {
+        Stream<String> generic = Optional.ofNullable(genericCertIdentifier).stream()
+                .map(issuerSerial -> "issuer " + describe(issuerSerial.getIssuer())
+                        + ", serial " + HexNormalizer.toHexString(BigIntegers.asUnsignedByteArray(issuerSerial.getSerial().getValue())));
+        Stream<String> hashed = Optional.ofNullable(hashedCertIdentifier).stream()
+                .map(hash -> OidNames.describe(hash.getHashAlgorithm().getAlgorithm())
+                        + " hash " + HexNormalizer.toHexString(hash.getHashOverSignatureValue().getOctets()));
+        return Optional.of(Stream.concat(generic, hashed).collect(Collectors.joining("; ")))
+                .filter(text -> !text.isEmpty())
+                .orElse("no identifier");
+    }
+
+    private static String describe(GeneralNames names) {
+        return Arrays.stream(names.getNames())
+                .map(name -> name.getTagNo() == GeneralName.directoryName
+                        ? X500Name.getInstance(name.getName()).toString()
+                        : name.getName().toString())
+                .collect(Collectors.joining(", "));
     }
 }

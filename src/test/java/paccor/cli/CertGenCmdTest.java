@@ -121,12 +121,8 @@ public class CertGenCmdTest extends TestSupport {
         File out = tempFile("certgen-full-", ".json");
         File issuer = new File("src/test/resources/TestCA.cert.example.pem");
         File holder = new File("src/test/resources/TestCA.cert.example.pem");
-        File attr = new File("src/test/resources/paccor-gen1-samples/attributes.json");
-        File comp = new File("src/test/resources/paccor-gen1-samples/components-v3.json");
-
-        if (!attr.exists() || !comp.exists()) {
-            return; // Skip if resources are not found in this environment
-        }
+        File attr = new File("src/test/resources/sample_testgen1/localhost-policyreference-v2.json");
+        File comp = new File("src/test/resources/sample_testgen1/localhost-componentlistv3adv.json");
 
         int code = RootCmd.commandLine().execute(
                 "certgen",
@@ -136,7 +132,10 @@ public class CertGenCmdTest extends TestSupport {
                 "--holder-cert", holder.getAbsolutePath(),
                 "--attributes-json", attr.getAbsolutePath(),
                 "--components-json", comp.getAbsolutePath(),
+                "--extensions-json", "src/test/resources/sample_testgen1/extentions.json",
                 "--serial", "1234",
+                "--not-before", "20250101",
+                "--not-after", "20350101",
                 "--finalize"
         );
         Assertions.assertEquals(0, code);
@@ -147,5 +146,6 @@ public class CertGenCmdTest extends TestSupport {
         Assertions.assertNotNull(pi.getTcgPlatformSpecification());
         Assertions.assertNotNull(pi.getPlatformConfiguration());
         Assertions.assertFalse(pi.getPlatformConfiguration().getPlatformComponents().isEmpty());
+        Assertions.assertNotNull(pi.getTbbSecurityAssertions());
     }
 }

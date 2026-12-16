@@ -1,45 +1,22 @@
 #!/bin/bash
+# Read into JSON instead of into bash variables.
 lshwParse () {
     type="${1}"
-    str=$(tcgRun lshw -c "$type" -numeric)
-    numLines=$(printf "%s" "$str" | wc -l)
-    items=()
     busitems=()
-    
-    
-    parsing=""
-    lineItr=0
-    while read -r line; do
-        lineItr=$((lineItr+1))
-        lastLine=""
-        if ((lineItr > numLines)); then
-            parsing+="$line"$'\n'
-            lastLine="1"
-        fi
-        if (printf "%s" "$line" | grep --quiet -e "^[[:space:]]*\*-.*[[:space:]]*$") || [ -n "$lastLine" ]; then
-            if [ -n "$parsing" ]; then
-                items+=("${parsing}")
-            fi
-            parsing=""
-        fi
-        parsing+="$line"$'\n'
-    done <<< "$str"
-    
-    numItemsDec=${#items[@]}
-    for ((i = 0 ; i < numItemsDec ; i++ )); do
-        matchesType=""
-        if (printf "%s" "${items[$i]}" | grep --quiet -e "^\*-$type:\?[0-9A-Fa-f]*[[:space:]]*\(DISABLED\)\?$"); then
-            matchesType="1"
-        fi
-        isPhysical=""
-        if (printf "%s" "${items[$i]}" | grep --quiet -e "^bus info:.*$"); then
-            isPhysical="1"
-        fi
-
-        if [ -n "$matchesType" ] && [ -n "$isPhysical" ]; then
-            busitems+=("${items[$i]}")
-        fi        
-    done
+    local raw nodes
+    raw=$(tcgRun lshw -c "$type" -numeric -json) || return 1
+    if ! nodes=$(lshwJsonNodes "$raw"); then
+        tcgFail "lshw -c $type -numeric -json printed output that is not JSON"
+        return 1
+    fi
+    mapfile -t busitems < <(printf "%s" "$nodes" | jq -c --arg type "$type" '
+        select((.id // "") | test("^" + $type + "(:[0-9A-Fa-f]*)?$")) | select(.businfo != null)')
+}
+lshwJsonNodes () {
+    local raw="${1}"
+    # lshw can or might not return items in an array, separated by commas or not at all
+    printf "[%s]" "$raw" | jq -c 'flatten(1) | .[]' 2> /dev/null \
+        || printf "%s" "$raw" | jq -cs 'flatten(1) | .[]' 2> /dev/null
 }
 lshwDisk () {
     lshwParse "disk"
@@ -53,124 +30,52 @@ lshwNetwork () {
 lshwNumBusItems () {
     printf "%s" "${#busitems[@]}"
 }
+lshwBusItemValue () {
+    printf "%s" "${busitems[${1}]}" | jq -r "${2}"
+}
 lshwGetVendorIDFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | grep -e "^vendor:.*[^\[]\[.\+$" | sed 's/^vendor:.*[^\[]\[\([0-9A-Fa-f]\+\)\]$/\1/')
-    if [ -n "$str" ]; then
-        result="0000$str"
-        result="${result: -4}"
-    fi
-    printf "%s" "$result"
+    lshwBusItemValue "${1}" '(.vendor // "") | capture("\\[(?<id>[0-9A-Fa-f]{1,4})\\]$").id | ("0000" + .)[-4:]'
 }
 lshwGetProductIDFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | grep -e "^product:.*[^\[]\[.\+$" | sed 's/^product:.*[^\[]\[[0-9A-Fa-f]\+:\([0-9A-Fa-f]\+\)\]$/\1/')
-    if [ -n "$str" ]; then
-        result="0000$str"
-        result="${result: -4}"
-    fi
-    printf "%s" "$result"
+    lshwBusItemValue "${1}" '(.product // "") | capture("\\[[0-9A-Fa-f]{1,4}:(?<id>[0-9A-Fa-f]{1,4})\\]$").id | ("0000" + .)[-4:]'
 }
 lshwGetVersionFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | grep -e "^version:.*$" | sed 's/^version: \([0-9A-Za-z]\+\)$/\1/')
-    if [ -n "$str" ]; then
-        result=$str
-    fi
-    printf "%s" "$result"
+    lshwBusItemValue "${1}" '.version // empty | tostring'
 }
 lshwGetSerialFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | grep -e "^serial:.*$" | sed -n 's/^serial: \(.*\)$/\1/p')
-    if [ -n "$str" ]; then
-        result=$str
-    fi
-    printf "%s" "$result"
+    lshwBusItemValue "${1}" '.serial // empty | tostring'
 }
 lshwGetLogicalNameFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | grep -e "^logical name:.*$" | sed 's/^logical name: \(.\+\)$/\1/')
-    if [ -n "$str" ]; then
-        result=$str
-    fi
-    printf "%s" "$result"
+    # Just gets the first if several are returned.
+    lshwBusItemValue "${1}" '.logicalname // empty | if type == "array" then .[0] // empty else . end | tostring'
 }
 lshwGetVendorNameFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | sed -n 's/^vendor: \(.*\)$/\1/p' | sed 's/\[[0-9A-Fa-f:]*\]$//')
-    if [ -n "$str" ]; then
-        result=$str
-    fi
-    printf "%s" "$result"
+    lshwBusItemValue "${1}" '.vendor // empty | tostring | sub("\\s*\\[[0-9A-Fa-f:]*\\]$"; "")'
 }
 lshwGetProductNameFromBusItem () {
-    itemNumber="${1}"
-    result=""
-    str=$(echo "${busitems[$itemNumber]}" | sed -n 's/^product: \(.*\)$/\1/p' | sed 's/\[[0-9A-Fa-f:]*\]$//')
-    if [ -n "$str" ]; then
-        result=$str
+    lshwBusItemValue "${1}" '.product // empty | tostring | sub("\\s*\\[[0-9A-Fa-f:]*\\]$"; "")'
+}
+# Print 1 if the bus item has an lshw capability.
+lshwBusItemHasCap () {
+    if [ "$(printf "%s" "${busitems[${1}]}" | jq -r --arg cap "${2}" '(.capabilities // {}) | has($cap)' 2> /dev/null)" = "true" ]; then
+        printf "1"
     fi
-    printf "%s" "$result"
 }
 lshwBusItemBluetoothCap () {
-    itemNumber="${1}"
-    result=""
-    if (echo "${busitems[$itemNumber]}" | grep --quiet "capabilities.*bluetooth"); then
-        result="1"
-    fi
-    printf "%s" "$result"
+    lshwBusItemHasCap "${1}" "bluetooth"
 }
 lshwBusItemEthernetCap () {
-    itemNumber="${1}"
-    result=""
-    if (echo "${busitems[$itemNumber]}" | grep --quiet "capabilities.*ethernet"); then
-        result="1"
-    fi
-    printf "%s" "$result"
+    lshwBusItemHasCap "${1}" "ethernet"
 }
 lshwBusItemWirelessCap () {
-    itemNumber="${1}"
-    result=""
-    if (echo "${busitems[$itemNumber]}" | grep --quiet "capabilities.*wireless"); then
-        result="1"
-    fi
-    printf "%s" "$result"
+    lshwBusItemHasCap "${1}" "wireless"
 }
 ethtoolPermAddr () {
     iface="${1}"
-    str=$(ethtool -P "$iface" 2> /dev/null | grep -e "^Perm.*$" | sed 's/^Permanent address: \([0-9a-f:]\+\)$/\1/')
+    str=$(ethtool -P "$iface" 2> /dev/null | sed -n 's/^Permanent address: \([0-9A-Fa-f:]\+\)$/\1/p')
     printf "%s" "$str"
 }
 standardizeMACAddr () {
     mac=$(printf "%s" "${1}" | tr -d "[[:space:]]:-" | awk '{ print toupper($0) }')
     printf "%s" "$mac"
 }
-#lshwParse "disk"
-#lshwNetwork
-#echo ${items[0]}
-#echo ${#busitems[@]}
-#echo ${busitems[*]}
-#ven=$(lshwGetVendorIDFromBusItem "0")
-#prod=$(lshwGetProductIDFromBusItem "0")
-#rev=$(lshwGetVersionFromBusItem "0")
-#serial=$(lshwGetSerialFromBusItem "0")
-#venName=$(lshwGetVendorNameFromBusItem "0")
-#prodName=$(lshwGetProductNameFromBusItem "0")
-#bluetoothCap=$(lshwBusItemBluetoothCap)
-#ethernetCap=$(lshwBusItemEthernetCap)
-#wirelessCap=$(lshwBusItemWirelessCap)
-#echo $ven
-#echo $prod
-#echo $rev
-#echo $serial
-#echo $venName
-#echo $prodName
-#echo $bluetoothCap
-#echo $ethernetCap
-#echo $wirelessCap

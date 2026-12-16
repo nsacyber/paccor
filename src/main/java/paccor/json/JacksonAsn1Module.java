@@ -1,5 +1,6 @@
 package paccor.json;
 
+import java.util.List;
 import org.bouncycastle.asn1.ASN1BMPString;
 import org.bouncycastle.asn1.ASN1BitString;
 import org.bouncycastle.asn1.ASN1Boolean;
@@ -20,6 +21,7 @@ import org.bouncycastle.asn1.x509.IssuerSerial;
 import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo;
 import paccor.tcg.credential.ComponentAddress;
+import paccor.tcg.credential.TBBSecurityAssertions;
 import paccor.tcg.credential.TCGCredentialType;
 import paccor.tcg.credential.TCGPlatformSpecification;
 import paccor.tcg.credential.Trait;
@@ -37,6 +39,14 @@ public class JacksonAsn1Module extends SimpleModule {
     public JacksonAsn1Module() {
         addSerializer(ASN1Object.class, new ASN1ObjectSerializer());
         addSerializer(TCGPlatformSpecification.class, new ASN1ObjectSerializer());
+        addSerializer(TBBSecurityAssertions.class, new TBBSecurityAssertionsSerializer());
+        // ASN.1 primitives are written in the forms their deserializers below read.
+        ASN1PrimitiveSerializer primitives = new ASN1PrimitiveSerializer();
+        List.of(ASN1BitString.class, ASN1BMPString.class, ASN1Boolean.class, ASN1GeneralizedTime.class, ASN1GeneralString.class,
+                        ASN1IA5String.class, ASN1Integer.class, ASN1NumericString.class, ASN1ObjectIdentifier.class,
+                        ASN1OctetString.class, ASN1PrintableString.class, ASN1T61String.class, ASN1UTF8String.class,
+                        ASN1VisibleString.class)
+                .forEach(type -> addSerializer(type, primitives));
 
         addDeserializer(ASN1BitString.class, new ASN1BitStringDeserializer());
         addDeserializer(ASN1BMPString.class, new ASN1BMPStringDeserializer());

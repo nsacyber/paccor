@@ -1,9 +1,8 @@
 package paccor.json;
 
 import java.io.IOException;
-import java.util.Optional;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
-import org.bouncycastle.asn1.ASN1Sequence;
+import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
@@ -30,28 +29,33 @@ public class AlgorithmIdentifierDeserializer extends ValueDeserializer<Algorithm
             return null;
         }
 
-        // Try to read value as OID
-        try {
+        // A bare OID, as a string or {"oid": ...}
+        if (node.isString() || JsonUtils.get(node, false, "oid").isPresent()) {
             return new AlgorithmIdentifier(context.readTreeAsValue(node, ASN1ObjectIdentifier.class));
-        } catch (IllegalArgumentException ignored) {} // fall through to try another format
+        }
 
         // Look for keys based on RFC5280
-        Optional<JsonNode> algorithmOpt = JsonUtils.get(node, false, "algorithm");
-        Optional<JsonNode> paramsOpt = JsonUtils.get(node, false, "parameters");
-
-        final ASN1ObjectIdentifier algId = algorithmOpt
+        ASN1ObjectIdentifier algorithm = JsonUtils.get(node, false, "algorithm")
                 .flatMap(JsonUtils::trimmedIfText)
                 .map(ASN1ObjectIdentifier::new)
+                .orElseThrow(() -> JacksonIOException.construct(new IOException("Unexpected JSON format for AlgorithmIdentifier: " + node)));
+        ASN1Primitive parameters = JsonUtils.get(node, false, "parameters")
+                .filter(value -> !value.isNull())
+                .map(AlgorithmIdentifierDeserializer::parameters)
                 .orElse(null);
+        return new AlgorithmIdentifier(algorithm, parameters);
+    }
 
-        final ASN1Sequence params = paramsOpt
-                .flatMap(JsonUtils::bytesFromTextualNode)
-                .map(ASN1Sequence::getInstance)
-                .orElse(null);
-
-        if (algId != null) {
-            return new AlgorithmIdentifier(algId, params);
+    /**
+     * Reads parameters given as hex or Base64 DER of any ASN.1 type, such as NULL, a curve OID or a sequence.
+     */
+    private static ASN1Primitive parameters(JsonNode node) {
+        byte[] der = JsonUtils.handleBinaryFormat(node)
+                .orElseThrow(() -> JacksonIOException.construct(new IOException("AlgorithmIdentifier parameters are not hex or Base64 DER: " + node)));
+        try {
+            return ASN1Primitive.fromByteArray(der);
+        } catch (IOException | IllegalArgumentException e) {
+            throw JacksonIOException.construct(new IOException("AlgorithmIdentifier parameters are not DER: " + e.getMessage(), e));
         }
-        throw JacksonIOException.construct(new IOException("Unexpected JSON format for AlgorithmIdentifier: " + node));
     }
 }

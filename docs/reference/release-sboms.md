@@ -22,9 +22,9 @@ and how to check all of it yourself.
 | Workflow | Artifacts | SBOMs inside the artifacts |
 | --- | --- | --- |
 | `release.yml` (on publishing a release) | `paccor.VERSION.linux-x64.zip`, `paccor.VERSION.win-x64.zip`, `paccor-VERSION-1.x86_64.rpm`, `paccor_VERSION-1_amd64.deb` | `lib/paccor.cdx.json` (the Java runtime) and one per CLI: `scripts/PcieCli.cdx.json`, `SmbiosCli.cdx.json`, `StorageCli.cdx.json` (`PcieCli.exe.cdx.json` and so on, on Windows) |
-| `release-ccr.yml` (manual) | Each component class registry CLI as `NAME-VERSION-RUNTIME.zip`, rpm and deb | The CLI's own SBOM beside it, as in the paccor distributions |
-| `release-plugins.yml` (manual) | The `paccor.paccor_scripts`, `paccor.pcie`, `paccor.smbios` and `paccor.storage` NuGet packages, the supporting libraries they depend on (`paccor.pcie.pcielib`, `paccor.pcie.pciewincfgmgr`, `paccor.storage.storagelib`, `.storageata`, `.storagenvme` and `.storagescsi`), and their symbol packages | `content/plugin/NAME/plugin.cdx.json` and its signature (see [Plugin Bundles](plugin-bundles.md)) |
-| `release-libraries.yml` (manual) | The `paccor.HardwareManifestPlugin`, `paccor.HardwareManifestPluginManager` and `paccor.DirectorySbom` NuGet packages and their symbol packages, and the `paccor.DistSbom` and `paccor.PluginSbom` tool packages | None. A tool package carries its `.deps.json`; a library package carries no dependency information, so its release SBOM takes it from the build (see [Library packages](#library-packages)) |
+| `release-ccr.yml` (called by `release.yml` for each new CLI version) | Each component class registry CLI as `NAME-VERSION-RUNTIME.zip`, rpm and deb | The CLI's own SBOM beside it, as in the paccor distributions |
+| `release-plugins.yml` (called by `release.yml` for each new plugin version) | The `paccor.paccor_scripts`, `paccor.pcie`, `paccor.smbios` and `paccor.storage` NuGet packages, the supporting libraries they depend on (`paccor.pcie.pcielib`, `paccor.pcie.pciewincfgmgr`, `paccor.storage.storagelib`, `.storageata`, `.storagenvme` and `.storagescsi`), and their symbol packages | `content/plugin/NAME/plugin.cdx.json` and its signature (see [Plugin Bundles](plugin-bundles.md)) |
+| `release-libraries.yml` (called by `release.yml` when a library version is new) | The `paccor.HardwareManifestPlugin`, `paccor.HardwareManifestPluginManager` and `paccor.DirectorySbom` NuGet packages and their symbol packages, and the `paccor.DistSbom` and `paccor.PluginSbom` tool packages | None. A tool package carries its `.deps.json`; a library package carries no dependency information, so its release SBOM takes it from the build (see [Library packages](#library-packages)) |
 
 Each workflow checks its own output before anything is published:
 
@@ -39,8 +39,14 @@ Each workflow checks its own output before anything is published:
 
 The tar archive Gradle builds (`distTar`) is not a release asset.
 
-`release-plugins.yml` and `release-libraries.yml` run on demand. Both take a `tag` input, so a corrected workflow on
-`main` can build an earlier tag's code and attach the packages to that tag's release.
+`release.yml` builds a CLI, plugin or library only when its version is not yet on nuget.org or attached to an earlier
+release, and attaches only those versions; the release description lists the newest version of everything (see
+[Releasing](../setup/releasing.md)). The component workflows can also run on their own. They take a `tag` input, so a
+corrected workflow on `main` can build an earlier tag's code and attach the packages to that tag's release.
+
+Nothing is pushed to Maven Central or NuGet by these workflows. The Publish workflow (`publish.yml`) pushes the NuGet
+packages attached to the release, after verifying each against its signed SBOM, and the Maven Central bundle the release
+build made.
 
 ## How the SBOMs fit together
 

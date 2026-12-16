@@ -123,13 +123,15 @@ ext.ccrCliPackageContent = { String tool, String os ->
 
 def zipRootDir = "${project.name}-${version}"
 
+def linuxZipDefaultRoot = "${project.name}.${version}.${dotnetRuntimeLinux}/"
+
 tasks.named("distZip") {
     dependsOn "requireDotnetArtifacts"
     dependsOn "paccor"
 
     archiveFileName.set("${project.name}.${version}.${dotnetRuntimeLinux}.zip")
     eachFile { details ->
-        if (details.path.startsWith("${project.name}.${version}.${dotnetRuntimeLinux}/")) {
+        if (details.path.startsWith(linuxZipDefaultRoot)) {
             details.exclude()
         }
     }

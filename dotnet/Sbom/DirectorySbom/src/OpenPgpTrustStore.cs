@@ -212,18 +212,33 @@ public sealed class OpenPgpTrustStore {
         return null;
     }
 
+    /// <summary>The most signatures a signature file may hold; a detached signature holds one per signing key.</summary>
+    private const int MaxSignatures = 16;
+
+    /// <summary>The largest signature file read, far above any detached signature.</summary>
+    private const int MaxSignatureFileBytes = 64 * 1024;
+
+    /// <summary>
+    /// Reads the signatures of a detached signature file before any of them is checked, so the file's size and
+    /// signature count are bounded, and compressed data (which a detached signature never holds) is refused.
+    /// </summary>
     private static List<PgpSignature> ReadSignatures(byte[] detachedSignature) {
+        if (detachedSignature.Length > MaxSignatureFileBytes) {
+            throw new PgpException($"The signature file is larger than {MaxSignatureFileBytes} bytes.");
+        }
         using Stream input = PgpUtilities.GetDecoderStream(new MemoryStream(detachedSignature));
         PgpObjectFactory factory = new(input);
         List<PgpSignature> signatures = [];
         object? next;
         while ((next = factory.NextPgpObject()) != null) {
-            if (next is PgpCompressedData compressed) {
-                factory = new PgpObjectFactory(compressed.GetDataStream());
-                continue;
+            if (next is PgpCompressedData) {
+                throw new PgpException("It holds compressed data, which a detached signature does not.");
             }
             if (next is PgpSignatureList list) {
                 for (int i = 0; i < list.Count; i++) {
+                    if (signatures.Count == MaxSignatures) {
+                        throw new PgpException($"It holds more than {MaxSignatures} signatures.");
+                    }
                     signatures.Add(list[i]);
                 }
             }

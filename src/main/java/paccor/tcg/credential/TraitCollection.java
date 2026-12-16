@@ -263,7 +263,7 @@ public final class TraitCollection extends ASN1Object implements Iterable<Trait<
             ASN1Sequence traitSeq = ASN1Utils.getSequence(seq.getObjectAt(i));
             ASN1ObjectIdentifier traitId = ASN1Utils.getOID(traitSeq.getObjectAt(0));
             Class<? extends Trait<?, ?>> traitClass = TraitId.getTraitClassForId(traitId);
-            list.add(Trait.getInstance(traitSeq, (Class) traitClass));
+            list.add(Trait.getInstance(traitSeq, traitClass));
         }
         return new TraitCollection(list);
     }
@@ -275,16 +275,13 @@ public final class TraitCollection extends ASN1Object implements Iterable<Trait<
      * @throws IllegalArgumentException if the object is none of these
      */
     public static TraitCollection getInstance(Object obj) {
-        if (obj == null || obj instanceof TraitCollection) {
-            return (TraitCollection) obj;
-        }
-        if (obj instanceof ASN1Sequence) {
-            return fromASN1Sequence((ASN1Sequence) obj);
-        }
-        if (obj instanceof TraitMap map) {
-            return from(map);
-        }
-        throw new IllegalArgumentException("Unknown object type: " + obj.getClass().getName());
+        return switch (obj) {
+            case null -> null;
+            case TraitCollection _ -> (TraitCollection) obj;
+            case ASN1Sequence seq -> fromASN1Sequence(seq);
+            case TraitMap map -> from(map);
+            default -> throw new IllegalArgumentException("Unknown object type: " + obj.getClass().getName());
+        };
     }
 
     @NonNull

@@ -28,14 +28,18 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import picocli.CommandLine;
+import tools.jackson.databind.node.ObjectNode;
 import paccor.cert.CertSpecVersion;
 import paccor.cert.CertType;
 import paccor.cert.PlatformCertificate;
 import paccor.crypto.CertificateValidity;
 import paccor.io.EncodedObjectReader;
+import paccor.json.ObjectMapperFactory;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.validator.ComponentValidationService;
+import paccor.validator.ComponentValidator;
+import paccor.validator.PlatformCertificateValidationService;
 import paccor.validator.PreviousPlatformCertificateValidator;
 import paccor.validator.ValidityPolicy;
 
@@ -221,6 +225,37 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 "--validity-policy", "ENFORCED"));
     }
 
+    /**
+     * The chain starts from its last rebase; a base listed after it must not replace that start.
+     */
+    @Test
+    void baseListedAfterTheLastRebaseFailsTheChain() throws Exception {
+        Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+        Path delta = issue("delta", ATTR_V20, DELTA_COMPONENTS, "delta", base.toString(), base, CA_CERT, CA_KEY, "2");
+        Path rebase = issue("rebase", ATTR_V20, AFTER_DELTA_COMPONENTS, "rebase", base.toString(), delta, CA_CERT, CA_KEY, "3");
+        ObjectNode attributes = (ObjectNode) ObjectMapperFactory.get().readTree(new File(ATTR_V20));
+        attributes.putArray("previousPlatformCertificates")
+                .add(ObjectMapperFactory.get().createObjectNode().put("FILE", rebase.toString()))
+                .add(ObjectMapperFactory.get().createObjectNode().put("FILE", base.toString()));
+        Path rebaseThenBase = writeJson("rebase-then-base.json", attributes.toString());
+        Path addDimm = writeJson("add-dimm.json", manifest(component(CLASS_RAM, "Acme", "DIMM-16G", "SN-A", "added")));
+        Path current = issue("current", rebaseThenBase.toString(), addDimm.toString(), "delta", EK_CERT, null, CA_CERT, CA_KEY, "4");
+        PlatformCertificate certificate = PlatformCertificate.load(current.toFile());
+        Assertions.assertNotNull(certificate);
+        Assertions.assertEquals(List.of(CertType.REBASE, CertType.BASE), certificate.previousPlatformCertificateTraits().stream()
+                .map(trait -> ComponentValidator.certTypeOf(trait).orElseThrow())
+                .toList());
+
+        PlatformConfigurationV3 materialized = PreviousPlatformCertificateValidator.builder()
+                .previousPlatformCertificates(List.of(base.toFile(), delta.toFile(), rebase.toFile()))
+                .issuerCertificate(EncodedObjectReader.certificate(new File(CA_CERT)).orElseThrow())
+                .clock(Clock.fixed(Instant.parse(REFERENCE_TIME), ZoneOffset.UTC))
+                .build()
+                .materialize(certificate, certificate.canonicalizedPlatformConfigurationV3());
+
+        Assertions.assertNull(materialized);
+    }
+
     @Test
     void crlFreshnessUsesReferenceTimeIndependentlyOfEnforcement() throws Exception {
         Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
@@ -263,6 +298,59 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 "--components-json", BASE_COMPONENTS, "--ignore-trait-category", "tcgTrCatComponentModel"));
     }
 
+    /**
+     * A component that cannot be read stops certgen and fails component validation, instead of being left out.
+     */
+    @Test
+    void unreadableComponentStopsCertgenAndFailsValidation() throws Exception {
+        Path badMac = writeJson("bad-mac.json", manifest(
+                withWlanMac(component(CLASS_NIC, "8086:8086:", "51F0:0094:", null, null, "01"), "not a mac")));
+        Path env = tempPath("bad-mac-env.json");
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), RootCmd.commandLine().execute(
+                "certgen", "--serial", "1", "--not-before", "20240101", "--not-after", "20300101", "--kind", "ac",
+                "--issuer-cert", CA_CERT, "--holder-cert", EK_CERT, "--attributes-json", ATTR_V20,
+                "--components-json", badMac.toString(), "--extensions-json", EXT, "--sig-profile", "rsa-sha256",
+                "--out", env.toString()));
+        Assertions.assertFalse(Files.exists(env));
+
+        Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(base,
+                "--components-json", badMac.toString(), "--reference-time", REFERENCE_TIME));
+    }
+
+    /**
+     * A CRL or trust anchor file that cannot be read is a usage error.
+     */
+    @Test
+    void unreadableCrlsAndTrustAnchorsAreUsageErrors() throws Exception {
+        Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+        Path usable = crlWithWindow("usable", "2027-01-01T00:00:00Z", "2027-02-01T00:00:00Z");
+        Path corrupt = writeJson("corrupt.crl", "not a CRL");
+        Assertions.assertEquals(0, validateWith(base, "--skip-component-validation", "--crl", usable.toString(),
+                "--reference-time", REFERENCE_TIME));
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), validateWith(base, "--skip-component-validation",
+                "--crl", usable.toString(), "--crl", corrupt.toString(), "--reference-time", REFERENCE_TIME));
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), validateWith(base, "--skip-component-validation",
+                "--crl", tempDir().resolve("absent.crl").toString(), "--reference-time", REFERENCE_TIME));
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), validateWith(base, "--skip-component-validation",
+                "--trust-anchor", corrupt.toString(), "--reference-time", REFERENCE_TIME));
+    }
+
+    /**
+     * A mistyped matcher name is a usage error.
+     */
+    @Test
+    void unknownComponentMatcherIsAUsageError() throws Exception {
+        Path base = issue("base", ATTR_V20, BASE_COMPONENTS, null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+        Assertions.assertEquals(ClientExitCodes.USAGE_ERROR.code(), validateWith(base,
+                "--components-json", BASE_COMPONENTS, "--component-matcher", "STIRCT"));
+        Assertions.assertEquals(0, validateWith(base,
+                "--components-json", BASE_COMPONENTS, "--component-matcher", "strict", "--reference-time", REFERENCE_TIME));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> PlatformCertificateValidationService.builder()
+                .componentMatcherName("STIRCT")
+                .build());
+    }
+
     @Test
     void ignorePcieVpdLetsComponentsWithoutVpdMatch() throws Exception {
         Path issued = writeJson("issued.json", manifest(
@@ -275,6 +363,24 @@ public class ValidateCmdPolicyTest extends TestSupport {
                 "--components-json", reported.toString(), "--reference-time", REFERENCE_TIME));
         Assertions.assertEquals(0, validateWith(base, "--components-json", reported.toString(),
                 "--reference-time", REFERENCE_TIME, "--ignore-pcie-vpd"));
+    }
+
+    @Test
+    void allowUncertifiedComponentsAcceptsOnlyExtraReportedComponents() throws Exception {
+        String ram = component(CLASS_RAM, "Manufacturer A", "DIMM-16G", "SN-A", null);
+        String nic = component(CLASS_NIC, "8086:8086:", "1533:0000:", "0011223344556677:", null);
+        Path issued = writeJson("issued.json", manifest(ram));
+        Path withExtra = writeJson("with-extra.json", manifest(ram, nic));
+        Path withoutCertified = writeJson("without-certified.json", manifest(nic));
+        Path base = issue("base", ATTR_V20, issued.toString(), null, EK_CERT, null, CA_CERT, CA_KEY, "1");
+
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(base,
+                "--components-json", withExtra.toString(), "--reference-time", REFERENCE_TIME));
+        Assertions.assertEquals(0, validateWith(base, "--components-json", withExtra.toString(),
+                "--reference-time", REFERENCE_TIME, "--allow-uncertified-components"));
+        Assertions.assertEquals(ClientExitCodes.VALIDATION_FAILED.code(), validateWith(base,
+                "--components-json", withoutCertified.toString(), "--reference-time", REFERENCE_TIME,
+                "--allow-uncertified-components"));
     }
 
     @Test

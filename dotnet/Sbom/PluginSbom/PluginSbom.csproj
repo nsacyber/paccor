@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- A build tool: run on a newer .NET runtime when .NET 10 is not installed. -->
+    <RollForward>Major</RollForward>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>paccor-plugin-sbom</AssemblyName>
@@ -11,8 +13,9 @@
     <ToolCommandName>paccor-plugin-sbom</ToolCommandName>
     <Authors>NSA Cybersecurity Directorate</Authors>
     <PackageId>paccor.PluginSbom</PackageId>
+    <PaccorRelease>library</PaccorRelease>
     <Description>Generates the CycloneDX SBOM for a paccor hardware manifest plugin bundle and verifies a bundle exactly as the plugin manager does.</Description>
-    <Version>0.5.0</Version>
+    <Version>0.5.1</Version>
     <PackageTags>paccor;sbom;cyclonedx;openpgp;plugin;tool</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

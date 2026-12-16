@@ -327,7 +327,7 @@ Things checked:
 - the expected issuer signed the generated certificate
 - the hardware manifest is represented in the generated certificate
 
-If validation fails, the script removes the generated certificate, so the workspace does not preserve a failed final artifact.
+If validation fails, the script removes the generated certificate and exits with status 1, so the workspace does not preserve a failed final artifact.
 
 ### 12. Inspect the results.
 

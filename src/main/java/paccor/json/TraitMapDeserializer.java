@@ -1,5 +1,6 @@
 package paccor.json;
 
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -9,6 +10,7 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import paccor.json.schema.ComponentSchema;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1Sequence;
 import paccor.normalization.ComponentIdentifierV2Converter;
 import paccor.tcg.credential.ComponentIdentifierV11Trait;
 import paccor.tcg.credential.ComponentIdentifierV2;
@@ -18,6 +20,7 @@ import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ValueDeserializer;
@@ -36,6 +39,9 @@ public class TraitMapDeserializer extends ValueDeserializer<TraitMap> {
 
     @Override
     public TraitMap deserialize(JsonParser p, DeserializationContext context) throws JacksonException {
+        if (p.hasToken(JsonToken.VALUE_STRING)) {
+            return fromDer(p.getString(), context);
+        }
         return Optional.ofNullable(context.readTree(p))
                 .filter(node -> !node.isNull())
                 .map(root -> {
@@ -49,6 +55,17 @@ public class TraitMapDeserializer extends ValueDeserializer<TraitMap> {
                     return builder.build();
                 })
                 .orElseGet(() -> TraitMap.builder().build());
+    }
+
+    /**
+     * Reads the Base64 DER string {@link ASN1ObjectSerializer} writes for a TraitMap.
+     */
+    private static TraitMap fromDer(String b64, DeserializationContext context) {
+        try {
+            return TraitMap.getInstance(ASN1Sequence.getInstance(Base64.getDecoder().decode(b64)));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return (TraitMap) context.handleWeirdStringValue(TraitMap.class, b64, "not Base64-encoded DER of a TraitMap: %s", e.getMessage());
+        }
     }
 
     private static JsonNode findTraitsNode(JsonNode root) {
@@ -107,6 +124,9 @@ public class TraitMapDeserializer extends ValueDeserializer<TraitMap> {
             List<Trait<?, ?>> explicitTraits,
             DeserializationContext context) {
         ComponentIdentifierV2 v2 = tryParseLegacyV2(legacyNode, explicitTraits, context);
+        if (v2 == null && !explicitTraits.isEmpty()) {
+            context.reportInputMismatch(TraitMap.class, "The component's legacy fields could not be read alongside its traits.");
+        }
         if (v2 == null) {
             return;
         }
