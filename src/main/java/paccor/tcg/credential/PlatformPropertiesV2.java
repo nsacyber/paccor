@@ -1,5 +1,6 @@
 package paccor.tcg.credential;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -50,17 +51,20 @@ public class PlatformPropertiesV2 extends ASN1Object {
 
     @JsonDeserialize(as = DERUTF8String.class)
     @JsonProperty(ComponentSchema.PROPERTY_NAME)
+    @JsonAlias(ComponentSchema.NAME)
 	@JsonPropertyDescription("Property name.")
 	@NonNull
 	@NotNull
 	private final ASN1UTF8String propertyName;
     @JsonDeserialize(as = DERUTF8String.class)
     @JsonProperty(ComponentSchema.PROPERTY_VALUE)
+    @JsonAlias(ComponentSchema.VALUE)
 	@JsonPropertyDescription("Property value.")
 	@NonNull
 	@NotNull
 	private final ASN1UTF8String propertyValue;
     @JsonProperty(ComponentSchema.PROPERTY_STATUS)
+    @JsonAlias(ComponentSchema.STATUS)
 	@JsonPropertyDescription("Optional attribute status indicating whether the property was added, modified, or removed.")
 	private final AttributeStatus status; // optional, tagged 0
 

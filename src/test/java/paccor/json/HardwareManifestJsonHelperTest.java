@@ -32,6 +32,7 @@ import paccor.tcg.credential.ComponentIdentifier;
 import paccor.tcg.credential.ComponentIdentifierV2;
 import paccor.tcg.credential.ManufacturerId;
 import paccor.tcg.credential.PENTrait;
+import paccor.tcg.credential.PlatformPropertiesV2;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
@@ -87,13 +88,35 @@ public class HardwareManifestJsonHelperTest extends TestSupport {
                 "{\"COMPONENTS\": [{\"MANUFACTURER\": \"m\", \"MODEL\": \"x\"}]}", "componentClass",
                 "{\"COMPONENTS\": [[]]}", "has no traits",
                 "{\"COMPONENTS\": [" + badLegacyBesideTraits + "]}", "legacy fields",
-                "{\"COMPONENTS\": [[" + classTrait + "]], \"PROPERTIES\": [{\"NAME\": \"n\", \"VALUE\": \"v\"}]}", "Property 1");
+                "{\"COMPONENTS\": [[" + classTrait + "]], \"PROPERTIES\": [{\"PROPERTYNAME\": \"n\"}]}", "Property 1");
 
         expectedMessages.forEach((json, expected) -> {
             IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
                     () -> HardwareManifestJsonHelper.fromJson(json), json);
             Assertions.assertTrue(e.getMessage().contains(expected), e.getMessage());
         });
+    }
+
+    /**
+     * Test platform property aliases.
+     * @throws IOException if the trait sample cannot be read
+     */
+    @Test
+    public void legacyPropertyKeysAreRead() throws IOException {
+        JsonNode classTrait = ObjectMapperFactory.get().readTree(new File(ADVANCED_V3_COMPONENTS_JSON)).get("COMPONENTS").get(0).get(0);
+        String json = "{\"COMPONENTS\": [[" + classTrait + "]], \"PROPERTIES\": ["
+                + "{\"NAME\": \"uname -r\", \"VALUE\": \"6.1.0\"}, "
+                + "{\"name\": \"OS Release\", \"value\": \"Debian 12\", \"STATUS\": \"added\"}]}";
+
+        List<PlatformPropertiesV2> properties = HardwareManifestJsonHelper.fromJson(json).pcV3().getPlatformProperties();
+
+        Assertions.assertEquals(2, properties.size());
+        Assertions.assertEquals("uname -r", properties.get(0).getPropertyName().getString());
+        Assertions.assertEquals("6.1.0", properties.get(0).getPropertyValue().getString());
+        Assertions.assertNull(properties.get(0).getStatus());
+        Assertions.assertEquals("OS Release", properties.get(1).getPropertyName().getString());
+        Assertions.assertEquals("Debian 12", properties.get(1).getPropertyValue().getString());
+        Assertions.assertEquals(AttributeStatus.Enumerated.added, properties.get(1).getStatus().getEnum());
     }
 
     /**
