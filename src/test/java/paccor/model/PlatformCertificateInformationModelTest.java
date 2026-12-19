@@ -1,20 +1,24 @@
 package paccor.model;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Paths;
+import java.util.List;
+import org.bouncycastle.asn1.DERUTF8String;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import paccor.cert.CertKind;
 import paccor.cert.PlatformCertificate;
 import paccor.exception.JsonException;
-import java.io.File;
-import java.nio.file.Paths;
-import java.util.List;
 import paccor.json.AttributesJsonHelper;
 import paccor.json.HardwareManifestJsonHelper;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Test;
+import paccor.json.ObjectMapperFactory;
+import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.json.TraitMapDeserializerTest;
-import paccor.tcg.credential.TBBSecurityAssertions;
-import paccor.tcg.credential.TCGObjectIdentifier;
+import paccor.tcg.credential.*;
 
 public class PlatformCertificateInformationModelTest {
+    private static final String COMP_JSON_LEGACY = "src/test/resources/tutorials/v2/components.json";
     private static final String COMP_JSON_WITH_TRAITS = "src/test/resources/tutorials/v2/componentswithtraits.json";
     private static final String COMP_JSON_BARE_BONES = "src/test/resources/bare-bones-config/base-bare-bones-componentlist.json";
     private static final String COMP_JSON_V3_ADV = "src/test/resources/sample_testgen1/localhost-componentlistv3adv.json";
@@ -40,6 +44,52 @@ public class PlatformCertificateInformationModelTest {
                 hw.pcV3().getPlatformComponents().size(),
                 pi.getPlatformConfiguration().getPlatformComponents().size(),
                 "Canonical component count should match V3 platform components");
+    }
+
+    /**
+     * A component written as legacy fields plus traits of its own keeps those traits in the certificate's platform
+     * configuration, and the manifest's URI fields are kept with it.
+     */
+    @Test
+    public void componentWithLegacyFieldsAndTraitsKeepsItsTraits() {
+        UTF8StringTrait serial = UTF8StringTrait.builder()
+                .traitCategory(TCGObjectIdentifier.tcgTrCatComponentSerial)
+                .traitRegistry(TCGObjectIdentifier.tcgTrRegNone)
+                .traitValue(new DERUTF8String("SERIAL-FROM-TRAIT"))
+                .build();
+        String json = """
+                {"COMPONENTS": [{"COMPONENTCLASS": {"COMPONENTCLASSREGISTRY": "2.23.133.18.3.1", "COMPONENTCLASSVALUE": "00020001"},
+                                 "MANUFACTURER": "m", "MODEL": "x", "traits": [%s]}],
+                 "PROPERTIESURI": {"UNIFORMRESOURCEIDENTIFIER": "./allcomponents.sh"}}
+                """.formatted(ObjectMapperFactory.get().writeValueAsString(serial));
+
+        PlatformCertificateInformationModel pi = new PlatformCertificateInformationModel();
+        pi.applyHardwareManifest(HardwareManifestJsonHelper.fromJson(json));
+
+        List<TraitMap> components = pi.getPlatformConfiguration().getPlatformComponents();
+        Assertions.assertEquals(1, components.size());
+        Assertions.assertTrue(TraitCollection.from(components.getFirst())
+                        .firstStringWithCategory(TCGObjectIdentifier.tcgTrCatComponentSerial)
+                        .filter("SERIAL-FROM-TRAIT"::equals)
+                        .isPresent(),
+                "The component's own serial trait is kept");
+        Assertions.assertEquals("./allcomponents.sh", pi.getPlatformPropertiesUri());
+    }
+
+    /**
+     * A manifest of legacy components only is read as before: one trait per field.
+     * @throws IOException if a configuration cannot be encoded
+     */
+    @Test
+    public void legacyComponentsAreReadAsVersion2() throws IOException {
+        HardwareManifestJsonHelper hw = HardwareManifestJsonHelper.readComponents(Paths.get(COMP_JSON_LEGACY).toFile());
+
+        PlatformCertificateInformationModel pi = new PlatformCertificateInformationModel();
+        pi.applyHardwareManifest(hw);
+
+        PlatformConfigurationV3 pcV3 = PlatformConfigurationNormalizer.canonicalize(hw.pcV2());
+        Assertions.assertNotNull(pcV3);
+        Assertions.assertArrayEquals(pcV3.getEncoded(), pi.getPlatformConfiguration().getEncoded());
     }
 
     @Test

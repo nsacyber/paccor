@@ -49,6 +49,6 @@ public class TraitCollectionDeserializer extends ValueDeserializer<TraitCollecti
     }
 
     private static Trait<?, ?> readTrait(DeserializationContext context, JsonNode traitNode) {
-        return Trait.getInstance(traitNode, TraitDeserializer.resolveTraitClass(context, traitNode));
+        return TraitDeserializer.read(context, traitNode);
     }
 }

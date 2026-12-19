@@ -113,9 +113,17 @@ public final class ComponentSchema {
      */
     public static final String PROPERTY_NAME = "propertyName";
     /**
+     * Alternative JSON key for {@link #PROPERTY_NAME}: {@value}.
+     */
+    public static final String NAME = "name";
+    /**
      * JSON key {@value}: Property value.
      */
     public static final String PROPERTY_VALUE = "propertyValue";
+    /**
+     * Alternative JSON key for {@link #PROPERTY_VALUE}: {@value}.
+     */
+    public static final String VALUE = "value";
     /**
      * JSON key {@value}: Optional attribute status indicating whether the property was added, modified, or removed.
      */
@@ -350,24 +358,26 @@ public final class ComponentSchema {
         /**
          * Property name.
          */
-        PROPERTY_NAME_FIELD(ComponentSchema.PROPERTY_NAME,
+        PROPERTY_NAME_FIELD(ComponentSchema.PROPERTY_NAME, List.of(ComponentSchema.NAME),
                 "Property name."),
         /**
          * Property value.
          */
-        PROPERTY_VALUE_FIELD(ComponentSchema.PROPERTY_VALUE,
+        PROPERTY_VALUE_FIELD(ComponentSchema.PROPERTY_VALUE, List.of(ComponentSchema.VALUE),
                 "Property value."),
         /**
          * Optional attribute status indicating whether the property was added, modified, or removed.
          */
-        PROPERTY_STATUS_FIELD(ComponentSchema.PROPERTY_STATUS,
+        PROPERTY_STATUS_FIELD(ComponentSchema.PROPERTY_STATUS, List.of(ComponentSchema.STATUS),
                 "Optional attribute status indicating whether the property was added, modified, or removed.");
 
         private final String jsonName;
+        private final List<String> aliases;
         private final String descriptionText;
 
-        PropertyField(String jsonName, String descriptionText) {
+        PropertyField(String jsonName, List<String> aliases, String descriptionText) {
             this.jsonName = jsonName;
+            this.aliases = aliases;
             this.descriptionText = descriptionText;
         }
 

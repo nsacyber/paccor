@@ -1,6 +1,7 @@
 package paccor.json;
 
 import java.util.List;
+import org.bouncycastle.asn1.DERUTF8String;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import paccor.tcg.credential.ASN1ObjectTrait;
@@ -28,10 +29,13 @@ import paccor.tcg.credential.PublicKeyTrait;
 import paccor.tcg.credential.RTMTrait;
 import paccor.tcg.credential.RTMTypes;
 import paccor.tcg.credential.StatusTrait;
+import paccor.tcg.credential.TCGObjectIdentifier;
+import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitId;
 import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.URITrait;
 import paccor.tcg.credential.UTF8StringTrait;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 public class TraitMapDeserializerTest {
@@ -424,7 +428,7 @@ public class TraitMapDeserializerTest {
             """;
 
     @Test
-    public void testDeserializeSimple() throws Exception {
+    public void testDeserializeSimple() {
         // Simple test with just status field (like protobuf with empty standard fields)
         String simpleJson = """
             [
@@ -450,12 +454,12 @@ public class TraitMapDeserializerTest {
         Assertions.assertNotNull(statusTraits, "Should have StatusTrait");
         Assertions.assertEquals(1, statusTraits.size());
 
-        StatusTrait statusTrait = (StatusTrait) statusTraits.getFirst();
+        StatusTrait statusTrait = statusTraits.getFirst();
         Assertions.assertEquals(AttributeStatus.Enumerated.modified, statusTrait.getTraitValue().getEnum());
     }
 
     @Test
-    public void testDeserializeSimple2() throws Exception {
+    public void testDeserializeSimple2() {
         // Simple test with just status field (like protobuf with empty standard fields)
         String simpleJson = """
             [
@@ -484,8 +488,10 @@ public class TraitMapDeserializerTest {
 
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(simpleJson, TraitMap.class);
+        TraitMap traitMap2 = mapper.readValue(simpleJson2, TraitMap.class);
 
         Assertions.assertNotNull(traitMap);
+        Assertions.assertNotNull(traitMap2);
         Assertions.assertFalse(traitMap.isEmpty(), "TraitMap should not be empty");
 
         Assertions.assertEquals(4, traitMap.size()); // verify types of traits deserialized
@@ -497,7 +503,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeAsn1() throws Exception {
+    public void testDeserializeAsn1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(asn1Json, TraitMap.class);
 
@@ -510,7 +516,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeBool1() throws Exception {
+    public void testDeserializeBool1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(boolJson, TraitMap.class);
 
@@ -523,7 +529,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeCertificateIdentifier1() throws Exception {
+    public void testDeserializeCertificateIdentifier1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(certificateIdentifierJson, TraitMap.class);
 
@@ -536,7 +542,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeCommonCriteria1() throws Exception {
+    public void testDeserializeCommonCriteria1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(commonCriteriaJson, TraitMap.class);
 
@@ -549,7 +555,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeComponentClass1() throws Exception {
+    public void testDeserializeComponentClass1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(componentClassJson, TraitMap.class);
 
@@ -562,7 +568,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeComponentIdentifierV11_1() throws Exception {
+    public void testDeserializeComponentIdentifierV11_1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(componentIdentifierV11Json, TraitMap.class);
 
@@ -575,7 +581,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeFips1() throws Exception {
+    public void testDeserializeFips1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(fipsJson, TraitMap.class);
 
@@ -588,7 +594,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeIso9000_1() throws Exception {
+    public void testDeserializeIso9000_1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(iso9000Json, TraitMap.class);
 
@@ -601,7 +607,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeNetworkMac1() throws Exception {
+    public void testDeserializeNetworkMac1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(networkMacJson, TraitMap.class);
 
@@ -614,7 +620,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeOid1() throws Exception {
+    public void testDeserializeOid1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(oidJson, TraitMap.class);
 
@@ -627,7 +633,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePen1() throws Exception {
+    public void testDeserializePen1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(penJson, TraitMap.class);
 
@@ -640,7 +646,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePlatformFirmwareCapabilities1() throws Exception {
+    public void testDeserializePlatformFirmwareCapabilities1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(platformFirmwareCapabilitiesJson, TraitMap.class);
 
@@ -653,7 +659,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePlatformFirmwareSignatureVerification1() throws Exception {
+    public void testDeserializePlatformFirmwareSignatureVerification1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(platformFirmwareSignatureVerificationJson, TraitMap.class);
 
@@ -666,7 +672,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePlatformFirmwareUpdateCompliance1() throws Exception {
+    public void testDeserializePlatformFirmwareUpdateCompliance1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(platformFirmwareUpdateComplianceJson, TraitMap.class);
 
@@ -679,7 +685,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePlatformHardwareCapabilities1() throws Exception {
+    public void testDeserializePlatformHardwareCapabilities1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(platformHardwareCapabilitiesJson, TraitMap.class);
 
@@ -692,7 +698,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeRtm1() throws Exception {
+    public void testDeserializeRtm1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(rtmJson, TraitMap.class);
 
@@ -702,15 +708,15 @@ public class TraitMapDeserializerTest {
         List<RTMTrait> traits = traitMap.get(RTMTrait.class);
         Assertions.assertEquals(2, traits.size());
 
-        RTMTrait rtmTrait1 = (RTMTrait) traits.getFirst();
+        RTMTrait rtmTrait1 = traits.getFirst();
         Assertions.assertEquals(List.of(RTMTypes.Enumerated.virtual), EnumWithIntegerValue.decodeMask(rtmTrait1.getTraitValue().getValue(), RTMTypes.Enumerated.class));
 
-        RTMTrait rtmTrait2 = (RTMTrait) traits.get(1);
+        RTMTrait rtmTrait2 = traits.get(1);
         Assertions.assertArrayEquals(List.of(RTMTypes.Enumerated.Static, RTMTypes.Enumerated.virtual).toArray(), EnumWithIntegerValue.decodeMask(rtmTrait2.getTraitValue().getValue(), RTMTypes.Enumerated.class).toArray());
     }
 
     @Test
-    public void testDeserializeStatus1() throws Exception {
+    public void testDeserializeStatus1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(statusJson, TraitMap.class);
 
@@ -722,7 +728,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeUri1() throws Exception {
+    public void testDeserializeUri1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(uriJson, TraitMap.class);
 
@@ -734,7 +740,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeUtf8_1() throws Exception {
+    public void testDeserializeUtf8_1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(utf8Json, TraitMap.class);
 
@@ -746,7 +752,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeIa5_1() throws Exception {
+    public void testDeserializeIa5_1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(ia5Json, TraitMap.class);
 
@@ -758,7 +764,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePem_1() throws Exception {
+    public void testDeserializePem_1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(pemJson, TraitMap.class);
 
@@ -770,7 +776,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializePublicKey1() throws Exception {
+    public void testDeserializePublicKey1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(publicKeyJson, TraitMap.class);
 
@@ -782,7 +788,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeEntGeoLocation1() throws Exception {
+    public void testDeserializeEntGeoLocation1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(entGeoLocationJson, TraitMap.class);
 
@@ -794,7 +800,7 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserializeCountryOfOrigin1() throws Exception {
+    public void testDeserializeCountryOfOrigin1() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(countryOfOriginJson, TraitMap.class);
 
@@ -806,12 +812,40 @@ public class TraitMapDeserializerTest {
     }
 
     @Test
-    public void testDeserialize() throws Exception {
+    public void testDeserialize() {
         ObjectMapper mapper = new ObjectMapper();
         TraitMap traitMap = mapper.readValue(TEST_TRAIT_MAP_1_JSON, TraitMap.class);
 
         Assertions.assertNotNull(traitMap);
         Assertions.assertFalse(traitMap.isEmpty(), "TraitMap should not be empty");
-        Assertions.assertEquals(TraitId.getRegisteredIds().size(), traitMap.typeCount(), "TraitMap should have all registered traits");
+        TraitId.getRegisteredIds().forEach(id -> Assertions.assertTrue(
+                TraitCollection.from(traitMap).stream().anyMatch(trait -> id.equals(trait.getTraitId())),
+                "TraitMap should hold a trait of every registered id, including " + id));
+    }
+
+    /**
+     * A trait written as paccor writes it, Base64 DER, reads back as the same trait.
+     */
+    @Test
+    public void traitWrittenAsDerReadsBack() {
+        UTF8StringTrait serial = UTF8StringTrait.builder()
+                .traitCategory(TCGObjectIdentifier.tcgTrCatComponentSerial)
+                .traitRegistry(TCGObjectIdentifier.tcgTrRegNone)
+                .traitValue(new DERUTF8String("SN-1"))
+                .build();
+        String json = "[" + ObjectMapperFactory.get().writeValueAsString(serial) + "]";
+
+        TraitMap traitMap = ObjectMapperFactory.get().readValue(json, TraitMap.class);
+
+        Assertions.assertEquals(List.of(serial), TraitCollection.from(traitMap).stream().toList());
+    }
+
+    /**
+     * A trait with no value that can be read fails, instead of becoming an empty trait.
+     */
+    @Test
+    public void traitWithoutValueFails() {
+        Assertions.assertThrows(JacksonException.class, () -> ObjectMapperFactory.get().readValue(
+                "[{\"traitCategory\": \"2.23.133.19.2.10\", \"traitRegistry\": \"2.23.133.19.3.1\"}]", TraitMap.class));
     }
 }

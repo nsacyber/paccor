@@ -1,7 +1,7 @@
 package paccor.json;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.bouncycastle.asn1.DERIA5String;
 import paccor.json.schema.AuthorityInformationAccessSchema;
 import paccor.json.schema.JsonSchemaValue;
@@ -22,34 +22,23 @@ public final class AuthorityInformationAccessJson {
     /**
      * Reads the access descriptions.
      * @param root a JSON array of access descriptions, possibly null
-     * @return the extension value; empty if the input is not an array
+     * @return the extension value; empty for null
+     * @throws IllegalArgumentException if the input is not a list, or an entry lacks its method or location
      */
     public static AuthorityInformationAccess read(JsonNode root) {
-        List<AccessDescription> elements = new ArrayList<>();
-        if (root == null || !root.isArray()) {
-            return AuthorityInformationAccess.getInstance(new DERSequence());
-        }
-
-        JsonUtils.asStream(root.spliterator())
-                .filter(node -> JsonUtils.has(node, false,
-                        AuthorityInformationAccessSchema.Field.ACCESS_METHOD_FIELD,
-                        AuthorityInformationAccessSchema.Field.ACCESS_LOCATION_FIELD))
-                .forEach(node -> {
-                    String methodText = JsonUtils.get(node, false, AuthorityInformationAccessSchema.Field.ACCESS_METHOD_FIELD)
-                            .flatMap(JsonUtils::trimmedIfText)
-                            .orElse(null);
-                    String locationText = JsonUtils.get(node, false, AuthorityInformationAccessSchema.Field.ACCESS_LOCATION_FIELD)
-                            .flatMap(JsonUtils::trimmedIfText)
-                            .orElse(null);
-                    if (methodText == null || locationText == null) {
-                        return;
-                    }
-                    AuthorityInformationAccessSchema.Method method =
-                            JsonSchemaValue.lookup(methodText, AuthorityInformationAccessSchema.Method.class);
-                    elements.add(new AccessDescription(method.oid(), toGeneralName(locationText)));
-                });
-
+        List<JsonNode> entries = JsonUtils.entries(root, "Authority Information Access");
+        List<AccessDescription> elements = IntStream.range(0, entries.size())
+                .mapToObj(index -> accessDescription(entries.get(index), "Authority Information Access entry " + (index + 1)))
+                .toList();
         return AuthorityInformationAccess.getInstance(new DERSequence(ASN1Utils.toASN1EncodableVector(elements)));
+    }
+
+    private static AccessDescription accessDescription(JsonNode node, String what) {
+        String methodText = JsonUtils.requiredText(node, AuthorityInformationAccessSchema.Field.ACCESS_METHOD_FIELD, what);
+        String locationText = JsonUtils.requiredText(node, AuthorityInformationAccessSchema.Field.ACCESS_LOCATION_FIELD, what);
+        AuthorityInformationAccessSchema.Method method =
+                JsonSchemaValue.lookup(methodText, AuthorityInformationAccessSchema.Method.class);
+        return new AccessDescription(method.oid(), toGeneralName(locationText));
     }
 
     private static GeneralName toGeneralName(String locationText) {

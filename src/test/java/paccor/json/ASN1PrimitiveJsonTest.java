@@ -92,4 +92,19 @@ public class ASN1PrimitiveJsonTest {
     void otherBooleanTextFails(String text) {
         Assertions.assertThrows(JacksonException.class, () -> MAPPER.readValue(text, ASN1Boolean.class));
     }
+
+    /**
+     * padBits may be a number or a string of digits; anything else, or a number outside 0 to 7, fails instead of
+     * being read as 0.
+     */
+    @Test
+    public void bitStringPadBitsIsReadOrRejected() {
+        DERBitString expected = new DERBitString(new byte[] {(byte) 0xA8}, 3);
+        Assertions.assertEquals(expected, MAPPER.readValue("{\"base64\": \"qA==\", \"padBits\": 3}", ASN1BitString.class));
+        Assertions.assertEquals(expected, MAPPER.readValue("{\"base64\": \"qA==\", \"padBits\": \"3\"}", ASN1BitString.class));
+        for (String padBits : List.of("\"three\"", "3.5", "8", "-1", "true")) {
+            Assertions.assertThrows(JacksonException.class, () -> MAPPER.readValue(
+                    "{\"base64\": \"qA==\", \"padBits\": " + padBits + "}", ASN1BitString.class), padBits);
+        }
+    }
 }

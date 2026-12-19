@@ -2,6 +2,7 @@ package paccor.json;
 
 import java.io.File;
 import java.util.List;
+import java.util.Map;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.DERIA5String;
 import org.bouncycastle.asn1.DERSequence;
@@ -31,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 public class ExtensionsJsonHelperTest {
     @Test
-    public void testLegacy() throws Exception {
+    public void testLegacy() {
         String json = """
                 {
                     "CERTIFICATEPOLICIES": [
@@ -65,7 +66,7 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testReadAuthorityInfoAccessAliasAndCase() throws Exception {
+    public void testReadAuthorityInfoAccessAliasAndCase() {
         String json = """
             {
               "AUTHORITYINFOACCESS": [
@@ -90,11 +91,11 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testReadAuthorityInfoAccessUriLocation() throws Exception {
+    public void testReadAuthorityInfoAccessUriLocation() {
         String json = """
             {
               "AUTHORITYINFOACCESS": [
-                { "ACCESSMETHOD": "OCSP", "ACCESSLOCATION": "http://ocsp.example.com" }
+                { "ACCESSMETHOD": "OCSP", "ACCESSLOCATION": "https://ocsp.example.com" }
               ]
             }
             """;
@@ -102,7 +103,7 @@ public class ExtensionsJsonHelperTest {
         ExtensionsJsonHelper expected = ExtensionsJsonHelper.builder()
                 .authorityInformationAccess(authorityInfoAccess(
                         new AccessDescription(AccessDescription.id_ad_ocsp,
-                                new GeneralName(GeneralName.uniformResourceIdentifier, "http://ocsp.example.com"))))
+                                new GeneralName(GeneralName.uniformResourceIdentifier, "https://ocsp.example.com"))))
                 .build();
 
         ObjectMapper mapper = JsonMapper.builder().build();
@@ -112,7 +113,7 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testCrlDistAliasAndCase() throws Exception {
+    public void testCrlDistAliasAndCase() {
         String json = """
             {
               "CRLDISTRIBUTION": [
@@ -139,12 +140,12 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testCrlDistFullNameUriLocation() throws Exception {
+    public void testCrlDistFullNameUriLocation() {
         String json = """
             {
               "CRLDISTRIBUTION": [
                 {
-                  "DISTRIBUTIONNAME": { "TYPE": 0, "NAME": "http://crl.example.com/platform.crl" },
+                  "DISTRIBUTIONNAME": { "TYPE": 0, "NAME": "https://crl.example.com/platform.crl" },
                   "REASON": 0,
                   "ISSUER": "CN=CRL Issuer"
                 }
@@ -155,7 +156,7 @@ public class ExtensionsJsonHelperTest {
         ExtensionsJsonHelper expected = ExtensionsJsonHelper.builder()
                 .crlDistPoint(crlDistPoint(new DistributionPoint(
                         new DistributionPointName(0, new GeneralNames(
-                                new GeneralName(GeneralName.uniformResourceIdentifier, "http://crl.example.com/platform.crl"))),
+                                new GeneralName(GeneralName.uniformResourceIdentifier, "https://crl.example.com/platform.crl"))),
                         new ReasonFlags(0),
                         new GeneralNames(new GeneralName(new X500Name("CN=CRL Issuer"))))))
                 .build();
@@ -167,12 +168,12 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testCrlDistAcceptsCrlUriAlias() throws Exception {
+    public void testCrlDistAcceptsCrlUriAlias() {
         String json = """
             {
               "CRLDISTRIBUTION": [
                 {
-                  "DISTRIBUTIONNAME": { "TYPE": "fullName", "CRLURI": "http://crl.example.com/platform.crl" },
+                  "DISTRIBUTIONNAME": { "TYPE": "fullName", "CRLURI": "https://crl.example.com/platform.crl" },
                   "REASON": 0,
                   "ISSUER": "CN=CRL Issuer"
                 }
@@ -183,7 +184,7 @@ public class ExtensionsJsonHelperTest {
         ExtensionsJsonHelper expected = ExtensionsJsonHelper.builder()
                 .crlDistPoint(crlDistPoint(new DistributionPoint(
                         new DistributionPointName(0, new GeneralNames(
-                                new GeneralName(GeneralName.uniformResourceIdentifier, "http://crl.example.com/platform.crl"))),
+                                new GeneralName(GeneralName.uniformResourceIdentifier, "https://crl.example.com/platform.crl"))),
                         new ReasonFlags(0),
                         new GeneralNames(new GeneralName(new X500Name("CN=CRL Issuer"))))))
                 .build();
@@ -195,14 +196,14 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testCertificatePoliciesMultiplePoliciesAndQualifiers() throws Exception {
+    public void testCertificatePoliciesMultiplePoliciesAndQualifiers() {
         String json = """
             {
               "certificatePolicies": [
                 {
                   "policyIdentifier": "1.2.3.4",
                   "policyQualifiers": [
-                    { "policyQualifierId": "CPS", "qualifier": "http://example.com/cps" }
+                    { "policyQualifierId": "CPS", "qualifier": "https://example.com/cps" }
                   ]
                 },
                 {
@@ -219,7 +220,7 @@ public class ExtensionsJsonHelperTest {
                 .certificatePolicies(certificatePolicies(
                         policyInformation("1.2.3.4",
                                 new PolicyQualifierInfo(PolicyQualifierId.id_qt_cps,
-                                        new DERIA5String("http://example.com/cps"))),
+                                        new DERIA5String("https://example.com/cps"))),
                         policyInformation("2.999.1",
                                 new PolicyQualifierInfo(PolicyQualifierId.id_qt_unotice,
                                         new UserNotice(null, "Notice text")))))
@@ -232,7 +233,7 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testKeyUsageNamesArray() throws Exception {
+    public void testKeyUsageNamesArray() {
         String json = """
             {
               "keyUsage": ["digitalSignature", "keyEncipherment"]
@@ -251,7 +252,7 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testKeyUsageIntAndHexEqual() throws Exception {
+    public void testKeyUsageIntAndHexEqual() {
         String jsonInt = """
             { "keyUsage": 5 }
             """;
@@ -280,8 +281,57 @@ public class ExtensionsJsonHelperTest {
         Assertions.assertThrows(JacksonIOException.class, () -> mapper.readValue(json, ExtensionsJsonHelper.class));
     }
 
+    /**
+     * An access description or policy that lacks a required field fails, naming the entry and the field, instead of
+     * being left out or written incomplete.
+     */
     @Test
-    public void testTargetInformationEmptyArray() throws Exception {
+    public void testIncompleteAccessDescriptionsAndPoliciesFail() {
+        ObjectMapper mapper = JsonMapper.builder().build();
+        Map<String, String> expectedMessages = Map.of(
+                """
+                { "AUTHORITYINFOACCESS": [ { "ACCESSMETHOD": "OCSP", "ACCESSLOCATION": "CN=Ocsp" }, { "ACCESSMETHOD": "OCSP" } ] }
+                """, "Authority Information Access entry 2 has no accessLocation",
+                """
+                { "AUTHORITYINFOACCESS": "CN=Ocsp" }
+                """, "Authority Information Access must be a list",
+                """
+                { "CERTIFICATEPOLICIES": [ { "POLICYQUALIFIERS": [] } ] }
+                """, "Certificate policy 1 has no policyIdentifier",
+                """
+                { "CERTIFICATEPOLICIES": [ { "POLICYIDENTIFIER": "1.2.3", "POLICYQUALIFIERS": [ { "POLICYQUALIFIERID": "CPS" } ] } ] }
+                """, "Certificate policy 1 qualifier 1 has no qualifier");
+        expectedMessages.forEach((json, expected) -> {
+            Exception e = Assertions.assertThrows(Exception.class, () -> mapper.readValue(json, ExtensionsJsonHelper.class), json);
+            Assertions.assertTrue(rootMessage(e).contains(expected), rootMessage(e));
+        });
+    }
+
+    /**
+     * A single access description may be given as an object instead of a one-entry list.
+     */
+    @Test
+    public void testSingleAccessDescriptionObjectIsRead() {
+        ExtensionsJsonHelper actual = JsonMapper.builder().build().readValue("""
+                { "AUTHORITYINFOACCESS": { "ACCESSMETHOD": "OCSP", "ACCESSLOCATION": "CN=Ocsp Responder" } }
+                """, ExtensionsJsonHelper.class);
+
+        Assertions.assertEquals(ExtensionsJsonHelper.builder()
+                .authorityInformationAccess(authorityInfoAccess(new AccessDescription(AccessDescription.id_ad_ocsp,
+                        new GeneralName(new X500Name("CN=Ocsp Responder")))))
+                .build(), actual);
+    }
+
+    private static String rootMessage(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        return String.valueOf(root.getMessage());
+    }
+
+    @Test
+    public void testTargetInformationEmptyArray() {
         String json = """
             { "TARGETINFORMATION": [] }
             """;
@@ -297,7 +347,7 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testIgnoresDerivedExtensionFields() throws Exception {
+    public void testIgnoresDerivedExtensionFields() {
         String json = """
             {
               "aki": { "der": "AA==" },
@@ -319,7 +369,7 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
-    public void testAllSupportedFields() throws Exception {
+    public void testAllSupportedFields() {
         String json = """
             {
               "CERTIFICATEPOLICIES": [

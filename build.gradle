@@ -16,7 +16,7 @@ import org.cyclonedx.model.License
 import org.cyclonedx.model.LicenseChoice
 import org.cyclonedx.model.OrganizationalEntity
 
-version = "2.0r21"
+version = "2.0r22"
 
 // Build is split up into multiple files.
 

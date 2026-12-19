@@ -1,10 +1,5 @@
 package paccor.model;
 
-import paccor.cert.CertType;
-import paccor.cert.CertificateResolver;
-import paccor.cert.ExtensionContext;
-import paccor.cert.PlatformCertificate;
-import paccor.cert.SubjectAlternativeNameHelper;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSetter;
@@ -17,18 +12,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Callable;
+import lombok.Builder;
+import lombok.Data;
+import lombok.Singular;
+import lombok.extern.java.Log;
+import paccor.cert.CertType;
+import paccor.cert.CertificateResolver;
+import paccor.cert.ExtensionContext;
+import paccor.cert.PlatformCertificate;
+import paccor.cert.SubjectAlternativeNameHelper;
 import paccor.json.AttributesJsonHelper;
 import paccor.json.DerStringDeserializer;
 import paccor.json.HardwareManifestJsonHelper;
 import paccor.json.ObjectMapperFactory;
 import paccor.json.ResolvedCertificateReferenceMap;
-import lombok.Builder;
-import lombok.Data;
-import lombok.Singular;
-import lombok.extern.java.Log;
-import tools.jackson.databind.annotation.JsonDeserialize;
 import paccor.normalization.PlatformConfigurationNormalizer;
 import paccor.tcg.credential.ASN1Utils;
+import paccor.tcg.credential.ComponentIdentifierV11Trait;
 import paccor.tcg.credential.EnumWithStringValue;
 import paccor.tcg.credential.PlatformConfiguration;
 import paccor.tcg.credential.PlatformConfigurationV2;
@@ -41,7 +41,10 @@ import paccor.tcg.credential.TCGPlatformSpecification;
 import paccor.tcg.credential.TCGSpecificationVersion;
 import paccor.tcg.credential.TPMSecurityAssertions;
 import paccor.tcg.credential.TPMSpecification;
+import paccor.tcg.credential.Trait;
+import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 /**
  * Canonical platform certificate information model.
@@ -103,8 +106,8 @@ public class PlatformCertificateInformationModel {
     /**
      * Creates a new PlatformCertificateInformationModel.
      * @param certSerialNumber the cert serial number
-     * @param notBefore the not before
-     * @param notAfter the not after
+     * @param notBefore not before date
+     * @param notAfter not after date
      * @param isDelta the is delta
      * @param holder the holder
      * @param issuer the issuer
@@ -349,26 +352,39 @@ public class PlatformCertificateInformationModel {
         this.platformTraits = hw.platformTraits();
     }
 
+    /**
+     * Applies the manifest's platform configuration. The v2 reading is used when it holds the same components as
+     * the v3 reading, which is then only their legacy fields: it gives each field its own trait. A component that
+     * carries traits of its own is read by v3 alone, since v2 ignores the traits.
+     * @param hw the manifest
+     */
     private void applyPlatformConfiguration(HardwareManifestJsonHelper hw) {
-        if (hw.pcV3() != null
-                && PlatformConfigurationNormalizer.hasContent(hw.pcV3())
-                && (hw.pcV2() == null
-                    || !PlatformConfigurationNormalizer.hasContent(hw.pcV2())
-                    || hw.pcV3().getPlatformComponents().size() != hw.pcV2().getComponentIdentifiers().size())) {
-            applyV3Config(hw.pcV3());
-            return;
+        Optional<PlatformConfigurationV3> v3 = Optional.ofNullable(hw.pcV3()).filter(PlatformConfigurationNormalizer::hasContent);
+        Optional<PlatformConfigurationV2> v2 = Optional.ofNullable(hw.pcV2()).filter(PlatformConfigurationNormalizer::hasContent);
+        if (v2.isPresent() && v3.filter(configuration -> !onlyLegacyFields(configuration, v2.get())).isEmpty()) {
+            applyV2Config(v2.get());
+        } else if (v3.isPresent()) {
+            applyV3Config(v3.get());
+            v2.ifPresentOrElse(this::applyV2Uris, () -> Optional.ofNullable(hw.pcV1()).ifPresent(this::applyV1Uris));
+        } else {
+            Optional.ofNullable(hw.pcV1()).filter(PlatformConfigurationNormalizer::hasContent).ifPresent(this::applyV1Config);
         }
-        if (hw.pcV2() != null && PlatformConfigurationNormalizer.hasContent(hw.pcV2())) {
-            applyV2Config(hw.pcV2());
-            return;
-        }
-        if (hw.pcV1() != null && PlatformConfigurationNormalizer.hasContent(hw.pcV1())) {
-            applyV1Config(hw.pcV1());
-            return;
-        }
-        if (hw.pcV3() != null && PlatformConfigurationNormalizer.hasContent(hw.pcV3())) {
-            applyV3Config(hw.pcV3());
-        }
+    }
+
+    /**
+     * Whether a v3 reading holds only what the v2 reading of the same manifest holds: the same number of
+     * components, each only its legacy fields.
+     * @param v3 the v3 reading
+     * @param v2 the v2 reading
+     * @return true if the v2 reading loses nothing
+     */
+    private static boolean onlyLegacyFields(PlatformConfigurationV3 v3, PlatformConfigurationV2 v2) {
+        List<TraitMap> components = Optional.ofNullable(v3.getPlatformComponents()).orElse(List.of());
+        return components.size() == Optional.ofNullable(v2.getComponentIdentifiers()).map(List::size).orElse(0)
+                && components.stream().allMatch(component -> {
+                    List<Trait<?, ?>> traits = TraitCollection.from(component).stream().toList();
+                    return traits.size() == 1 && traits.getFirst() instanceof ComponentIdentifierV11Trait;
+                });
     }
 
     private Map<String, ExtensionInfo> ensureExtraExtensions() {
@@ -384,6 +400,10 @@ public class PlatformCertificateInformationModel {
      */
     public void applyV1Config(PlatformConfiguration configuration) {
         this.platformConfiguration = PlatformConfigurationNormalizer.canonicalize(configuration);
+        applyV1Uris(configuration);
+    }
+
+    private void applyV1Uris(PlatformConfiguration configuration) {
         if (configuration.getPlatformPropertiesUri() != null) {
             this.platformPropertiesUri = configuration.getPlatformPropertiesUri().getUniformResourceIdentifier().getString();
         }
@@ -395,6 +415,10 @@ public class PlatformCertificateInformationModel {
      */
     public void applyV2Config(PlatformConfigurationV2 configuration) {
         this.platformConfiguration = PlatformConfigurationNormalizer.canonicalize(configuration);
+        applyV2Uris(configuration);
+    }
+
+    private void applyV2Uris(PlatformConfigurationV2 configuration) {
         if (configuration.getComponentIdentifiersUri() != null) {
             this.componentIdentifiersUri = configuration.getComponentIdentifiersUri().getUniformResourceIdentifier().getString();
         }
