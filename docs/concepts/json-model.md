@@ -27,6 +27,22 @@ Many values are not plain strings in the ASN.1 model even when they look simple 
 
 See [Global ASN.1 Types](../reference/global-asn1-types.md).
 
+## How input is read
+
+paccor accepts several ways of writing the same value, and checks the result when it finalizes, assembles or
+validates a certificate:
+
+- Field names are matched without regard to case, and the aliases listed in the field sets are accepted.
+- A list may be given as a single value.
+- Fields paccor does not know are ignored. A hardware manifest, attributes file or extensions file may carry fields of
+  its own for other tools. A misspelled optional field is therefore ignored too, not reported, so check the field
+  names against the field sets.
+- Give each field once. Check for aliases of the same field.
+- Validate will check the structure and content against provided input files. You should still check if the certificate
+  you create has the data you expected. The view command can help.
+- An entry that paccor recognizes but cannot read, such as a component with a malformed address or a property without
+  a value, is an error.
+
 ## Diagrams
 
 Each field-set and vocabulary page includes a generated diagram. These diagrams are intended to provide a fast visual answer to questions such as “which aliases still exist for this field?” or “which field owns this vocabulary?” They are not a replacement for the tables; they are a quick orientation aid before you drop into the exact mapping.

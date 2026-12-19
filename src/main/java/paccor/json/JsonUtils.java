@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Spliterator;
 import java.util.Spliterators;
@@ -30,11 +31,47 @@ public class JsonUtils {
      * @param key           the name of the property to retrieve
      * @return If found, an {@code Optional<JsonNode>}; Otherwise, an empty {@code Optional}
      */
-    public static final Optional<JsonNode> get(final JsonNode node, boolean caseSensitive, final String key) {
+    public static Optional<JsonNode> get(final JsonNode node, boolean caseSensitive, final String key) {
         return asStream(node.propertyNames())
                 .filter(property -> (caseSensitive ? property.equals(key) : property.equalsIgnoreCase(key)))
                 .findFirst()
                 .map(node::get);
+    }
+
+    /**
+     * The entries of a list in JSON: the elements of an array, or a single object as the only entry.
+     *
+     * @param node the list, possibly null
+     * @param what names the list in the error
+     * @return the entries; empty for null
+     * @throws IllegalArgumentException if the node is neither an array nor an object
+     */
+    public static List<JsonNode> entries(final JsonNode node, final String what) {
+        if (node == null || node.isNull()) {
+            return List.of();
+        }
+        if (node.isObject()) {
+            return List.of(node);
+        }
+        if (!node.isArray()) {
+            throw new IllegalArgumentException(what + " must be a list of objects, not " + node.getNodeType());
+        }
+        return asStream(node.spliterator()).toList();
+    }
+
+    /**
+     * A field's text, trimmed, which must be present and not blank.
+     *
+     * @param node the object
+     * @param field the field
+     * @param what names the object in the error
+     * @return the text
+     * @throws IllegalArgumentException if the field is missing, blank or not text
+     */
+    public static String requiredText(final JsonNode node, final JsonSchemaField field, final String what) {
+        return get(node, false, field)
+                .flatMap(JsonUtils::trimmedIfText)
+                .orElseThrow(() -> new IllegalArgumentException(what + " has no " + field.jsonName() + "."));
     }
 
     /**
@@ -63,7 +100,7 @@ public class JsonUtils {
      * @param keys          the keys to search for
      * @return True if all the specified keys are present in the JsonNode; Otherwise false.
      */
-    public static final boolean has(final JsonNode node, boolean caseSensitive, final String ... keys) {
+    public static boolean has(final JsonNode node, boolean caseSensitive, final String ... keys) {
         return Stream.of(keys)
                 .allMatch(nodeProperty ->
                         asStream(node.propertyNames())
@@ -90,7 +127,7 @@ public class JsonUtils {
      * @return If the node is textual and non-blank, an {@code Optional<String>} containing the trimmed text value;
      *         Otherwise, an empty {@code Optional}
      */
-    public static final Optional<String> trimmedIfText(JsonNode node) {
+    public static Optional<String> trimmedIfText(JsonNode node) {
         return Optional.ofNullable(node)
                 .filter(JsonNode::isString)
                 .map(JsonNode::asString)
@@ -106,7 +143,7 @@ public class JsonUtils {
      * @return If the node is a value node and non-blank, an {@code Optional<String>} containing the trimmed text value;
      *         Otherwise, an empty {@code Optional}
      */
-    public static final Optional<String> trimmedValueAsText(JsonNode node) {
+    public static Optional<String> trimmedValueAsText(JsonNode node) {
         return Optional.ofNullable(node)
                 .filter(n -> !n.isNull() && n.isValueNode())
                 .map(JsonNode::asString)
@@ -119,7 +156,7 @@ public class JsonUtils {
      * @param node the node to check
      * @return an {@code Optional<JsonNode>} if the node is a string and is not blank.
      */
-    public static final Optional<JsonNode> onlyNotBlankString(JsonNode node) {
+    public static Optional<JsonNode> onlyNotBlankString(JsonNode node) {
         return Optional.of(node)
                 .filter(n -> n.isString() && !n.asString().isBlank());
     }
@@ -134,7 +171,7 @@ public class JsonUtils {
      * @param node the node to check
      * @return an {@code Optional<byte[]>}
      */
-    public static final Optional<byte[]> handleBinaryFormat(JsonNode node) {
+    public static Optional<byte[]> handleBinaryFormat(JsonNode node) {
         if (node == null || node.isNull()) {
             return Optional.empty();
         }
@@ -245,7 +282,7 @@ public class JsonUtils {
      * @param collection a Collection
      * @return a Stream with the same elements
      */
-    public static final <T> Stream<T> asStream(final Collection<T> collection) {
+    public static <T> Stream<T> asStream(final Collection<T> collection) {
         return StreamSupport.stream(Spliterators.spliteratorUnknownSize(collection.iterator(), Spliterator.ORDERED), false);
     }
 
@@ -257,7 +294,7 @@ public class JsonUtils {
      * @param iterator an Iterator
      * @return a Stream with the same elements
      */
-    public static final <T> Stream<T> asStream(final Iterator<T> iterator) {
+    public static <T> Stream<T> asStream(final Iterator<T> iterator) {
         return StreamSupport.stream(Spliterators.spliteratorUnknownSize(iterator, Spliterator.ORDERED), false);
     }
 
@@ -268,7 +305,7 @@ public class JsonUtils {
      * @param spliterator a Spliterator
      * @return a Stream with the same elements
      */
-    public static final <T> Stream<T> asStream(final Spliterator<T> spliterator) {
+    public static <T> Stream<T> asStream(final Spliterator<T> spliterator) {
         return StreamSupport.stream(spliterator, false);
     }
 
@@ -278,7 +315,7 @@ public class JsonUtils {
      * @param nodes one or more JsonNodes
      * @return If found, an {@code Optional<JsonNode>}; Otherwise, an empty {@code Optional}
      */
-    public static final Optional<JsonNode> firstNonNull(JsonNode ... nodes) {
+    public static Optional<JsonNode> firstNonNull(JsonNode ... nodes) {
         return Arrays.stream(nodes != null ? nodes : new JsonNode[0])
                 .filter(n -> n != null && !n.isNull())
                 .findFirst();

@@ -2,15 +2,16 @@
 # Gather descriptors for NVMe devices
 nvmeParse () {
     nvmeDevices=()
-    local str controllers path
-    str=$(tcgRun nvme list -o json -v) || return 1
-    if ! controllers=$(printf "%s" "$str" | jq -r '.Devices[]?.Subsystems[]?.Controllers[]?.Controller // empty'); then
-        tcgFail "nvme list -o json -v printed output that is not JSON"
-        return 1
-    fi
-    for path in $controllers; do
-        nvmeDevices+=("/dev/$path")
-    done
+    local path
+    while IFS= read -r path; do
+        [ -e "$path" ] || continue
+        # Local controllers only: one reached over a fabric (rdma, tcp, fc, loop) is not a platform component.
+        # Without the transport attribute, the controller is kept.
+        if [ -r "$path/transport" ] && [ "$(cat "$path/transport")" != "pcie" ]; then
+            continue
+        fi
+        nvmeDevices+=("/dev/$(basename "$path")")
+    done < <(printf "%s\n" /sys/class/nvme/nvme[0-9]* | sort -V)
 }
 nvmeNumDevices () {
     printf "%s" "${#nvmeDevices[@]}"

@@ -9,8 +9,15 @@ lshwParse () {
         tcgFail "lshw -c $type -numeric -json printed output that is not JSON"
         return 1
     fi
-    mapfile -t busitems < <(printf "%s" "$nodes" | jq -c --arg type "$type" '
-        select((.id // "") | test("^" + $type + "(:[0-9A-Fa-f]*)?$")) | select(.businfo != null)')
+    local items
+    if ! items=$(printf "%s" "$nodes" | jq -c --arg type "$type" '
+            select((.id // "") | tostring | test("^" + $type + "(:[0-9A-Fa-f]*)?$")) | select(.businfo != null)'); then
+        tcgFail "lshw -c $type -numeric -json printed a node that could not be read"
+        return 1
+    fi
+    if [ -n "$items" ]; then
+        mapfile -t busitems <<< "$items"
+    fi
 }
 lshwJsonNodes () {
     local raw="${1}"
@@ -71,9 +78,13 @@ lshwBusItemWirelessCap () {
     lshwBusItemHasCap "${1}" "wireless"
 }
 ethtoolPermAddr () {
-    iface="${1}"
-    str=$(ethtool -P "$iface" 2> /dev/null | sed -n 's/^Permanent address: \([0-9A-Fa-f:]\+\)$/\1/p')
-    printf "%s" "$str"
+    local iface="${1}" out
+    # A NIC without an interface name (no driver bound) has no permanent address to read.
+    if [ -z "${iface// }" ]; then
+        return 0
+    fi
+    out=$(tcgRun ethtool -P "$iface") || return 1
+    printf "%s" "$out" | sed -E -n 's/^Permanent address: ([0-9A-Fa-f:]+)$/\1/p'
 }
 standardizeMACAddr () {
     mac=$(printf "%s" "${1}" | tr -d "[[:space:]]:-" | awk '{ print toupper($0) }')

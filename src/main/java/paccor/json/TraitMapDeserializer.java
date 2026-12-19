@@ -99,8 +99,7 @@ public class TraitMapDeserializer extends ValueDeserializer<TraitMap> {
     }
 
     private static Trait<?, ?> readTrait(DeserializationContext context, JsonNode traitNode) {
-        Class<? extends Trait<?, ?>> traitClass = TraitDeserializer.resolveTraitClass(context, traitNode);
-        return Trait.getInstance(traitNode, traitClass);
+        return TraitDeserializer.read(context, traitNode);
     }
 
     private static boolean isLegacyComponentIdentifier(JsonNode legacyNode) {

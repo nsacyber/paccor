@@ -28,12 +28,12 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import picocli.CommandLine;
-import tools.jackson.databind.node.ObjectNode;
 import paccor.cert.CertSpecVersion;
 import paccor.cert.CertType;
 import paccor.cert.PlatformCertificate;
 import paccor.crypto.CertificateValidity;
 import paccor.io.EncodedObjectReader;
+import paccor.json.HardwareManifestJsonHelper;
 import paccor.json.ObjectMapperFactory;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TCGObjectIdentifier;
@@ -42,6 +42,7 @@ import paccor.validator.ComponentValidator;
 import paccor.validator.PlatformCertificateValidationService;
 import paccor.validator.PreviousPlatformCertificateValidator;
 import paccor.validator.ValidityPolicy;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * End-to-end policy tests for component validation across base, delta, and rebase chains.
@@ -349,6 +350,35 @@ public class ValidateCmdPolicyTest extends TestSupport {
         Assertions.assertThrows(IllegalArgumentException.class, () -> PlatformCertificateValidationService.builder()
                 .componentMatcherName("STIRCT")
                 .build());
+    }
+
+    /**
+     * The matcher name applies to a manifest that is already parsed as it does to a manifest file: RAW compares the
+     * manufacturer's case, NORMALIZED does not.
+     * @throws Exception if the certificate cannot be issued
+     */
+    @Test
+    void testComponentMatcherNameAppliesToParsedManifest() throws Exception {
+        Path issued = writeJson("issued.json", manifest(component(CLASS_RAM, "Manufacturer A", "DIMM-16G", "SN-A", null)));
+        String reportedJson = manifest(component(CLASS_RAM, "MANUFACTURER A", "DIMM-16G", "SN-A", null));
+        Path reported = writeJson("reported.json", reportedJson);
+        PlatformCertificate certificate = PlatformCertificate.load(
+                issue("base", ATTR_V20, issued.toString(), null, EK_CERT, null, CA_CERT, CA_KEY, "1").toFile());
+
+        for (String name : List.of("NORMALIZED", "RAW")) {
+            boolean parsed = PlatformCertificateValidationService.builder()
+                    .componentMatcherName(name)
+                    .componentsManifest(HardwareManifestJsonHelper.fromJson(reportedJson))
+                    .build()
+                    .validateDetailed(certificate).report().componentsOk();
+            boolean file = PlatformCertificateValidationService.builder()
+                    .componentMatcherName(name)
+                    .componentsJson(reported.toFile())
+                    .build()
+                    .validateDetailed(certificate).report().componentsOk();
+            Assertions.assertEquals("NORMALIZED".equals(name), parsed, name + " with a parsed manifest");
+            Assertions.assertEquals(file, parsed, name + " gives the same result for a file and a parsed manifest");
+        }
     }
 
     @Test

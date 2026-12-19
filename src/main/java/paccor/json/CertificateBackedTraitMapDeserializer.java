@@ -1,15 +1,15 @@
 package paccor.json;
 
-import paccor.cert.CertTypeResolver;
-import paccor.cert.PlatformCertificate;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import paccor.cert.CertTypeResolver;
+import paccor.cert.PlatformCertificate;
 import paccor.model.CertificateReference;
-import paccor.tcg.credential.Trait;
 import paccor.tcg.credential.TraitMap;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
@@ -45,8 +45,7 @@ abstract class CertificateBackedTraitMapDeserializer extends ValueDeserializer<T
             if (filePath.isPresent()) {
                 addFileBackedTrait(builder, referenceObjects, filePath.get(), node);
             } else {
-                Class<? extends Trait<?, ?>> traitClass = TraitDeserializer.resolveTraitClass(context, node);
-                Optional.ofNullable(Trait.getInstance(node, traitClass))
+                Optional.ofNullable(TraitDeserializer.read(context, node))
                         .ifPresent(builder::trait);
             }
         }
@@ -55,7 +54,7 @@ abstract class CertificateBackedTraitMapDeserializer extends ValueDeserializer<T
     }
 
     @Override
-    public TraitMap getNullValue(DeserializationContext ctxt) {
+    public TraitMap getNullValue(DeserializationContext context) {
         return buildResolvedCollection(TraitMap.builder(), new ArrayList<>());
     }
 

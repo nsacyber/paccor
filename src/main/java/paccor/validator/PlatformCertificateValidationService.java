@@ -35,7 +35,6 @@ public final class PlatformCertificateValidationService {
     private final List<PlatformCertificate> previousCertificates;
     private final File componentsJson;
     private final HardwareManifestJsonHelper componentsManifest;
-    private final String componentMatcherName;
     private final ComponentMatcher componentMatcher;
     private final boolean skipComponentValidation;
     private final boolean allowUncertifiedComponents;
@@ -96,11 +95,8 @@ public final class PlatformCertificateValidationService {
         this.previousCertificates = copy(previousCertificates);
         this.componentsJson = componentsJson;
         this.componentsManifest = componentsManifest;
-        if (componentMatcher == null) {
-            ComponentMatcher.named(componentMatcherName);
-        }
-        this.componentMatcherName = componentMatcherName;
-        this.componentMatcher = componentMatcher;
+        this.componentMatcher = Optional.ofNullable(componentMatcher)
+                .orElseGet(() -> ComponentMatcher.named(componentMatcherName));
         this.skipComponentValidation = skipComponentValidation;
         this.allowUncertifiedComponents = allowUncertifiedComponents;
         this.validityPolicy = ValidityPolicy.orDefault(validityPolicy);
@@ -237,7 +233,7 @@ public final class PlatformCertificateValidationService {
         return Optional.ofNullable(componentsManifest)
                 .map(manifest -> service.validateDetailed(certificate, manifest))
                 .or(() -> Optional.ofNullable(componentsJson)
-                        .map(file -> service.validateDetailed(certificate, file, componentMatcherName)))
+                        .map(file -> service.validateDetailed(certificate, file, null)))
                 .orElseGet(() -> ComponentValidationResult.failed(List.of("No components manifest was supplied.")));
     }
 
