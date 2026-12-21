@@ -1,12 +1,22 @@
 package paccor.json;
 
 import java.io.File;
+import java.math.BigInteger;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
+import org.bouncycastle.asn1.ASN1Sequence;
+import org.bouncycastle.asn1.ASN1String;
 import org.bouncycastle.asn1.DERIA5String;
+import org.bouncycastle.asn1.DERPrintableString;
 import org.bouncycastle.asn1.DERSequence;
+import org.bouncycastle.asn1.x500.RDN;
 import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.AccessDescription;
 import org.bouncycastle.asn1.x509.AuthorityInformationAccess;
 import org.bouncycastle.asn1.x509.CRLDistPoint;
@@ -21,7 +31,11 @@ import org.bouncycastle.asn1.x509.PolicyQualifierId;
 import org.bouncycastle.asn1.x509.PolicyQualifierInfo;
 import org.bouncycastle.asn1.x509.ReasonFlags;
 import org.bouncycastle.asn1.x509.TargetInformation;
+import org.bouncycastle.asn1.x509.Targets;
 import org.bouncycastle.asn1.x509.UserNotice;
+import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import paccor.io.EncodedObjectReader;
@@ -331,6 +345,46 @@ public class ExtensionsJsonHelperTest {
     }
 
     @Test
+    public void testTargetInformationEncoding() throws Exception {
+        String json = """
+            { "targetInformation": [ { "FILE": "src/test/resources/ek_cert_2187.der" } ] }
+            """;
+        X509CertificateHolder ek = EncodedObjectReader.certificate(new File("src/test/resources/ek_cert_2187.der"))
+                .orElseThrow();
+
+        ExtensionsJsonHelper actual = JsonMapper.builder().build().readValue(json, ExtensionsJsonHelper.class);
+
+        ASN1Sequence extension = ASN1Sequence.getInstance(actual.targetingInformation().getEncoded());
+        Assertions.assertEquals(1, extension.size());
+        Targets targets = Targets.getInstance(extension.getObjectAt(0));
+        Assertions.assertEquals(1, targets.getTargets().length);
+        GeneralName name = targets.getTargets()[0].getTargetName();
+        Assertions.assertEquals(GeneralName.directoryName, name.getTagNo());
+        RDN[] serialNumbers = X500Name.getInstance(name.getName()).getRDNs(BCStyle.SERIALNUMBER);
+        Assertions.assertEquals(1, serialNumbers.length);
+        Assertions.assertInstanceOf(DERPrintableString.class, serialNumbers[0].getFirst().getValue());
+        Assertions.assertEquals(ek.getSerialNumber().toString(),
+                ((DERPrintableString) serialNumbers[0].getFirst().getValue()).getString());
+    }
+
+    @Test
+    public void testTargetAddsTheCertificateSerialNumber() throws Exception {
+        X500Name subject = new X500Name(new RDN[] {new RDN(BCStyle.SERIALNUMBER, new DERPrintableString("DEVICE-1"))});
+        KeyPair keyPair = KeyPairGenerator.getInstance("EC").generateKeyPair();
+        Date notBefore = new Date();
+        X509CertificateHolder certificate = new JcaX509v3CertificateBuilder(subject, BigInteger.valueOf(42),
+                notBefore, new Date(notBefore.getTime() + 60_000L), subject, keyPair.getPublic())
+                .build(new JcaContentSignerBuilder("SHA256withECDSA").build(keyPair.getPrivate()));
+
+        GeneralName name = TargetingInformationJson.fromCertificate(certificate).getTargetName();
+
+        List<String> serialNumbers = Arrays.stream(X500Name.getInstance(name.getName()).getRDNs(BCStyle.SERIALNUMBER))
+                .map(rdn -> ((ASN1String) rdn.getFirst().getValue()).getString())
+                .toList();
+        Assertions.assertEquals(List.of("DEVICE-1", "42"), serialNumbers);
+    }
+
+    @Test
     public void testTargetInformationEmptyArray() {
         String json = """
             { "TARGETINFORMATION": [] }
@@ -438,6 +492,6 @@ public class ExtensionsJsonHelperTest {
     }
 
     private static TargetInformation targetInformation(org.bouncycastle.asn1.x509.Target... targets) {
-        return TargetInformation.getInstance(new DERSequence(ASN1Utils.toASN1EncodableVector(List.of(targets))));
+        return new TargetInformation(targets);
     }
 }
