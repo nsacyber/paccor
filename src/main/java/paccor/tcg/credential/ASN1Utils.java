@@ -300,12 +300,21 @@ public final class ASN1Utils {
 
     /**
      * Get an ASN1Sequence from the given object.
+     * A tagged object is read as EXPLICIT only when it holds a single SEQUENCE. BouncyCastle reports every parsed tag
+     * that holds one element as EXPLICIT, but an IMPLICIT tag replaces the SEQUENCE tag of a value with one element
+     * present, such as componentPlatformCert [5] IMPLICIT CertificateIdentifier holding only hashedCertIdentifier [0],
+     * or a URIReference holding only its uniformResourceIdentifier.
      * @param o Object to convert
      * @return ASN1Sequence instance
      * @throws IllegalArgumentException if the object cannot be converted
      */
     public static ASN1Sequence getSequence(Object o) {
-        return fromTaggedOrPlain(o, ASN1Sequence::getInstance, ASN1Sequence::getInstance);
+        if (o instanceof ASN1TaggedObject tagged) {
+            boolean explicit = tagged.isExplicit()
+                    && tagged.getExplicitBaseObject().toASN1Primitive() instanceof ASN1Sequence;
+            return ASN1Sequence.getInstance(tagged, explicit);
+        }
+        return ASN1Sequence.getInstance(o);
     }
 
     /**

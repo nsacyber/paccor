@@ -4,15 +4,19 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1EncodableVector;
 import org.bouncycastle.asn1.ASN1GeneralizedTime;
 import org.bouncycastle.asn1.ASN1Integer;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1OctetString;
+import org.bouncycastle.asn1.ASN1Primitive;
 import org.bouncycastle.asn1.ASN1Sequence;
 import org.bouncycastle.asn1.ASN1TaggedObject;
+import org.bouncycastle.asn1.DERIA5String;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.DERSequence;
+import org.bouncycastle.asn1.DERTaggedObject;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import paccor.exception.MalformedCredentialException;
@@ -413,5 +417,34 @@ public class ASN1UtilsTest {
                         .revision(new ASN1Integer(1)).build())
                 .platformClass(new DEROctetString(new byte[] {1, 0, 0, 0, 1}))
                 .build());
+    }
+
+    @Test
+    public void testGetSequenceReadsImplicitTagHoldingOneTaggedElement() throws IOException {
+        ASN1Sequence identifier = new DERSequence(new DERTaggedObject(false, 0, new DERSequence(new ASN1Integer(1))));
+        ASN1TaggedObject parsed = parseTagged(new DERTaggedObject(false, 5, identifier));
+
+        Assertions.assertTrue(parsed.isExplicit(), "BouncyCastle reports a tag holding one element as EXPLICIT");
+        Assertions.assertArrayEquals(identifier.getEncoded(), ASN1Utils.getSequence(parsed).getEncoded());
+    }
+
+    @Test
+    public void testGetSequenceReadsImplicitTagHoldingOneUniversalElement() throws IOException {
+        ASN1Sequence uriReference = new DERSequence(new DERIA5String("https://example.com/platform.cer"));
+        ASN1TaggedObject parsed = parseTagged(new DERTaggedObject(false, 6, uriReference));
+
+        Assertions.assertArrayEquals(uriReference.getEncoded(), ASN1Utils.getSequence(parsed).getEncoded());
+    }
+
+    @Test
+    public void testGetSequenceReadsExplicitTag() throws IOException {
+        ASN1Sequence sequence = new DERSequence(new ASN1Encodable[] {new ASN1Integer(1), new ASN1Integer(2)});
+        ASN1TaggedObject parsed = parseTagged(new DERTaggedObject(true, 1, sequence));
+
+        Assertions.assertEquals(sequence, ASN1Utils.getSequence(parsed));
+    }
+
+    private static ASN1TaggedObject parseTagged(ASN1TaggedObject tagged) throws IOException {
+        return (ASN1TaggedObject) ASN1Primitive.fromByteArray(tagged.getEncoded());
     }
 }
