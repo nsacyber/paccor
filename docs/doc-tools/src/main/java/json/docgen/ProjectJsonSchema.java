@@ -4,6 +4,7 @@ import java.util.List;
 import paccor.json.schema.AttributesSchema;
 import paccor.json.schema.AuthorityInformationAccessSchema;
 import paccor.json.schema.CertificatePoliciesSchema;
+import paccor.json.schema.ComponentClassSchema;
 import paccor.json.schema.ComponentSchema;
 import paccor.json.schema.CrlDistributionPointsSchema;
 import paccor.json.schema.ExtensionsSchema;
@@ -128,7 +129,20 @@ public final class ProjectJsonSchema {
                     "Targeting Information Fields",
                     "targetingInformation[]",
                     "Fields used to derive targeting information entries from certificate files.",
-                    List.of(TargetingInformationSchema.Field.values())));
+                    List.of(TargetingInformationSchema.Field.values())),
+            new JsonSchemaFieldSet(
+                    "component-class-tables-fields",
+                    "Component Class Tables Fields",
+                    "$",
+                    "Top-level fields accepted by ComponentClassJsonHelper, the registry sections of "
+                            + "component-class.json.",
+                    List.of(ComponentClassSchema.Field.values())),
+            new JsonSchemaFieldSet(
+                    "component-class-category-fields",
+                    "Component Class Category Fields",
+                    "TCG.*, SMBIOS.*, STORAGE.*",
+                    "Fields of each category of a registry section of component-class.json.",
+                    List.of(ComponentClassSchema.CategoryField.values())));
 
     /**
      * The value vocabularies the docs describe: the symbolic values a field accepts.

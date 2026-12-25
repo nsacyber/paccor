@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
-import paccor.normalization.pci.PciFieldTranslator;
+import paccor.normalization.decode.RegistryFieldTranslator;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.Trait;
 import paccor.tcg.credential.TraitCollection;
@@ -66,7 +66,7 @@ public final class ComponentCanonicalizer {
     public static final ComponentCanonicalizer RAW = new ComponentCanonicalizer(List.of());
 
     /**
-     * Synonym, case, whitespace, and PCI ID translation.
+     * Synonym, case, whitespace, and component class registry field translation.
      */
     public static final ComponentCanonicalizer NORMALIZED = new ComponentCanonicalizer(normalizedTranslators());
 
@@ -102,12 +102,13 @@ public final class ComponentCanonicalizer {
     /**
      * The translators of the normalized comparison.
      * @return a new list of the translators used by {@link #NORMALIZED}: synonym, case, and whitespace
-     *         normalization followed by PCI ID translation
+     *         normalization followed by the translation of the fields of the PCIe, Storage and SMBIOS component class
+     *         registries
      */
     public static List<TraitValueTranslator> normalizedTranslators() {
         return List.of(
                 new StringSynonymTranslator(STRING_SYNONYM_CATEGORIES, CASE_INSENSITIVE_CATEGORIES),
-                new PciFieldTranslator());
+                new RegistryFieldTranslator());
     }
 
     /**
@@ -141,27 +142,46 @@ public final class ComponentCanonicalizer {
     }
 
     /**
-     * Translates traits for comparison.
+     * Translates traits for comparison. A {@link ComponentAwareTranslator} translates them as traits of the component
+     * they make up.
      * @param traits trait map
      * @return every trait that is not in an ignored category, translated, in order
      */
     public List<CanonicalTrait> canonicalTraits(TraitMap traits) {
-        return TraitCollection.from(ComponentIdentifierV2Converter.normalizeTraitMap(traits)).stream()
+        TraitMap component = ComponentIdentifierV2Converter.normalizeTraitMap(traits);
+        List<TraitValueTranslator> componentTranslators = translators.stream()
+                .map(translator -> forComponent(translator, component))
+                .toList();
+        return TraitCollection.from(component).stream()
                 .filter(Objects::nonNull)
                 .filter(trait -> !ignoredCategories.contains(trait.getTraitCategory()))
-                .map(this::canonicalTrait)
+                .map(trait -> canonicalTrait(trait, componentTranslators))
                 .toList();
     }
 
-    private CanonicalTrait canonicalTrait(Trait<?, ?> trait) {
+    private static TraitValueTranslator forComponent(TraitValueTranslator translator, TraitMap component) {
+        try {
+            return translator instanceof ComponentAwareTranslator aware && component != null
+                    ? aware.forComponent(component)
+                    : translator;
+        } catch (RuntimeException ignored) {
+            // Fallback if translation had an issue.
+            return translator;
+        }
+    }
+
+    private static CanonicalTrait canonicalTrait(Trait<?, ?> trait, List<TraitValueTranslator> translators) {
         return new CanonicalTrait(
                 trait.getTraitId(),
                 trait.getTraitCategory(),
                 trait.getTraitRegistry(),
-                translate(trait.getTraitId(), trait.getTraitCategory(), trait.getTraitRegistry(), trait.getTraitValue()));
+                translate(translators, trait.getTraitId(), trait.getTraitCategory(), trait.getTraitRegistry(),
+                        trait.getTraitValue()));
     }
 
-    private ASN1Object translate(ASN1ObjectIdentifier traitId, ASN1ObjectIdentifier category, ASN1ObjectIdentifier registry, ASN1Object rawValue) {
+    private static ASN1Object translate(List<TraitValueTranslator> translators, ASN1ObjectIdentifier traitId,
+                                        ASN1ObjectIdentifier category, ASN1ObjectIdentifier registry,
+                                        ASN1Object rawValue) {
         ASN1Object current = rawValue;
         for (TraitValueTranslator translator : translators) {
             current = translateOne(translator, traitId, category, registry, current);
@@ -176,7 +196,7 @@ public final class ComponentCanonicalizer {
                     ? Optional.ofNullable(translator.translate(traitId, category, registry, value)).orElse(value)
                     : value;
         } catch (RuntimeException ignored) {
-            // Translators are best-effort normalization only.
+            // Fallback if translation had an issue.
             return value;
         }
     }

@@ -1,12 +1,8 @@
 package paccor.validator;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import paccor.normalization.pci.PciIdsRegistry;
 import org.bouncycastle.asn1.DERUTF8String;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import paccor.tcg.credential.ComponentClassTraitTest;
 import paccor.tcg.credential.ComponentIdentifierV2;
@@ -19,26 +15,6 @@ import paccor.tcg.credential.UTF8StringTrait;
  */
 public class NormalizedComponentMatcherTest {
     private final ComponentMatcher matcher = ComponentMatcher.NORMALIZED;
-
-    @BeforeEach
-    public void setupPciRegistry() {
-        // Install a minimal test pci.ids database
-        String pciIds = """
-            8086  Intel Corporation
-            \t1234  Test Device
-            \t\t8086 5678  Test Subsystem
-            10de  NVIDIA Corporation
-            \t0001  GeForce Card
-            """;
-        try {
-            PciIdsRegistry testRegistry = PciIdsRegistry.parse(
-                new ByteArrayInputStream(pciIds.getBytes(StandardCharsets.UTF_8))
-            );
-            PciIdsRegistry.installForTests(testRegistry);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to setup test PCI registry", e);
-        }
-    }
 
     @SuppressWarnings("all") // Intentional same object check
     @Test

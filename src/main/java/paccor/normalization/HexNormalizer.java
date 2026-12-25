@@ -1,5 +1,6 @@
 package paccor.normalization;
 
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +31,7 @@ public final class HexNormalizer {
      * @param hex The hex string to normalize (e.g., "0x8AB", "8AB")
      * @return Normalized hex string
      */
-    public static final String normalize(String hex) {
+    public static String normalize(String hex) {
         return Optional.ofNullable(hex)
                 .map(HexNormalizer::stripFixes)
                 .map(HexNormalizer::removeSeparators)
@@ -87,7 +88,7 @@ public final class HexNormalizer {
      * @param text the text, possibly null
      * @return the text without separators; empty for null
      */
-    public static final String removeSeparators(String text) {
+    public static String removeSeparators(String text) {
         return Optional.ofNullable(text)
                 .map(str -> str.replaceAll("[:_.\\-\\s]", ""))
                 .orElse("");
@@ -233,7 +234,7 @@ public final class HexNormalizer {
      * @param str String to check
      * @return true if the string is a valid integer. Otherwise, false.
      */
-    public static final boolean isInteger(String str) {
+    public static boolean isInteger(String str) {
         return INT_PATTERN.matcher(str.trim()).matches();
     }
 
@@ -243,7 +244,7 @@ public final class HexNormalizer {
      * @param text The input string to parse. This can be a hexadecimal or decimal integer.
      * @return Optional containing an integer or empty.
      */
-    public static final Optional<Integer> parseHexOrInt(String text) {
+    public static Optional<Integer> parseHexOrInt(String text) {
         return Optional.ofNullable(text) // If null, return Optional.empty
                 .flatMap(t ->
                         isHexString(t) // Check if the text is a hex string
@@ -272,6 +273,86 @@ public final class HexNormalizer {
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Whether a string is exactly the given number of hex digits, without a prefix, suffix or separators.
+     *
+     * @param text the string, possibly null
+     * @param digits the number of hex digits
+     * @return true if the string is {@code digits} hex digits
+     */
+    public static boolean isHexDigits(String text, int digits) {
+        return text != null && text.length() == digits && text.chars().allMatch(HexNormalizer::isHexDigit);
+    }
+
+    /**
+     * Whether a character is an ASCII hex digit: 0-9, a-f or A-F.
+     *
+     * @param c the character
+     * @return true if it is a hex digit
+     */
+    public static boolean isHexDigit(int c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+    }
+
+    /**
+     * The hex digits a string starts with, up to the first non-hex digit.
+     *
+     * @param text the string, possibly null
+     * @return the leading hex digits; empty if the string does not start with one
+     */
+    public static String leadingHexDigits(String text) {
+        if (text == null) {
+            return "";
+        }
+        int end = 0;
+        while (end < text.length() && isHexDigit(text.charAt(end))) {
+            end++;
+        }
+        return text.substring(0, end);
+    }
+
+    /**
+     * Parses a string that is exactly the given number of hex digits.
+     *
+     * @param text the string, possibly null
+     * @param digits the number of hex digits
+     * @return the value, or empty if the string is not {@code digits} hex digits
+     */
+    public static Optional<Integer> parseHexDigits(String text, int digits) {
+        return isHexDigits(text, digits) ? Optional.of(Integer.parseUnsignedInt(text, 16)) : Optional.empty();
+    }
+
+    /**
+     * Whether every digit of a hex string is zero.
+     *
+     * @param hex the hex string, possibly null
+     * @return true if the string has digits and all are zero
+     */
+    public static boolean isZero(String hex) {
+        String digits = normalize(hex);
+        return !digits.isEmpty() && digits.chars().allMatch(c -> c == '0');
+    }
+
+    /**
+     * Writes hex digits in uppercase octets joined by a separator, as MAC addresses ({@code 11:22:33:44:55:66}) and
+     * EUI-64 identifiers ({@code 99-64-DD-12-78-5F-A2-37}) are commonly written.
+     *
+     * @param hex hex digits, in any form {@link #normalize(String)} reads
+     * @param separator the separator between octets
+     * @return the octets, or empty if the input is not an even number of hex digits
+     */
+    public static Optional<String> formatOctets(String hex, String separator) {
+        String digits = normalize(hex);
+        if (digits.isEmpty() || digits.length() % 2 != 0 || !digits.matches("[0-9a-f]+")) {
+            return Optional.empty();
+        }
+        List<String> octets = new ArrayList<>();
+        for (int i = 0; i < digits.length(); i += 2) {
+            octets.add(digits.substring(i, i + 2).toUpperCase(Locale.ROOT));
+        }
+        return Optional.of(String.join(separator, octets));
     }
 
     /**

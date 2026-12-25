@@ -292,6 +292,10 @@ public final class CliOptionNames {
      */
     public static final String DIAGNOSE_LONG = "--diagnose";
     /**
+     * Lists the components {@code view} shows, read as their component class registry defines them.
+     */
+    public static final String LIST_COMPONENTS_LONG = "--list-components";
+    /**
      * Component trait category to leave out of component matching.
      */
     public static final String IGNORE_TRAIT_CATEGORY_LONG = "--ignore-trait-category";

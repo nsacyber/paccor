@@ -256,3 +256,9 @@ License v. 1.0 (BSD 3-Clause).
 
 This product includes PCI IDs (pci.ids), which is distributed under the
 3-Clause BSD License.
+
+This product includes the IANA Private Enterprise Numbers registry
+(enterprise-numbers), which IANA and the IETF Trust dedicate to the public domain under CC0 1.0.
+
+This product includes the IEEE Registration Authority's public listings of
+MA-L and CID assignments.

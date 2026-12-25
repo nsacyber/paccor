@@ -142,5 +142,6 @@ nav:
       - Javadocs: reference/javadocs/index.html
       - HardwareManifest Proto: reference/hardware-manifest-proto.md
       - Plugin Bundles: reference/plugin-bundles.md
+      - Registry Data: reference/registry-data.md
       - Release SBOMs: reference/release-sboms.md
   - Glossary: glossary.md

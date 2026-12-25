@@ -1,21 +1,25 @@
 package paccor.cli;
 
-import paccor.cert.CertKind;
-import paccor.cert.PlatformCertificate;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Callable;
-import paccor.diagnostics.CertificateDiagnostics;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import paccor.cert.CertKind;
+import paccor.cert.PlatformCertificate;
 import paccor.cli.pv.ReadableFileConverter;
 import paccor.crypto.AlgorithmSupport;
+import paccor.diagnostics.CertificateDiagnostics;
 import paccor.model.PlatformCertificateInformationModel;
 import paccor.normalization.PlatformConfigurationNormalizer;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Mixin;
-import picocli.CommandLine.Option;
+import paccor.normalization.decode.ComponentDecoder;
+import paccor.normalization.decode.DecodedComponent;
+import paccor.normalization.decode.DecodedField;
+import paccor.normalization.decode.FieldPart;
+import paccor.normalization.registry.ComponentClassRegistry;
 import paccor.tcg.credential.PlatformConfigurationV3;
 import paccor.tcg.credential.TBBSecurityAssertions;
 import paccor.tcg.credential.TCGPlatformSpecification;
@@ -23,6 +27,9 @@ import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitCollection;
 import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.URIReference;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Mixin;
+import picocli.CommandLine.Option;
 
 /**
  * The {@code view} command: shows a platform certificate's contents, or with {@code --diagnose}, how each field
@@ -53,6 +60,13 @@ public class ViewCmd implements Callable<Integer>, HasCommonOptions {
                     + "the subject alternative name entries, and the specification check. Printed even when the "
                     + "certificate cannot be read.")
     private boolean diagnose;
+
+    @Option(
+            names = CliOptionNames.LIST_COMPONENTS_LONG,
+            description = "List each platform component, interpreted as its component class "
+                    + "registry specifies, with names from pci.ids, the IEEE company IDs, the private enterprise "
+                    + "numbers and the component class tables.")
+    private boolean listComponents;
 
     @Override
     public CommonOptions commonOptions() {
@@ -130,6 +144,12 @@ public class ViewCmd implements Callable<Integer>, HasCommonOptions {
         PlatformConfigurationV3 configuration = info.getPlatformConfiguration();
         List<TraitMap> components = PlatformConfigurationNormalizer.componentsForValidation(configuration);
         println("Platform Components: " + components.size());
+        if (listComponents) {
+            ComponentDecoder decoder = ComponentDecoder.shared();
+            for (int i = 0; i < components.size(); i++) {
+                printComponent(i + 1, decoder.decode(components.get(i)));
+            }
+        }
         TraitMap platformFacts = info.getPlatformTraits();
         if (platformFacts != null && !platformFacts.isEmpty()) {
             println("Platform Facts: " + summarizePlatformTraits(platformFacts));
@@ -150,6 +170,27 @@ public class ViewCmd implements Callable<Integer>, HasCommonOptions {
         println("Manufacturing Assertions: " + countTraits(manufacturingAssertions));
 
         return ClientExitCodes.SUCCESS.code();
+    }
+
+    private void printComponent(int number, DecodedComponent component) {
+        String kind = component.registry()
+                .map(ComponentClassRegistry::shortName)
+                .orElseGet(() -> Optional.ofNullable(component.registryOid()).map(Object::toString).orElse("No class"));
+        String classNames = component.classNames().isEmpty() ? "" : " " + String.join(" > ", component.classNames());
+        String classValue = component.classValue() == null ? "" : " (" + component.classValue() + ")";
+        println("  [" + number + "] " + kind + ":" + classNames + classValue);
+        component.classParts().forEach(part -> println("      " + part.label() + ": " + describe(part)));
+        for (DecodedField field : component.fields()) {
+            Stream<String> primary = field.primaryPart().map(ViewCmd::describe).stream();
+            Stream<String> others = field.otherParts().stream().map(part -> part.label() + ": " + describe(part));
+            String text = Stream.concat(primary, others).collect(Collectors.joining(" | "));
+            println("      " + field.label() + ": " + text);
+        }
+    }
+
+    private static String describe(FieldPart part) {
+        String value = part.value().trim();
+        return part.name().filter(name -> !name.equals(value)).map(name -> name + " (" + value + ")").orElse(value);
     }
 
     private void println(String text) {

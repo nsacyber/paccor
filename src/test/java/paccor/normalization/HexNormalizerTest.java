@@ -202,4 +202,28 @@ class HexNormalizerTest {
         // InvocationTargetException wraps the actual UnsupportedOperationException
         Assertions.assertInstanceOf(UnsupportedOperationException.class, exception.getCause());
     }
+
+    @Test
+    void registerValueHelpers() {
+        Assertions.assertTrue(HexNormalizer.isHexDigits("00C6", 4));
+        Assertions.assertFalse(HexNormalizer.isHexDigits("0xC6", 4));
+        Assertions.assertEquals(Optional.of(0xC6), HexNormalizer.parseHexDigits("C6", 2));
+        Assertions.assertEquals(Optional.empty(), HexNormalizer.parseHexDigits("C6", 4));
+        Assertions.assertTrue(HexNormalizer.isZero("0000-0000"));
+        Assertions.assertFalse(HexNormalizer.isZero(""));
+        Assertions.assertEquals(Optional.of("11:22:33:44:55:66"), HexNormalizer.formatOctets("112233445566", ":"));
+        Assertions.assertEquals(Optional.of("99-64-DD-12"), HexNormalizer.formatOctets("9964dd12", "-"));
+        Assertions.assertEquals(Optional.empty(), HexNormalizer.formatOctets("123", ":"));
+    }
+
+    @Test
+    void hexDigitsAreAsciiOnly() {
+        Assertions.assertTrue(HexNormalizer.isHexDigit('F'));
+        Assertions.assertFalse(HexNormalizer.isHexDigit('g'));
+        // ARABIC-INDIC DIGIT THREE, which Character.digit reads as 3
+        Assertions.assertFalse(HexNormalizer.isHexDigits("٣", 1));
+        Assertions.assertEquals("8086", HexNormalizer.leadingHexDigits("8086  Intel Corporation"));
+        Assertions.assertEquals("", HexNormalizer.leadingHexDigits("XXXX  Invalid Vendor"));
+        Assertions.assertEquals("", HexNormalizer.leadingHexDigits(null));
+    }
 }
