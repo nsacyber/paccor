@@ -27,6 +27,7 @@ These pages are generated based on annotations and notes within the code base.
 ## Adjacent reference
 
 - [HardwareManifest Proto](hardware-manifest-proto.md) — the `ManifestV2` protobuf used by the .NET collection libraries.
+- [Registry Data](registry-data.md) — the pci.ids, IEEE, IANA and component class data paccor names and matches component identifiers with, where to download it, and how to supply newer copies.
 
 ## How to regenerate
 

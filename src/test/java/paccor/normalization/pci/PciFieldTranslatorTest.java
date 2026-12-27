@@ -8,6 +8,7 @@ import org.bouncycastle.asn1.DERUTF8String;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import paccor.normalization.HexNormalizer;
 import paccor.tcg.credential.TCGObjectIdentifier;
 
 /**
@@ -294,19 +295,19 @@ class PciFieldTranslatorTest {
                 PCIE_REGISTRY,
                 input
         );
-        Assertions.assertEquals("00ab", result.getString());
+        Assertions.assertEquals("ab", result.getString());
     }
 
     @Test
     void revision_mixedCase_normalizes() {
-        DERUTF8String input = new DERUTF8String("AbCd");
+        DERUTF8String input = new DERUTF8String("0xAb");
         DERUTF8String result = (DERUTF8String) translator.translate(
                 null,
                 TCGObjectIdentifier.tcgTrCatComponentRevision,
                 PCIE_REGISTRY,
                 input
         );
-        Assertions.assertEquals("abcd", result.getString());
+        Assertions.assertEquals("ab", result.getString());
     }
 
     @Test
@@ -318,7 +319,19 @@ class PciFieldTranslatorTest {
                 PCIE_REGISTRY,
                 input
         );
-        Assertions.assertEquals("0001", result.getString());
+        Assertions.assertEquals("01", result.getString());
+    }
+
+    @Test
+    void revisionTooLong() {
+        DERUTF8String input = new DERUTF8String("ABCD");
+        DERUTF8String result = (DERUTF8String) translator.translate(
+                null,
+                TCGObjectIdentifier.tcgTrCatComponentRevision,
+                PCIE_REGISTRY,
+                input
+        );
+        Assertions.assertEquals(HexNormalizer.INVALID_PREFIX + "ABCD", result.getString());
     }
 
     // ===== Edge Cases =====

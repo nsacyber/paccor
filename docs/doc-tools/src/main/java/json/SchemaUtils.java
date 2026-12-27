@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 import json.docgen.GlobalAsn1DocsRegistry;
 import json.docgen.ProjectDocRenderer;
 import paccor.json.AttributesJsonHelper;
+import paccor.json.ComponentClassJsonHelper;
 import paccor.json.ExtensionsJsonHelper;
 import paccor.json.schema.SubjectAlternativeNameSchema;
 import org.bouncycastle.asn1.ASN1BitString;
@@ -101,6 +102,7 @@ public class SchemaUtils {
         Map<String, JsonNode> helperSchemas = new LinkedHashMap<>();
         helperSchemas.put("AttributesJsonHelper", generateAndCollectDefs(generator, AttributesJsonHelper.class, mergedDefs, "Attributes Schema"));
         helperSchemas.put("ExtensionsJsonHelper", generateAndCollectDefs(generator, ExtensionsJsonHelper.class, mergedDefs, "Extensions Schema"));
+        helperSchemas.put("ComponentClassJsonHelper", generateAndCollectDefs(generator, ComponentClassJsonHelper.class, mergedDefs, "Component Class Schema"));
         collectStandaloneDefinition(generator, mergedDefs, ComponentIdentifierV2.class);
         collectStandaloneDefinition(generator, mergedDefs, PlatformConfigurationV2.class);
         collectStandaloneDefinition(generator, mergedDefs, PlatformConfigurationV3.class);

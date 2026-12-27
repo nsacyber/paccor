@@ -109,4 +109,26 @@ class RootCmdE2ETest extends TestSupport {
         Assertions.assertTrue(text.contains("Issuer:"));
         Assertions.assertTrue(text.contains("Cryptographic Anchors:"));
     }
+
+    @Test
+    void testViewCommandListsComponentsByName() throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        PrintStream original = System.out;
+        try {
+            System.setOut(new PrintStream(out, true, StandardCharsets.UTF_8));
+            int rc = RootCmd.commandLine().execute(
+                    "view",
+                    "--certificate", "src/test/resources/pc20/base_ac_tbb_v3.pem",
+                    "--list-components"
+            );
+            Assertions.assertEquals(0, rc);
+        } finally {
+            System.setOut(original);
+        }
+
+        String text = out.toString(StandardCharsets.UTF_8);
+        Assertions.assertTrue(text.contains("[6] TCG: Network Adapter > Ethernet Adapter (00090002)"), text);
+        Assertions.assertTrue(text.contains("Model: I210 Gigabit Network Connection (157B)"), text);
+        Assertions.assertTrue(text.contains("Ethernet MAC address: F4:4D:30:62:B6:D1 (F44D3062B6D1)"), text);
+    }
 }

@@ -3,6 +3,13 @@ java {
     withJavadocJar()
 }
 
+tasks.named("processResources") {
+    from(sourceScriptsDir) {
+        include "pci.ids", "enterprise-numbers" // Only included once. See the registry-data.md doc.
+        into "paccor/registry"
+    }
+}
+
 tasks.named("jar") {
     manifest {
         attributes("Implementation-Version": project.version)

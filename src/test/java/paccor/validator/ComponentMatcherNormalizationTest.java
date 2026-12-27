@@ -1,29 +1,14 @@
 package paccor.validator;
 
-import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import paccor.normalization.pci.PciIdsRegistry;
 import org.bouncycastle.asn1.DERUTF8String;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import paccor.tcg.credential.TCGObjectIdentifier;
 import paccor.tcg.credential.TraitMap;
 import paccor.tcg.credential.UTF8StringTrait;
 
 public class ComponentMatcherNormalizationTest {
-
-    @BeforeEach
-    public void resetPciRegistry() {
-        // Ensure tests run with a known tiny pci.ids content
-        String ids = "8086  Intel Corporation\n";
-        try {
-            PciIdsRegistry.installForTests(PciIdsRegistry.parse(new ByteArrayInputStream(ids.getBytes(StandardCharsets.UTF_8))));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-    }
 
     @Test
     public void manufacturerSynonymsAreEqualAfterNormalization() {

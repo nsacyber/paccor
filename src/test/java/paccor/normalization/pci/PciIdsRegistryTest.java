@@ -2,6 +2,7 @@ package paccor.normalization.pci;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -308,24 +309,6 @@ class PciIdsRegistryTest {
     }
 
     @Test
-    void installForTests_customRegistry_usedByGet() throws Exception {
-        String custom = """
-            AAAA  Custom Vendor
-            """;
-        PciIdsRegistry customRegistry = PciIdsRegistry.parse(
-                new ByteArrayInputStream(custom.getBytes(StandardCharsets.UTF_8))
-        );
-
-        PciIdsRegistry.installForTests(customRegistry);
-        PciIdsRegistry retrieved = PciIdsRegistry.get();
-
-        Assertions.assertEquals(Optional.of("Custom Vendor"), retrieved.vendorName("aaaa"));
-
-        // Restore default for other tests
-        PciIdsRegistry.installForTests(null);
-    }
-
-    @Test
     void parse_deviceWithoutVendor_skipsDevice() throws Exception {
         String orphanDevice = """
             \t1234  Orphan Device
@@ -353,5 +336,44 @@ class PciIdsRegistryTest {
         // Should have vendor and device
         Assertions.assertEquals(Optional.of("Intel Corporation"), orphanSubRegistry.vendorName("8086"));
         Assertions.assertEquals(Optional.of("Intel Device One"), orphanSubRegistry.deviceName("8086", "1234"));
+    }
+
+    @Test
+    void deviceClassNames_classSection_namesEachPart() throws Exception {
+        String withClasses = """
+            8086  Intel Corporation
+            C 01  Mass storage controller
+            \t08  Non-Volatile memory controller
+            \t\t02  NVM Express
+            C 02  Network controller
+            \t00  Ethernet controller
+            """;
+        PciIdsRegistry classRegistry = PciIdsRegistry.parse(
+                new ByteArrayInputStream(withClasses.getBytes(StandardCharsets.UTF_8)));
+
+        Assertions.assertEquals(List.of("Mass storage controller", "Non-Volatile memory controller", "NVM Express"),
+                classRegistry.deviceClassNames("010802"));
+        Assertions.assertEquals(List.of("Network controller", "Ethernet controller"),
+                classRegistry.deviceClassNames("020000"));
+        Assertions.assertEquals(List.of(), classRegistry.deviceClassNames("FF0000"));
+        Assertions.assertEquals(List.of(), classRegistry.deviceClassNames("0108"));
+    }
+
+    @Test
+    void withFallback_missingEntries_readFromFallback() throws Exception {
+        PciIdsRegistry newer = PciIdsRegistry.parse(new ByteArrayInputStream("""
+            8086  Intel Corp (renamed)
+            """.getBytes(StandardCharsets.UTF_8)));
+        PciIdsRegistry older = PciIdsRegistry.parse(new ByteArrayInputStream("""
+            8086  Intel Corporation
+            \t157b  I210 Gigabit Network Connection
+            10de  NVIDIA Corporation
+            """.getBytes(StandardCharsets.UTF_8)));
+        PciIdsRegistry combined = newer.withFallback(older);
+
+        Assertions.assertEquals(Optional.of("Intel Corp (renamed)"), combined.vendorName("8086"));
+        Assertions.assertEquals(Optional.of("NVIDIA Corporation"), combined.vendorName("10de"));
+        Assertions.assertEquals(Optional.of("I210 Gigabit Network Connection"), combined.deviceName("8086", "157B"));
+        Assertions.assertEquals(Optional.of("10de"), combined.canonicalVendorId("NVIDIA Corporation"));
     }
 }

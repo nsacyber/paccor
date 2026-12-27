@@ -1,12 +1,14 @@
 package paccor.normalization.pci;
 
-import java.util.Optional;
+import java.util.Set;
 import org.bouncycastle.asn1.ASN1Object;
 import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.ASN1UTF8String;
 import org.bouncycastle.asn1.DERUTF8String;
-import paccor.normalization.HexNormalizer;
 import paccor.normalization.TraitValueTranslator;
+import paccor.normalization.decode.ComponentDecoder;
+import paccor.normalization.decode.DecodedField;
+import paccor.normalization.decode.RegistryFieldTranslator;
 import paccor.tcg.credential.TCGObjectIdentifier;
 
 /**
@@ -19,10 +21,16 @@ import paccor.tcg.credential.TCGObjectIdentifier;
  * - Revision: RevisionID
  * Hex IDs are normalized (lowercase, zero-padded) and translated via pci.ids.
  * VPD strings are preserved as-is (case-sensitive, no synonym normalization).
- * This translator serves as a template for implementing other registry-specific translators
- * (SMBIOS, enterprise-numbers, etc.).
+ * {@link RegistryFieldTranslator} translates the fields of the PCIe, Storage and SMBIOS registries.
+ * It leaves a field without the registry's form unchanged.
  */
 public final class PciFieldTranslator implements TraitValueTranslator {
+
+    private static final Set<ASN1ObjectIdentifier> CATEGORIES = Set.of(
+            TCGObjectIdentifier.tcgTrCatComponentManufacturer,
+            TCGObjectIdentifier.tcgTrCatComponentModel,
+            TCGObjectIdentifier.tcgTrCatComponentSerial,
+            TCGObjectIdentifier.tcgTrCatComponentRevision);
 
     private final PciIdsRegistry registry;
 
@@ -59,117 +67,15 @@ public final class PciFieldTranslator implements TraitValueTranslator {
         }
 
         String input = utf8.getString();
-        if (input.isEmpty()) {
+        if (input.isEmpty() || !CATEGORIES.contains(traitCategory)) {
             return rawValue;
         }
 
-        String normalized;
-
-        // Manufacturer: VendorID:SubsysVendorID:VPD_MN
-        if (TCGObjectIdentifier.tcgTrCatComponentManufacturer.equals(traitCategory)) {
-            normalized = normalizeManufacturerField(input);
-        }
-        // Model: DeviceID:SubsysID:VPD_PN
-        else if (TCGObjectIdentifier.tcgTrCatComponentModel.equals(traitCategory)) {
-            normalized = normalizeModelField(input);
-        }
-        // Serial: SerialNumber:VPD_SN
-        else if (TCGObjectIdentifier.tcgTrCatComponentSerial.equals(traitCategory)) {
-            normalized = normalizeSerialField(input);
-        }
-        // Revision: RevisionID (2 bytes hex)
-        else if (TCGObjectIdentifier.tcgTrCatComponentRevision.equals(traitCategory)) {
-            normalized = HexNormalizer.normalize(input, 2);
-        }
-        else {
-            // Not a PCIe field we handle
-            return rawValue;
-        }
-
-        return new DERUTF8String(normalized);
-    }
-
-    /**
-     * Normalize manufacturer field: VendorID:SubsysVendorID:VPD_MN
-     * Format: <pre>{@code 2 byte hex : 2 byte hex : string}</pre>
-     *
-     * Hex IDs are normalized and optionally translated via pci.ids.
-     * VPD string (MN = Manufacturer Name) is preserved as-is.
-     */
-    private String normalizeManufacturerField(String input) {
-        String[] parts = input.split(":", 3);
-        if (parts.length != 3) {
-            throw new IllegalArgumentException("PCI manufacturer field must have three colon-delimited fields");
-        }
-
-        // translateVendorId handles both hex IDs and vendor names
-        String vendorId = translateVendorId(parts[0].trim());
-
-        // Subsystem vendor IDs are also vendor IDs
-        String subsysVendorId = translateVendorId(parts[1].trim());
-
-        String vpdMN = parts[2]; // VPD preserved as-is (no trim, no case change)
-
-        return vendorId + ":" + subsysVendorId + ":" + vpdMN;
-    }
-
-    /**
-     * Normalize model field: DeviceID:SubsysID:VPD_PN
-     * Format: <pre>{@code 2 byte hex : 2 byte hex : string}</pre>
-     *
-     * Hex IDs are normalized. Device IDs are context-dependent on vendor,
-     * so we normalize but don't translate without vendor context.
-     * VPD string (PN = Part Number) is preserved as-is.
-     */
-    private String normalizeModelField(String input) {
-        String[] parts = input.split(":", 3);
-        if (parts.length != 3) {
-            throw new IllegalArgumentException("PCI model field must have three colon-delimited fields");
-        }
-
-        // Device ID translation requires vendor context
-        // Keep as normalized hex
-        String deviceId = HexNormalizer.normalize(parts[0].trim(), 2);
-
-        // Subsystem ID translation requires vendor+device context
-        // Keep as normalized hex
-        String subsysId = HexNormalizer.normalize(parts[1].trim(), 2);
-
-        String vpdPN = parts[2]; // VPD preserved as-is
-
-        return deviceId + ":" + subsysId + ":" + vpdPN;
-    }
-
-    /**
-     * Normalize serial field: SerialNumber:VPD_SN
-     * Format: <pre>{@code 8 byte hex : string}</pre>
-     *
-     * Serial number is hex, VPD string (SN = Serial Number) is preserved as-is.
-     */
-    private String normalizeSerialField(String input) {
-        String[] parts = input.split(":", 2);
-        if (parts.length != 2) {
-            throw new IllegalArgumentException("PCI serial field must have two colon-delimited fields");
-        }
-
-        String serialNum = HexNormalizer.normalize(parts[0].trim(), 8);
-        String vpdSN = parts[1]; // VPD preserved as-is
-
-        return serialNum + ":" + vpdSN;
-    }
-
-    /**
-     * Translate vendor ID or vendor name to canonical hex ID via pci.ids.
-     * If input is already a valid hex ID, this returns normalized form.
-     * If input is a vendor name, looks up the ID.
-     * If no match is found, returns the input as-is.
-     */
-    private String translateVendorId(String input) {
-        if (input == null || input.isEmpty()) {
-            return "";
-        }
-
-        // No match: keep the input as-is
-        return registry.canonicalVendorId(input).orElse(input);
+        return ComponentDecoder.canonical(TCGObjectIdentifier.tcgRegistryComponentClassPcie, null, traitCategory,
+                        input, registry)
+                .map(DecodedField::canonical)
+                .<ASN1Object>map(DERUTF8String::new)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "PCI field does not have the registry's colon-delimited fields: " + input));
     }
 }

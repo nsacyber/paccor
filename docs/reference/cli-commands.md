@@ -318,7 +318,7 @@ Component matching pairs every hardware component with a certificate component. 
 
 Previous platform certificates must be signed by `--issuer-cert` or by a certificate given with `--trust-anchor`. `--trust-anchor` also accepts intermediate CA certificates. For example, when the base certificate comes from an OEM sub-CA and the delta from a different sub-CA, pass the OEM sub-CA certificate and the shared root with `--trust-anchor`.
 
-- Use `--component-matcher RAW` only when you specifically need strict raw comparison rather than normalized matching. The default normalized matcher ignores case and extra whitespace in manufacturer and model, and treats values such as `Unknown` and `N/A` as empty. Any name other than `NORMALIZED` (or `DEFAULT`, `PCI_AWARE`) and `RAW` (or `STRICT`) is a usage error.
+- Use `--component-matcher RAW` only when you specifically need strict raw comparison rather than normalized matching. The default normalized matcher ignores case and extra whitespace in manufacturer and model, and treats values such as `Unknown` and `N/A` as empty. It also compares the IDs and register values of PCIe, Storage and SMBIOS components in one form, so a PCI vendor written by name matches its vendor ID; see [Registry Data](registry-data.md#matching). Accepted values are `NORMALIZED`, `DEFAULT`, `PCI_AWARE`, `RAW`, `STRICT`. Other values will report an error.
 - A components file with an entry that cannot be read fails component validation. The error message should identify the failing entry.
 - A `--crl` or `--trust-anchor` file that holds no CRL or certificate that paccor can read is a usage error. A glob that matches no file will fail.
 - Use `--ignore-trait-category` to leave a trait category out of component matching, as if it were absent on both sides. Give the TCG constant name, such as `tcgTrCatComponentRevision`, or its dotted OID. It is repeatable. Component class, manufacturer, and model cannot be ignored, because they identify a component.
@@ -362,7 +362,17 @@ Prints a compact summary of the certificate contents without validating against 
 
 The output includes the certificate kind, certificate type, resolved spec version, holder or subject, issuer, serial, platform specification, platform facts, component count, and counts for previous certificates and cryptographic anchors.
 
-Add `--diagnose` to see how paccor read the file. It lists each DER object or PEM block found, which certificate was selected, every attribute and extension with its name, OID, and whether it decoded (with the decoding error when it did not), each subject alternative name entry and whether it is a platform field, the platform identifiers extracted, the specification check, and strings in TCG attributes or the subject alternative name that fall outside the specification's `SIZE (1..STRMAX)` bound (`1..URIMAX` for IA5String). The string bounds are informational only: paccor never rejects a value for its length, because values must match what the device reports. The diagnostics print even when the certificate cannot be read, which makes them useful for certificates from other tools:
+Add `--list-components` to list each platform component. Its class and fields will be interpreted as its component class registry defines them. See [registry data](registry-data.md). A named value is followed by the value itself:
+
+```text
+  [6] TCG: Network Adapter > Ethernet Adapter (00090002)
+      Manufacturer: Intel Corporation (8086)
+      Model: I210 Gigabit Network Connection (157B)
+      Revision: 03
+      Ethernet MAC address: F4:4D:30:62:B6:D1 (F44D3062B6D1) | IEEE OUI: Elitegroup Computer Systems Co.,Ltd. (F44D30)
+```
+
+Add `--diagnose` to see how paccor read the file. It lists each DER object or PEM block found, which certificate was selected, every attribute and extension with its name, OID, and whether it decoded. If it couldn't be decoded, this will also report the decoding error. It also lists each subject alternative name entry and whether it is a platform field, the platform identifiers extracted, the specification check, and strings in TCG attributes or the subject alternative name that fall outside the specification's `SIZE (1..STRMAX)` bound (`1..URIMAX` for IA5String). The string bounds are informational only. paccor won't reject a value for its length, because values must match what the device reports. The diagnostics print even when the certificate cannot be read, which makes them useful for certificates from other tools:
 
 ```text
 Diagnostics:
@@ -388,6 +398,7 @@ Example usage:
 ```bash
 paccor view --certificate example-cert.pem
 paccor view --certificate example-cert.pem --diagnose
+paccor view --certificate example-cert.pem --list-components
 ```
 
 ### `paccor`
