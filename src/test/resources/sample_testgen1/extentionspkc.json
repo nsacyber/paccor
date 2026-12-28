@@ -4,6 +4,10 @@
             "POLICYIDENTIFIER": "1.2.3",
             "POLICYQUALIFIERS": [
                 {
+                    "POLICYQUALIFIERID": "CPS",
+                    "QUALIFIER": "https://example.com/cps"
+                },
+                {
                     "POLICYQUALIFIERID": "USERNOTICE",
                     "QUALIFIER": "TCG Trusted Platform Endorsement"
                 }

@@ -99,7 +99,7 @@ public final class PreviousPlatformCertificateValidator {
         Optional<PlatformConfigurationV3> leaf = Optional.ofNullable(current)
                 .or(() -> Optional.of(certificate)
                         .filter(PlatformCertificate::isDelta)
-                        .map(delta -> PlatformConfigurationV3.builder().build()));
+                        .map(_ -> PlatformConfigurationV3.builder().build()));
         if (leaf.isEmpty()) {
             issues.warn("The certificate has no platform configuration to validate.");
             return Optional.empty();
@@ -143,7 +143,7 @@ public final class PreviousPlatformCertificateValidator {
             return Optional.of(current);
         }
         Optional<ResolvedPrevious> match = resolved.stream()
-                .filter(previous -> PlatformCertificateHolders.holderMatches(certificate, previous.certificate()))
+                .filter(previous -> certificate.buildsOn(previous.certificate()))
                 .filter(previous -> acceptsValidity(previous.certificate(), evaluationClock, issues))
                 .findFirst();
         if (match.isEmpty()) {
@@ -230,7 +230,7 @@ public final class PreviousPlatformCertificateValidator {
     }
 
     private static String describe(CertificateIdentifierTrait trait) {
-        return Optional.ofNullable(trait.getTraitValue()).map(CertificateIdentifier::describe).orElse("no identifier");
+        return Optional.of(trait.getTraitValue()).map(CertificateIdentifier::describe).orElse("no identifier");
     }
 
     private ChainProgress missingTrait(CertificateIdentifierTrait trait, IssueLog issues) {
@@ -274,7 +274,7 @@ public final class PreviousPlatformCertificateValidator {
     private static Optional<Integer> lastIndexOf(List<CertificateIdentifierTrait> chain, CertType type) {
         return IntStream.range(0, chain.size()).boxed()
                 .filter(index -> ComponentValidator.certTypeOf(chain.get(index)).filter(type::equals).isPresent())
-                .reduce((earlier, later) -> later);
+                .reduce((_, later) -> later);
     }
 
     private ComponentMatcher componentMatcher() {

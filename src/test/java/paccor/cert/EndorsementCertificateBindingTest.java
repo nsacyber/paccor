@@ -166,6 +166,79 @@ class EndorsementCertificateBindingTest {
     }
 
     /**
+     * Test that a serial number is returned when a certificate's holder and cryptographic anchors name an
+     * EK certificate by issuer and serial number.
+     * An anchor with only a hash over the signature won't return a SN. It is still an additional reference.
+     */
+    @Test
+    void serialNumbersComeFromTheHolderAndGenericAnchors() throws Exception {
+        PlatformCertificate plain = issue("plain", attributes(TESTGEN + "localhost-policyreference-v2.json", null),
+                TESTGEN + "extentions.json", "--holder-cert", HOLDER_EK);
+        PlatformCertificate generic = issue("generic", attributes(TESTGEN + "localhost-policyreference-v2.json",
+                genericIdentifier(otherEk)), TESTGEN + "extentions.json", "--holder-cert", HOLDER_EK);
+        PlatformCertificate hashed = issue("hashed", attributes(TESTGEN + "localhost-policyreference-v2.json",
+                hashedIdentifier(otherEk)), TESTGEN + "extentions.json", "--holder-cert", HOLDER_EK);
+
+        Assertions.assertFalse(EndorsementCertificateBinding.hasAdditionalReferences(plain));
+        Assertions.assertEquals(List.of(holderEk.getSerialNumber()), EndorsementCertificateBinding.serialNumbers(plain));
+        Assertions.assertTrue(EndorsementCertificateBinding.hasAdditionalReferences(generic));
+        Assertions.assertEquals(List.of(holderEk.getSerialNumber(), otherEk.getSerialNumber()),
+                EndorsementCertificateBinding.serialNumbers(generic));
+        Assertions.assertTrue(EndorsementCertificateBinding.hasAdditionalReferences(hashed));
+        Assertions.assertEquals(List.of(holderEk.getSerialNumber()), EndorsementCertificateBinding.serialNumbers(hashed));
+    }
+
+    /**
+     * A public key platform certificate has no holder. Test that only its cryptographic anchors give serial numbers.
+     */
+    @Test
+    void publicKeyCertificateSerialNumbersComeFromItsAnchors() throws Exception {
+        Path subjectKey = work.resolve("subject_key.der");
+        Files.write(subjectKey, certificate(CA_CERT).getSubjectPublicKeyInfo().getEncoded());
+        PlatformCertificate pkc = issue("pkc", attributes(TESTGEN + "localhost-policyreference-v2.json",
+                genericIdentifier(otherEk)), TESTGEN + "extentionspkc.json", "--kind", "PKC",
+                "--subject-key", subjectKey.toString(), "--subject-dn", "C=US,O=Example,CN=Platform");
+
+        Assertions.assertEquals(List.of(otherEk.getSerialNumber()), EndorsementCertificateBinding.serialNumbers(pkc));
+    }
+
+    /**
+     * The Targeting Information of a Platform Certificate 1.1 lists the additional EK certificate's serial number.
+     */
+    @Test
+    void pc11TargetingInformationGivesSerialNumbers() throws Exception {
+        ObjectNode extensions = (ObjectNode) MAPPER.readTree(new File(TESTGEN + "extentions.json"));
+        extensions.putArray("TARGETINGINFORMATION").addObject().put("FILE", OTHER_EK);
+        Path extensionsPath = work.resolve("targeted_extensions.json");
+        Files.writeString(extensionsPath, MAPPER.writeValueAsString(extensions));
+        PlatformCertificate pc11 = issue("targeted", attributes(TESTGEN + "localhost-policyreference.json", null),
+                extensionsPath.toString(), "--holder-cert", HOLDER_EK);
+
+        Assertions.assertTrue(EndorsementCertificateBinding.hasAdditionalReferences(pc11));
+        List<BigInteger> serials = EndorsementCertificateBinding.serialNumbers(pc11);
+        Assertions.assertEquals(holderEk.getSerialNumber(), serials.getFirst());
+        Assertions.assertTrue(serials.contains(otherEk.getSerialNumber()), serials.toString());
+    }
+
+    /**
+     * Test the holder of a Platform Certificate 1.1 delta.
+     */
+    @Test
+    void pc11DeltaHolderNamesItsBase() throws Exception {
+        Path basePath = work.resolve("base11.pem");
+        PlatformCertificate base = issue("base11", attributes(TESTGEN + "localhost-policyreference.json", null),
+                TESTGEN + "extentions.json", "--holder-cert", HOLDER_EK);
+        PlatformCertificate delta = issue("delta11", attributes(TESTGEN + "localhost-policyreference.json", null),
+                TESTGEN + "extentions.json", "--holder-cert", basePath.toString(), "--type", "delta");
+
+        Assertions.assertEquals(CertSpecVersion.V1_1, delta.resolvedSpecVersion());
+        Assertions.assertTrue(delta.previousPlatformCertificateTraits().isEmpty());
+        Assertions.assertEquals(List.of(), EndorsementCertificateBinding.serialNumbers(delta));
+        Assertions.assertTrue(delta.buildsOn(base));
+        Assertions.assertFalse(base.buildsOn(delta));
+    }
+
+    /**
      * Issues a platform certificate with certgen and assemble from the sample CA, its component list and the given
      * attributes and extensions.
      */

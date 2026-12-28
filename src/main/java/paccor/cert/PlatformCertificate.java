@@ -580,6 +580,22 @@ public final class PlatformCertificate {
     }
 
     /**
+     * Whether this certificate builds on another. Does it list the other among its previous platform certificates?
+     * @param anchor the certificate this one may build on. Can be null.
+     * @return true if this certificate builds on the anchor
+     */
+    public boolean buildsOn(PlatformCertificate anchor) {
+        if (anchor == null) {
+            return false;
+        }
+        List<CertificateIdentifierTrait> previous = previousPlatformCertificateTraits();
+        if (!previous.isEmpty()) {
+            return previous.stream().anyMatch(trait -> anchor.identifies(trait.getTraitValue()));
+        }
+        return requiresPreviousPlatformCertificates() && PlatformCertificateHolders.holderMatches(this, anchor);
+    }
+
+    /**
      * Whether this is a delta platform certificate.
      * @return true for a delta certificate
      */
