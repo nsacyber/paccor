@@ -181,6 +181,50 @@ class PlatformCertificateValidationServiceTest extends TestSupport {
         Assertions.assertTrue(missing.contains("issuer " + issuer.getSubject() + ", serial 01"), missing);
     }
 
+    /**
+     * Test that an imposter certificate with the base's issuer and serial number but a different signature
+     * does not trick the validate command on a delta certificate.
+     */
+    @Test
+    void deltaWithImpostorBaseFails() throws Exception {
+        Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
+        Path impostor = issue("impostor", "ac", "20240101", "20310101", COMPONENTS, null);
+        PlatformCertificate baseCertificate = PlatformCertificate.load(base.toFile());
+        PlatformCertificate impostorCertificate = PlatformCertificate.load(impostor.toFile());
+        PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",
+                DELTA_COMPONENTS, base).toFile());
+        Assertions.assertEquals(baseCertificate.serialNumber(), impostorCertificate.serialNumber());
+
+        PlatformCertificateValidationService.Result result = PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).previousCertificates(List.of(impostorCertificate))
+                .componentsJson(AFTER_DELTA).clock(CLOCK).build().validateDetailed(delta);
+        Assertions.assertFalse(result.report().ok());
+        Assertions.assertFalse(result.report().componentsOk());
+        Assertions.assertTrue(result.issues().stream()
+                .anyMatch(issue -> issue.startsWith("Missing previous platform certificate: ")), result.issues().toString());
+        Assertions.assertTrue(PlatformCertificateValidationService.builder()
+                .issuerCertificate(issuer).previousCertificates(List.of(baseCertificate))
+                .componentsJson(AFTER_DELTA).clock(CLOCK).build().validate(delta).ok());
+    }
+
+    /**
+     * Test that a delta only builds on the certificate its previous platform certificates identify.
+     */
+    @Test
+    void deltaBuildsOnTheCertificateItIdentifies() throws Exception {
+        Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);
+        PlatformCertificate baseCertificate = PlatformCertificate.load(base.toFile());
+        PlatformCertificate impostor = PlatformCertificate.load(issue("impostor", "ac", "20240101", "20310101",
+                COMPONENTS, null).toFile());
+        PlatformCertificate delta = PlatformCertificate.load(issue("delta", "ac", "20240101", "20300101",
+                DELTA_COMPONENTS, base).toFile());
+
+        Assertions.assertTrue(delta.buildsOn(baseCertificate));
+        Assertions.assertFalse(delta.buildsOn(impostor));
+        Assertions.assertFalse(baseCertificate.buildsOn(delta));
+        Assertions.assertFalse(delta.buildsOn(null));
+    }
+
     @Test
     void capturesOneInstantPerCallEvenWithAnAdvancingClock() throws Exception {
         Path base = issue("base", "ac", "20240101", "20300101", COMPONENTS, null);

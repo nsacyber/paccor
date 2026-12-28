@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1Sequence;
@@ -106,6 +107,40 @@ public final class EndorsementCertificateBinding {
     public static boolean targetingInformationReferences(PlatformCertificate platformCertificate,
                                                          X509CertificateHolder ekCertificate) {
         return targetNames(platformCertificate).stream().anyMatch(name -> names(name, ekCertificate));
+    }
+
+    /**
+     * Whether the platform certificate references EK certificates besides its holder. The function will look in
+     * the certificate's cryptographic anchors and in its Targeting Information for v1.1.
+     * @param platformCertificate the platform certificate
+     * @return true if it references any
+     */
+    public static boolean hasAdditionalReferences(PlatformCertificate platformCertificate) {
+        return !ekAnchors(platformCertificate).isEmpty() || !targetNames(platformCertificate).isEmpty();
+    }
+
+    /**
+     * The serial numbers of the EK certificates the platform certificate lists.
+     * @param platformCertificate the platform certificate
+     * @return the serial numbers, without duplicates
+     */
+    public static List<BigInteger> serialNumbers(PlatformCertificate platformCertificate) {
+        Stream<BigInteger> holder = Optional.of(platformCertificate)
+                .filter(PlatformCertificate::isAttributeCertificate)
+                .filter(certificate -> !(certificate.isDelta()
+                        && certificate.resolvedSpecVersion() == CertSpecVersion.V1_1))
+                .map(certificate -> certificate.getAttributeCertificate().getHolder().getSerialNumber())
+                .stream();
+        Stream<BigInteger> anchors = ekAnchors(platformCertificate).stream()
+                .map(CertificateIdentifier::getGenericCertIdentifier)
+                .flatMap(Stream::ofNullable)
+                .map(issuerSerial -> issuerSerial.getSerial().getValue());
+        Stream<BigInteger> targets = targetNames(platformCertificate).stream()
+                .flatMap(name -> Arrays.stream(name.getRDNs(BCStyle.SERIALNUMBER)))
+                .map(rdn -> text(rdn.getFirst().getValue()))
+                .flatMap(value -> Stream.of(parse(value, DECIMAL), parse(value, HEXADECIMAL)))
+                .flatMap(Optional::stream);
+        return Stream.of(holder, anchors, targets).flatMap(Function.identity()).distinct().toList();
     }
 
     private static List<CertificateIdentifier> ekAnchors(PlatformCertificate platformCertificate) {
